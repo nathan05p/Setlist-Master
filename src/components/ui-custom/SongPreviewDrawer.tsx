@@ -14,10 +14,11 @@ import {
   Gauge,
   Clock,
   AudioWaveform,
+  Wand2,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const SECTION_TAGS = ['[Intro]', '[Strofa 1]', '[Strofa 2]', '[Pre-Refren]', '[Refren]', '[Bridge]', '[Outro]']
+const SECTION_TAGS = ['[Intro]', '[Verse 1]', '[Verse 2]', '[Pre-Chorus]', '[Chorus]', '[Bridge]', '[Outro]']
 
 export function SongPreviewDrawer() {
   const {
@@ -26,6 +27,7 @@ export function SongPreviewDrawer() {
     setSongPreviewOpen,
     currentSetlistId,
     currentBoardId,
+    setSmartChordsOpen,
   } = useWorkspaceStore()
   const { songs, updateSong } = useLibraryStore()
   const { addLayers, setPlacingLyrics, stagePosition, stageScale, setCurrentTool } = useCanvasStore()
@@ -188,7 +190,7 @@ export function SongPreviewDrawer() {
           className="flex-1 w-full bg-white/95 border border-[#D8DAD3] rounded-2xl p-4 text-[#2F312E] text-sm leading-relaxed font-sans resize-none focus:outline-none focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 transition-all"
           value={song.lyrics || ''}
           onChange={handleLyricsChange}
-          placeholder={'Scrie sau dă Paste la versuri aici...\n\n[Strofa 1]\n...\n\n[Refren]\n...'}
+          placeholder={'Scrie sau dă Paste la versuri aici...\n\n[Verse 1]\n...\n\n[Chorus]\n...'}
         />
 
         <div className="flex items-center justify-between px-1 text-[11px] text-[#878E88] font-medium">
@@ -206,6 +208,18 @@ export function SongPreviewDrawer() {
 
       {/* Clean Send-to-Board Actions */}
       <div className="p-4 border-t border-[#D8DAD3]/80 bg-[#F4F3EE]/90 space-y-2">
+        <button
+          type="button"
+          onClick={() => {
+            setSongPreviewOpen(false)
+            setSmartChordsOpen(true)
+          }}
+          className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#2E8FA8] to-[#23748A] hover:from-[#369EB9] hover:to-[#29859E] text-white font-extrabold text-xs py-2.5 px-4 rounded-2xl shadow-sm transition-all active:scale-[0.98]"
+        >
+          <Wand2 className="w-4 h-4" />
+          <span>Smart Acorduri (Click pe Cuvinte + PCO)</span>
+        </button>
+
         <button
           onClick={() => insertDirectlyToBoard(true)}
           className="w-full flex items-center justify-center gap-2 bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] text-white font-bold text-xs py-3 px-4 rounded-2xl shadow-glow-accent hover:shadow-lg transition-all active:scale-[0.98]"

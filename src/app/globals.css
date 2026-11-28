@@ -190,11 +190,48 @@
   animation: music-trail-float 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+@keyframes character-idle {
+  0%, 100% {
+    transform: translateY(0px) scaleY(1);
+  }
+  50% {
+    transform: translateY(-4px) scaleY(1.012);
+  }
+}
+
+.animate-character-idle {
+  animation: character-idle 3.4s ease-in-out infinite;
+  transform-origin: bottom center;
+}
+
+@keyframes lofi-rain {
+  0% {
+    transform: translate3d(0, -16px, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.45;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(-12px, 68px, 0);
+    opacity: 0;
+  }
+}
+
+.animate-lofi-rain {
+  animation: lofi-rain 1.35s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .animate-float-drift,
   .animate-pulse-ring,
-  .animate-music-trail {
+  .animate-music-trail,
+  .animate-character-idle,
+  .animate-lofi-rain {
     animation: none !important;
   }
 }

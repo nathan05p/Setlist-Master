@@ -316,7 +316,7 @@ export function RightPanelChords() {
   const rootNashville = [...['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'], ...(customDraggables['rootNashville'] || [])]
   const modifiers = [...['m', '7', 'maj7', 'm7', 'sus2', 'sus4', 'dim', 'aug', '6', '9', 'm9', '11'], ...(customDraggables['modifiers'] || [])]
 
-  const cuesStruct = [...['Intro', 'Strofa 1', 'Strofa 2', 'Pre-Refren', 'Refren', 'Bridge', 'Tag', 'Turnaround', 'Solo', 'Instrumental', 'Vamp', 'Outro'], ...(customDraggables['cuesStruct'] || [])]
+  const cuesStruct = [...['Intro', 'Verse 1', 'Verse 2', 'Pre-Chorus', 'Chorus', 'Bridge', 'Tag', 'Turnaround', 'Solo', 'Instrumental', 'Vamp', 'Outro'], ...(customDraggables['cuesStruct'] || [])]
   const cuesDyn = [...['Build', 'Drop', 'Swell', 'Diamonds', 'Big', 'Soft', 'Crescendo'], ...(customDraggables['cuesDyn'] || [])]
   const cuesRhythm = [...['Hold', 'To the top', 'Repeat', 'Stops', 'Hits', 'Ritardando', 'A tempo', 'Click', '1, 2, 3, 4'], ...(customDraggables['cuesRhythm'] || [])]
   const cuesVocal = [...['A Cappella', 'Ad-lib', 'Unison', 'Armonii', 'Break', 'Call & Response', 'Descant', 'Hook', 'Vamp'], ...(customDraggables['cuesVocal'] || [])]

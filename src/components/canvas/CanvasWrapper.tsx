@@ -7,12 +7,16 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { FormatSidebar } from '@/components/ui/format-sidebar'
 import { SmartDock } from './SmartDock'
+import { DawTransportDock } from './DawTransportDock'
+import { CanvasSetlistWidget } from './CanvasSetlistWidget'
 import { LyricBlockModal } from './LyricBlockModal'
+import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { CanvasAudioOverlay } from '@/components/audio/CanvasAudioOverlay'
 import { SoundPaletteDrawer } from '@/components/audio/SoundPaletteDrawer'
 import { ClickGeneratorModal } from '@/components/click/ClickGeneratorModal'
 import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
+import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
 import { cn } from '@/lib/utils'
 import {
   Hand,
@@ -58,6 +62,8 @@ export default function CanvasWrapper() {
     setSoundPaletteOpen,
     isClickModalOpen,
     setClickModalOpen,
+    isSmartChordsOpen,
+    setSmartChordsOpen,
     isAudioStudioOpen,
     audioStudioTab,
     closeAudioStudio,
@@ -87,6 +93,9 @@ export default function CanvasWrapper() {
 
   const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
   const boardLayers = layers.filter((l) => l.song_id === activeBoardId)
+  const boardSetlist = useBoardSetlistStore(
+    (s) => s.byBoard[activeBoardId] || DEFAULT_BOARD_SETLIST
+  )
 
   const currentSetlist =
     folders.flatMap((f) => f.setlists || []).find((sl) => sl.id === currentSetlistId) ||
@@ -601,8 +610,22 @@ export default function CanvasWrapper() {
           {/* Interactive Audio Player Cards on Canvas */}
           <CanvasAudioOverlay isDarkSurface={isDarkCanvas} />
 
+          {/* DAW-Style Floating Transport Bar (1-Click Metronome, BPM, Tap, Meter, Key & Setlist Toggle) */}
+          <DawTransportDock
+            boardId={activeBoardId}
+            isDarkSurface={isDarkCanvas}
+            containerRef={wrapperRef}
+          />
+
+          {/* Flexible Draggable Smart Setlist Order Widget */}
+          <CanvasSetlistWidget
+            boardId={activeBoardId}
+            isDarkSurface={isDarkCanvas}
+            containerRef={wrapperRef}
+          />
+
           {/* Warm Empty Board Onboarding Overlay */}
-          {boardLayers.length === 0 && (
+          {boardLayers.length === 0 && !(boardSetlist.visible && boardSetlist.items.length > 0) && (
             <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none px-6 pb-20">
               <div
                 className={cn(
@@ -825,6 +848,10 @@ export default function CanvasWrapper() {
       <AiStudioPanel
         isOpen={isAiStudioOpen}
         onClose={() => setAiStudioOpen(false)}
+      />
+      <SmartChordStudioModal
+        open={isSmartChordsOpen}
+        onOpenChange={setSmartChordsOpen}
       />
     </div>
   )

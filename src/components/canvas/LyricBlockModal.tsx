@@ -148,7 +148,7 @@ export function LyricBlockModal({ isOpen, onClose }: { isOpen: boolean; onClose:
             value={text}
             onChange={(e) => setText(e.target.value)}
             className="w-full h-64 p-4 rounded-2xl border border-[#D8DAD3] bg-[#F4F3EE]/70 focus:bg-white focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 outline-none transition-all resize-none font-sans text-sm leading-relaxed text-[#2F312E] placeholder:text-[#878E88]"
-            placeholder={'[Strofa 1]\nTu ești Domn al creației...\n\n[Refren]\nNumele Tău e mare...'}
+            placeholder={'[Verse 1]\nTu ești Domn al creației...\n\n[Chorus]\nNumele Tău e mare...'}
           />
 
           <div className="flex items-center justify-between text-xs text-[#878E88]">

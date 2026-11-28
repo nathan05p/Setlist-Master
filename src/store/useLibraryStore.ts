@@ -39,10 +39,10 @@ const mockSongs: Song[] = [
     has_track: false,
     theme: 'Închinare',
     lyrics:
-      "[Strofa 1]\nYou call me out upon the waters\nThe great unknown, where feet may fail\nAnd there I find You in the mystery\nIn oceans deep, my faith will stand\n\n[Refren]\nAnd I will call upon Your name\nAnd keep my eyes above the waves\nWhen oceans rise\nMy soul will rest in Your embrace\nFor I am Yours and You are mine\n\n[Bridge]\nSpirit lead me where my trust is without borders\nLet me walk upon the waters\nWherever You would call me",
+      "[Verse 1]\nYou call me out upon the waters\nThe great unknown, where feet may fail\nAnd there I find You in the mystery\nIn oceans deep, my faith will stand\n\n[Chorus]\nAnd I will call upon Your name\nAnd keep my eyes above the waves\nWhen oceans rise\nMy soul will rest in Your embrace\nFor I am Yours and You are mine\n\n[Bridge]\nSpirit lead me where my trust is without borders\nLet me walk upon the waters\nWherever You would call me",
     structure: [
-      { id: 's1', name: 'Strofa 1', progression: 'Bm  A/C#  D  A  G', lyrics: '' },
-      { id: 's2', name: 'Refren', progression: 'G  D  A  G  A', lyrics: '' },
+      { id: 's1', name: 'Verse 1', progression: 'Bm  A/C#  D  A  G', lyrics: '' },
+      { id: 's2', name: 'Chorus', progression: 'G  D  A  G  A', lyrics: '' },
       { id: 's3', name: 'Bridge', progression: 'Bm  G  D  A', lyrics: '' },
     ],
     track_url: null,
@@ -59,10 +59,10 @@ const mockSongs: Song[] = [
     has_track: true,
     theme: 'Laudă',
     lyrics:
-      "[Strofa 1]\nDoamne, Numele-Ți înalț\nDoamne, laudă-Ți cânt Ție\nFericit sunt că Te am\nFericit de-a Ta iertare\n\n[Refren]\nTu ai venit de sus să ne arăți calea\nDe pe pământ pe cruce să plătești vina\nDe pe cruce în mormânt\nDin mormânt la cer înălțat\nDoamne, Numele-Ți înalț",
+      "[Verse 1]\nDoamne, Numele-Ți înalț\nDoamne, laudă-Ți cânt Ție\nFericit sunt că Te am\nFericit de-a Ta iertare\n\n[Chorus]\nTu ai venit de sus să ne arăți calea\nDe pe pământ pe cruce să plătești vina\nDe pe cruce în mormânt\nDin mormânt la cer înălțat\nDoamne, Numele-Ți înalț",
     structure: [
-      { id: 's4', name: 'Strofa 1', progression: 'G  C  D  C', lyrics: '' },
-      { id: 's5', name: 'Refren', progression: 'G  C  D  Em  C  D  G', lyrics: '' },
+      { id: 's4', name: 'Verse 1', progression: 'G  C  D  C', lyrics: '' },
+      { id: 's5', name: 'Chorus', progression: 'G  C  D  Em  C  D  G', lyrics: '' },
     ],
     track_url: null,
     created_at: '',
@@ -78,10 +78,10 @@ const mockSongs: Song[] = [
     has_track: false,
     theme: 'Adorație',
     lyrics:
-      "[Strofa 1]\nSplendoare de Împărat, în slavă îmbrăcat\nPământul va cânta, pământul va cânta\nLumină-I haina Sa, și noaptea nu va sta\nFugind din fața Sa, fugind din fața Sa\n\n[Refren]\nCât de mare ești Tu\nVoi cânta cât de mare ești Tu\nToți vor vedea cât de mare ești Dumnezeu",
+      "[Verse 1]\nSplendoare de Împărat, în slavă îmbrăcat\nPământul va cânta, pământul va cânta\nLumină-I haina Sa, și noaptea nu va sta\nFugind din fața Sa, fugind din fața Sa\n\n[Chorus]\nCât de mare ești Tu\nVoi cânta cât de mare ești Tu\nToți vor vedea cât de mare ești Dumnezeu",
     structure: [
-      { id: 's6', name: 'Strofa 1', progression: 'A  F#m  D  E', lyrics: '' },
-      { id: 's7', name: 'Refren', progression: 'A  E/G#  F#m  D  E  A', lyrics: '' },
+      { id: 's6', name: 'Verse 1', progression: 'A  F#m  D  E', lyrics: '' },
+      { id: 's7', name: 'Chorus', progression: 'A  E/G#  F#m  D  E  A', lyrics: '' },
     ],
     track_url: null,
     created_at: '',
@@ -97,7 +97,7 @@ const mockSongs: Song[] = [
     has_track: false,
     theme: 'Imn',
     lyrics:
-      "[Strofa 1]\nMărețul har m-a mântuit\nPe mine din păcat\nPierdut eram, dar m-a găsit\nDe moarte m-a scăpat",
+      "[Verse 1]\nMărețul har m-a mântuit\nPe mine din păcat\nPierdut eram, dar m-a găsit\nDe moarte m-a scăpat",
     structure: null,
     track_url: null,
     created_at: '',

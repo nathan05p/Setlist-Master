@@ -35,9 +35,37 @@ class ClickLiveScheduler {
 
   private onBeatCallback: ((state: VisualBeatState) => void) | null = null
   private onStateChange: ((playing: boolean, paused: boolean) => void) | null = null
+  private beatListeners = new Set<(state: VisualBeatState) => void>()
+  private stateListeners = new Set<(playing: boolean, paused: boolean) => void>()
 
   private readonly LOOKAHEAD_MS = 25
   private readonly SCHEDULE_AHEAD_SEC = 0.11
+
+  public getStatus() {
+    return { isPlaying: this.isPlaying, isPaused: this.isPaused }
+  }
+
+  public subscribe(
+    onBeat?: (state: VisualBeatState) => void,
+    onState?: (playing: boolean, paused: boolean) => void
+  ): () => void {
+    if (onBeat) this.beatListeners.add(onBeat)
+    if (onState) this.stateListeners.add(onState)
+    return () => {
+      if (onBeat) this.beatListeners.delete(onBeat)
+      if (onState) this.stateListeners.delete(onState)
+    }
+  }
+
+  private emitState(playing: boolean, paused: boolean) {
+    this.onStateChange?.(playing, paused)
+    this.stateListeners.forEach((fn) => fn(playing, paused))
+  }
+
+  private emitBeat(snapshot: VisualBeatState) {
+    this.onBeatCallback?.(snapshot)
+    this.beatListeners.forEach((fn) => fn(snapshot))
+  }
 
   private ensureContext(): AudioContext {
     if (!this.ctx) {
@@ -99,7 +127,7 @@ class ClickLiveScheduler {
     this.nextNoteTime = ctx.currentTime + 0.04
     this.isPlaying = true
     this.isPaused = false
-    this.onStateChange?.(true, false)
+    this.emitState(true, false)
 
     if (this.timerId) clearInterval(this.timerId)
     this.timerId = setInterval(() => this.schedulerTick(), this.LOOKAHEAD_MS)
@@ -114,7 +142,7 @@ class ClickLiveScheduler {
     }
     this.clearVisualTimers()
     this.isPaused = true
-    this.onStateChange?.(true, true)
+    this.emitState(true, true)
   }
 
   public stop() {
@@ -129,7 +157,7 @@ class ClickLiveScheduler {
     this.currentBeat = 0
     this.currentSub = 0
     this.totalMainBeatsPlayed = 0
-    this.onStateChange?.(false, false)
+    this.emitState(false, false)
   }
 
   private clearVisualTimers() {
@@ -216,7 +244,7 @@ class ClickLiveScheduler {
       }
       const vt = setTimeout(() => {
         if (this.isPlaying && !this.isPaused) {
-          this.onBeatCallback?.(snapshot)
+          this.emitBeat(snapshot)
         }
       }, visualDelayMs)
       this.visualTimers.push(vt)

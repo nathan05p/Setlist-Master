@@ -36,7 +36,7 @@ interface SongEditorModalProps {
 const MAJOR_KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
 const TIME_SIGS = ['4/4', '3/4', '6/8', '2/4', '12/8']
 const THEME_PRESETS = ['Închinare', 'Laudă', 'Adorație', 'Imn', 'Acustic', 'Ritm']
-const LYRIC_TAGS = ['[Intro]', '[Strofa 1]', '[Strofa 2]', '[Pre-Refren]', '[Refren]', '[Bridge]', '[Outro]']
+const LYRIC_TAGS = ['[Intro]', '[Verse 1]', '[Verse 2]', '[Pre-Chorus]', '[Chorus]', '[Bridge]', '[Outro]']
 
 export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: SongEditorModalProps) {
   const { songs, addSong, updateSong } = useLibraryStore()
@@ -152,8 +152,8 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
     const genId = () => Math.random().toString(36).substring(2, 9)
     const names =
       preset === 'worship'
-        ? ['Intro', 'Strofa 1', 'Strofa 2', 'Refren', 'Bridge', 'Refren', 'Outro']
-        : ['Strofa 1', 'Pre-Refren', 'Refren', 'Strofa 2', 'Refren', 'Bridge', 'Refren']
+        ? ['Intro', 'Verse 1', 'Verse 2', 'Chorus', 'Bridge', 'Chorus', 'Outro']
+        : ['Verse 1', 'Pre-Chorus', 'Chorus', 'Verse 2', 'Chorus', 'Bridge', 'Chorus']
     setStructure(names.map((name) => ({ id: genId(), name, progression: '', lyrics: '' })))
   }
 
@@ -559,7 +559,7 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
 
                 <textarea
                   className="flex-1 min-h-[340px] w-full p-4 text-sm leading-relaxed border rounded-2xl border-[#D8DAD3] focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 outline-none transition-all resize-none bg-[#F4F3EE]/70 focus:bg-white font-sans text-[#2F312E] placeholder:text-[#878E88]"
-                  placeholder={'Dă Paste sau scrie versurile piesei aici...\n\n[Strofa 1]\nTu ești Domn al creației...\n\n[Refren]\nTe laud...'}
+                  placeholder={'Dă Paste sau scrie versurile piesei aici...\n\n[Verse 1]\nTu ești Domn al creației...\n\n[Chorus]\nTe laud...'}
                   value={lyrics}
                   onChange={(e) => setLyrics(e.target.value)}
                 />
@@ -596,7 +596,7 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                 <div className="flex-1 space-y-2 max-h-[260px] overflow-y-auto pr-1">
                   {structure.length === 0 ? (
                     <div className="py-10 text-center text-xs text-[#878E88]">
-                      Adaugă secțiuni (ex: Strofa 1, Refren, Bridge) și progresia lor de acorduri. Le vei putea trage direct din panoul din dreapta!
+                      Adaugă secțiuni (ex: Verse 1, Chorus, Bridge) și progresia lor de acorduri. Le vei putea trage direct din panoul din dreapta!
                     </div>
                   ) : (
                     structure.map((sec) => (

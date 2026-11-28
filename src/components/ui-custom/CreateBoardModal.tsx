@@ -1,0 +1,292 @@
+'use client'
+
+import React, { useEffect, useState } from 'react'
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useLibraryStore } from '@/store/useLibraryStore'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
+import { useClickStore } from '@/store/useClickStore'
+import { useCanvasStore } from '@/store/useCanvasStore'
+import { usePcoStore } from '@/store/usePcoStore'
+import { fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
+import { CalendarCheck2, LayoutGrid, Loader2 } from 'lucide-react'
+import { cn } from '@/lib/utils'
+
+interface CreateBoardModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onCreated?: (boardId: string) => void
+}
+
+export function CreateBoardModal({
+  open,
+  onOpenChange,
+  onCreated,
+}: CreateBoardModalProps) {
+  const { addBoard, updateBoardDetails } = useLibraryStore()
+  const { setCurrentBoardId } = useWorkspaceStore()
+  const { setBoardItems, setVisible } = useBoardSetlistStore()
+  const { updateConfig, setNumerator } = useClickStore()
+  const { setBoardMusicSettings } = useCanvasStore()
+  const { plans, setPlansData } = usePcoStore()
+
+  const [boardName, setBoardName] = useState('')
+  const [mode, setMode] = useState<'blank' | 'pco'>('blank')
+  const [selectedPlanId, setSelectedPlanId] = useState<string>('')
+  const [isLoadingPlans, setIsLoadingPlans] = useState(false)
+  const [isCreating, setIsCreating] = useState(false)
+  const [pcoError, setPcoError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    setPcoError(null)
+    if (plans.length > 0 && !selectedPlanId) {
+      setSelectedPlanId(plans[0].id)
+    }
+  }, [open, plans, selectedPlanId])
+
+  useEffect(() => {
+    if (!open || mode !== 'pco' || plans.length > 0) return
+    let cancelled = false
+    setIsLoadingPlans(true)
+    setPcoError(null)
+    fetchPcoPlans()
+      .then((data) => {
+        if (cancelled) return
+        setPlansData(data.serviceTypes, data.plans)
+        if (data.plans.length > 0) {
+          setSelectedPlanId(data.plans[0].id)
+        }
+      })
+      .catch((err: any) => {
+        if (!cancelled) {
+          setPcoError(err?.message || 'Nu am putut încărca planurile Planning Center.')
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingPlans(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, mode, plans.length, setPlansData])
+
+  const selectedPlan = plans.find((p) => p.id === selectedPlanId)
+
+  const handleCreate = async () => {
+    const resolvedName =
+      boardName.trim() ||
+      (mode === 'pco' && selectedPlan
+        ? `${selectedPlan.dates} • ${selectedPlan.serviceTypeName}`
+        : 'Tablă nouă')
+
+    if (!resolvedName) return
+    setIsCreating(true)
+    setPcoError(null)
+
+    try {
+      const boardId = addBoard(resolvedName)
+
+      if (mode === 'pco' && selectedPlan) {
+        const details = await fetchPlanDetails(selectedPlan.serviceTypeId, selectedPlan.id)
+        const songItems = details.items.filter((i) => i.itemType === 'song')
+        updateBoardDetails(
+          boardId,
+          `Planning Center • ${selectedPlan.serviceTypeName} (${songItems.length} piese)`
+        )
+        setBoardItems(
+          boardId,
+          songItems.map((s) => ({
+            title: s.title,
+            songKey: s.songKey || 'G',
+            bpm: s.bpm || null,
+            meter: s.meter || '4/4',
+            note: s.arrangementName,
+          })),
+          `PCO • ${selectedPlan.dates}`
+        )
+        // Auto-sync Song #1 to DAW bar
+        const first = songItems[0]
+        if (first) {
+          if (first.songKey) setBoardMusicSettings({ boardKey: first.songKey })
+          if (first.bpm) updateConfig({ bpm: first.bpm })
+          if (first.meter) {
+            const m = first.meter.match(/^(\d+)\s*\/\s*(\d+)$/)
+            if (m) {
+              setNumerator(Math.max(1, Math.min(16, parseInt(m[1], 10))))
+            }
+          }
+        }
+      } else {
+        // Show empty Smart Setlist Order widget ready for manual songs if user wants
+        setVisible(boardId, false)
+      }
+
+      setCurrentBoardId(boardId)
+      setBoardName('')
+      setMode('blank')
+      onOpenChange(false)
+      onCreated?.(boardId)
+    } catch (err: any) {
+      setPcoError(err?.message || 'Eroare la crearea tablei.')
+    } finally {
+      setIsCreating(false)
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg bg-[#FAF9F6] border-[#D8DAD3] rounded-[28px]">
+        <DialogHeader>
+          <DialogTitle className="text-lg font-extrabold text-[#2F312E]">
+            Creează Tablă (Board) Nouă
+          </DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-[#566246]">Numele tablei</Label>
+            <Input
+              autoFocus
+              placeholder={
+                mode === 'pco' && selectedPlan
+                  ? `${selectedPlan.dates} • ${selectedPlan.serviceTypeName}`
+                  : 'ex: Repetiție Joi • Aranjament Duminică'
+              }
+              value={boardName}
+              onChange={(e) => setBoardName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
+              className="h-11 rounded-xl bg-white border-[#D8DAD3]"
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs font-bold text-[#566246]">
+              Smart Setlist Order pe tablă
+            </Label>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMode('blank')}
+                className={cn(
+                  'p-3.5 rounded-2xl border-2 text-left transition-all',
+                  mode === 'blank'
+                    ? 'bg-[#E6F3F7]/70 border-[#2E8FA8] shadow-xs'
+                    : 'bg-white border-[#D8DAD3] hover:border-[#B4B7AE]'
+                )}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <LayoutGrid className="w-4 h-4 text-[#2E8FA8]" />
+                  <span className="text-xs font-extrabold text-[#2F312E]">
+                    Tablă albă simplă
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#747A74] leading-snug">
+                  Începi curat și poți adăuga piese manual oricând din bara DAW.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMode('pco')}
+                className={cn(
+                  'p-3.5 rounded-2xl border-2 text-left transition-all',
+                  mode === 'pco'
+                    ? 'bg-[#EEF4EE] border-[#566246] shadow-xs'
+                    : 'bg-white border-[#D8DAD3] hover:border-[#B4B7AE]'
+                )}
+              >
+                <div className="flex items-center gap-2 mb-1">
+                  <CalendarCheck2 className="w-4 h-4 text-[#566246]" />
+                  <span className="text-xs font-extrabold text-[#2F312E]">
+                    Importă din Planning Center
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#747A74] leading-snug">
+                  Adaugă automat ordinea pieselor (Key &amp; BPM) din PCO direct pe tablă.
+                </p>
+              </button>
+            </div>
+          </div>
+
+          {mode === 'pco' && (
+            <div className="p-3.5 rounded-2xl bg-[#EEF4EE]/75 border border-[#A4C2A5]/60 space-y-2">
+              <Label className="text-[11px] font-extrabold uppercase tracking-wider text-[#465138]">
+                Alege programul din Planning Center
+              </Label>
+
+              {isLoadingPlans ? (
+                <div className="flex items-center gap-2 py-2 text-xs text-[#566246]">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Se încarcă planurile tale live...
+                </div>
+              ) : plans.length > 0 ? (
+                <select
+                  value={selectedPlanId}
+                  onChange={(e) => setSelectedPlanId(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl bg-white border border-[#C6D6C7] text-xs font-bold text-[#2F312E] focus:outline-none focus:border-[#566246]"
+                >
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.isPast ? '[Trecut] ' : ''}
+                      {p.dates} — {p.serviceTypeName}
+                      {p.title && p.title !== p.serviceTypeName ? ` (${p.title})` : ''}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs text-[#747A74]">
+                  Nu am găsit planuri în Planning Center.
+                </p>
+              )}
+
+              {pcoError && (
+                <p className="text-xs text-[#E85A3C] font-semibold">{pcoError}</p>
+              )}
+            </div>
+          )}
+        </div>
+
+        <DialogFooter className="rounded-b-[28px] bg-[#ECECE4]/60 gap-2">
+          <Button
+            variant="outline"
+            className="rounded-xl"
+            onClick={() => onOpenChange(false)}
+            disabled={isCreating}
+          >
+            Anulează
+          </Button>
+          <Button
+            className="rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white font-bold px-5"
+            onClick={handleCreate}
+            disabled={
+              isCreating ||
+              (mode === 'blank' && !boardName.trim()) ||
+              (mode === 'pco' && !selectedPlan)
+            }
+          >
+            {isCreating ? (
+              <span className="flex items-center gap-2">
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Se creează...
+              </span>
+            ) : mode === 'pco' ? (
+              'Creează Tablă cu Setlist PCO'
+            ) : (
+              'Creează Tablă'
+            )}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

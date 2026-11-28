@@ -9,29 +9,31 @@ interface ModelConfig {
   label: string
   maxTokens: number
   temperature: number
+  reasoningEffort?: 'low' | 'medium' | 'high'
 }
 
 const MODEL_MAP: Record<AiModelKey, ModelConfig> = {
+  fast: {
+    id: 'nvidia/nemotron-3.5-bolt-e4b',
+    envKey: 'NVIDIA_API_KEY_FAST',
+    label: 'Nemotron 3.5 Bolt',
+    maxTokens: 1200,
+    temperature: 0.55,
+  },
   llama70b: {
-    id: 'meta/llama-3.3-70b-instruct',
+    id: 'minimaxai/minimax-m3.1-flash',
     envKey: 'NVIDIA_API_KEY_LLAMA',
-    label: 'Llama 3.3 70B',
-    maxTokens: 1024,
+    label: 'MiniMax M3.1 Flash',
+    maxTokens: 1400,
     temperature: 0.65,
   },
   mistral: {
     id: 'mistralai/mistral-large-4-1t-a52b',
     envKey: 'NVIDIA_API_KEY_MISTRAL',
     label: 'Mistral Large 4',
-    maxTokens: 1400,
-    temperature: 0.7,
-  },
-  fast: {
-    id: 'meta/llama-3.1-8b-instruct',
-    envKey: 'NVIDIA_API_KEY_FAST',
-    label: 'Llama 3.1 8B Rapid',
-    maxTokens: 768,
-    temperature: 0.45,
+    maxTokens: 1200,
+    temperature: 0.6,
+    reasoningEffort: 'low',
   },
 }
 
@@ -91,66 +93,94 @@ export async function POST(req: NextRequest) {
       context?: Record<string, any>
     }
 
-    const cfg = MODEL_MAP[modelKey] || MODEL_MAP.llama70b
-    const apiKey =
-      process.env[cfg.envKey] ||
-      process.env.NVIDIA_API_KEY_LLAMA ||
-      process.env.NVIDIA_API_KEY_MISTRAL ||
-      process.env.NVIDIA_API_KEY_FAST ||
-      process.env.NVIDIA_API_KEY
-
-    if (!apiKey) {
-      return NextResponse.json(
-        {
-          error:
-            'Cheia NVIDIA API lipsește din .env.local. Verifică NVIDIA_API_KEY_LLAMA / NVIDIA_API_KEY_MISTRAL / NVIDIA_API_KEY_FAST.',
-        },
-        { status: 500 }
-      )
-    }
+    const primary = MODEL_MAP[modelKey] || MODEL_MAP.fast
+    const fallbackOrder: ModelConfig[] = [
+      primary,
+      MODEL_MAP.fast,
+      MODEL_MAP.llama70b,
+    ].filter((m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx)
 
     const systemPrompt = buildSystemPrompt(mode, context)
+    let lastError = 'Nu am putut obține răspuns de la NVIDIA API.'
+    let lastStatus = 500
 
-    const payload: Record<string, unknown> = {
-      model: cfg.id,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
-      ],
-      max_tokens: cfg.maxTokens,
-      temperature: cfg.temperature,
-      top_p: 0.95,
-      stream: false,
+    for (const cfg of fallbackOrder) {
+      const apiKey =
+        process.env[cfg.envKey] ||
+        process.env.NVIDIA_API_KEY_FAST ||
+        process.env.NVIDIA_API_KEY_LLAMA ||
+        process.env.NVIDIA_API_KEY_MISTRAL ||
+        process.env.NVIDIA_API_KEY
+
+      if (!apiKey) {
+        lastError =
+          'Cheia NVIDIA API lipsește din .env.local. Verifică NVIDIA_API_KEY_MISTRAL / NVIDIA_API_KEY_LLAMA / NVIDIA_API_KEY_FAST.'
+        continue
+      }
+
+      const payload: Record<string, unknown> = {
+        model: cfg.id,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...messages.slice(-10).map((m) => ({ role: m.role, content: m.content })),
+        ],
+        max_tokens: cfg.maxTokens,
+        temperature: cfg.temperature,
+        top_p: 0.95,
+        stream: false,
+      }
+      if (cfg.reasoningEffort) {
+        payload.reasoning_effort = cfg.reasoningEffort
+      }
+
+      let response: Response
+      try {
+        response = await fetch(NVIDIA_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${apiKey}`,
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify(payload),
+          signal: AbortSignal.timeout(18000),
+        })
+      } catch (fetchErr: any) {
+        lastError = `NVIDIA API (${cfg.label}) a expirat sau nu a răspuns: ${fetchErr?.message || 'timeout'}`
+        lastStatus = 504
+        continue
+      }
+
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '')
+        lastStatus = response.status
+        lastError = `NVIDIA API (${cfg.label}) a returnat eroarea ${response.status}: ${errText.slice(0, 260)}`
+        if ([404, 410, 429, 500, 502, 503, 504].includes(response.status)) {
+          continue
+        }
+        return NextResponse.json({ error: lastError }, { status: response.status })
+      }
+
+      const data = await response.json()
+      const msg = data?.choices?.[0]?.message
+      const reply =
+        (typeof msg?.content === 'string' && msg.content.trim()) ||
+        (typeof msg?.reasoning_content === 'string' && msg.reasoning_content.trim()) ||
+        ''
+
+      if (!reply) {
+        lastError = `NVIDIA API (${cfg.label}) a returnat un răspuns gol.`
+        continue
+      }
+
+      return NextResponse.json({
+        reply,
+        model: cfg.id,
+        modelLabel: cfg.label,
+      })
     }
 
-    const response = await fetch(NVIDIA_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify(payload),
-    })
-
-    if (!response.ok) {
-      const errText = await response.text()
-      return NextResponse.json(
-        {
-          error: `NVIDIA API (${cfg.label}) a returnat eroarea ${response.status}: ${errText.slice(0, 260)}`,
-        },
-        { status: response.status }
-      )
-    }
-
-    const data = await response.json()
-    const reply = data?.choices?.[0]?.message?.content || 'Nu am primit un răspuns de la model.'
-
-    return NextResponse.json({
-      reply,
-      model: cfg.id,
-      modelLabel: cfg.label,
-    })
+    return NextResponse.json({ error: lastError }, { status: lastStatus })
   } catch (err: any) {
     return NextResponse.json(
       { error: err?.message || 'Eroare internă la conectarea cu NVIDIA AI.' },

@@ -40,6 +40,8 @@ interface WorkspaceState {
   setSoundPaletteOpen: (open: boolean) => void
   isClickModalOpen: boolean
   setClickModalOpen: (open: boolean) => void
+  isSmartChordsOpen: boolean
+  setSmartChordsOpen: (open: boolean) => void
   isAudioStudioOpen: boolean
   audioStudioTab: 'record' | 'upload' | 'library'
   openAudioStudio: (tab?: 'record' | 'upload' | 'library') => void
@@ -111,6 +113,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
 
   isClickModalOpen: false,
   setClickModalOpen: (open) => set({ isClickModalOpen: open }),
+
+  isSmartChordsOpen: false,
+  setSmartChordsOpen: (open) => set({ isSmartChordsOpen: open }),
 
   isAudioStudioOpen: false,
   audioStudioTab: 'record',

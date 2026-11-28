@@ -1,10 +1,46 @@
-import React, { useEffect, useState } from 'react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose } from '@/components/ui/dialog'
-import { usePcoStore } from '@/store/usePcoStore'
-import { fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
+'use client'
+
+import React, { useEffect, useMemo, useState } from 'react'
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { PcoItem, usePcoStore } from '@/store/usePcoStore'
+import { useLibraryStore } from '@/store/useLibraryStore'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useClickStore } from '@/store/useClickStore'
+import { useProfileStore } from '@/store/useProfileStore'
+import {
+  PcoCatalogSong,
+  checkPcoStatus,
+  fetchPcoPlans,
+  fetchPcoSongLyrics,
+  fetchPlanDetails,
+  searchPcoSongs,
+} from '@/lib/pcoApi'
+import { auditionChordText } from '@/lib/audio/soundEngine'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Clock, Users, X, ChevronDown, CheckCircle2, Circle, Paperclip, Music, AlignLeft, MoreHorizontal, FileText, Download } from 'lucide-react'
+import { MusicianAvatar, RolePixelIcon } from '@/components/profile/MusicianCharacterSvg'
+import { PcoChordUploadModal } from '@/components/ui-custom/PcoChordUploadModal'
+import {
+  Check,
+  CheckCircle2,
+  Circle,
+  Clock,
+  Download,
+  FileText,
+  Loader2,
+  Music,
+  RefreshCw,
+  Search,
+  Sliders,
+  Sparkles,
+  Timer,
+  Upload,
+  Users,
+  Volume2,
+  Wand2,
+  X,
+  XCircle,
+} from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface PlanningCenterDashboardProps {
@@ -12,279 +48,1051 @@ interface PlanningCenterDashboardProps {
   onOpenChange: (open: boolean) => void
 }
 
-export function PlanningCenterDashboard({ open, onOpenChange }: PlanningCenterDashboardProps) {
-  const { appId, appSecret, setCredentials, clearCredentials, plans, setPlans, currentPlanId, setCurrentPlan, currentPlanItems, currentPlanTeams, setCurrentPlanData, isLoading, setLoading, error, setError } = usePcoStore()
-  
+function parseMeter(meter?: string): { num: number; den: 2 | 4 | 8 | 16 } | null {
+  if (!meter) return null
+  const m = meter.trim().match(/^(\d+)\s*\/\s*(\d+)$/)
+  if (!m) return null
+  const num = Math.max(1, Math.min(16, parseInt(m[1], 10)))
+  const rawDen = parseInt(m[2], 10)
+  const den: 2 | 4 | 8 | 16 =
+    rawDen === 2 || rawDen === 4 || rawDen === 8 || rawDen === 16 ? rawDen : 4
+  return { num, den }
+}
+
+export function PlanningCenterDashboard({
+  open,
+  onOpenChange,
+}: PlanningCenterDashboardProps) {
+  const {
+    appId,
+    appSecret,
+    serverConnected,
+    orgName,
+    setCredentials,
+    clearCredentials,
+    setServerStatus,
+    plans,
+    setPlansData,
+    currentPlanId,
+    setCurrentPlan,
+    currentPlanItems,
+    currentPlanTeams,
+    currentPlanNotes,
+    setCurrentPlanData,
+    isLoading,
+    setLoading,
+    error,
+    setError,
+  } = usePcoStore()
+
+  const { folders, addFolder, addSetlistToFolder, addSong, updateSetlistDetails } =
+    useLibraryStore()
+  const { setCurrentSetlistId, setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
+    useWorkspaceStore()
+  const { updateConfig, setNumerator } = useClickStore()
+  const { role: userRole } = useProfileStore()
+
   const [tempId, setTempId] = useState(appId || '')
   const [tempSecret, setTempSecret] = useState(appSecret || '')
-  
-  const isConnected = !!(appId && appSecret)
+  const [showCustomForm, setShowCustomForm] = useState(false)
+  const [activeMainTab, setActiveMainTab] = useState<'order' | 'notes' | 'catalog'>('order')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [catalogSongs, setCatalogSongs] = useState<PcoCatalogSong[]>([])
+  const [catalogTotal, setCatalogTotal] = useState(0)
+  const [isLoadingCatalog, setIsLoadingCatalog] = useState(false)
+  const [importingCatalogId, setImportingCatalogId] = useState<string | null>(null)
+  const [importedBanner, setImportedBanner] = useState<string | null>(null)
+  const [aiAnalysis, setAiAnalysis] = useState<string | null>(null)
+  const [isAnalyzingAi, setIsAnalyzingAi] = useState(false)
+  const [auditioningId, setAuditioningId] = useState<string | null>(null)
+  const [isChordUploadOpen, setIsChordUploadOpen] = useState(false)
+  const [uploadTargetItem, setUploadTargetItem] = useState<PcoItem | null>(null)
 
+  const isConnected = (serverConnected || !!(appId && appSecret)) && !showCustomForm
+  const currentPlan = useMemo(
+    () => plans.find((p) => p.id === currentPlanId) || null,
+    [plans, currentPlanId]
+  )
+
+  const songItems = useMemo(
+    () => currentPlanItems.filter((i) => i.itemType === 'song'),
+    [currentPlanItems]
+  )
+
+  const isMixerist = userRole === 'Mixerist / Sunetist'
+
+  // On open, check server-side credentials automatically and load real plans
   useEffect(() => {
-    if (isConnected && open && plans.length === 0) {
-      loadPlans()
+    if (!open) return
+    let cancelled = false
+
+    async function init() {
+      try {
+        setError(null)
+        const status = await checkPcoStatus()
+        if (cancelled) return
+        if (status.configured) {
+          setServerStatus(status.source === 'server', status.orgName || null)
+          if (plans.length === 0) {
+            await loadPlans()
+          }
+        } else {
+          setServerStatus(false, null)
+          if (status.error) setError(status.error)
+        }
+      } catch (err: any) {
+        if (!cancelled) setError(err?.message || 'Nu s-a putut verifica conexiunea PCO.')
+      }
     }
-  }, [isConnected, open])
-  
+
+    init()
+    return () => {
+      cancelled = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, appId, appSecret])
+
+  // Load details whenever the selected plan changes
   useEffect(() => {
-    if (isConnected && open && currentPlanId) {
-      loadPlanDetails(currentPlanId)
+    if (!open || !isConnected || !currentPlan) return
+    loadPlanDetails(currentPlan.serviceTypeId, currentPlan.id)
+    setAiAnalysis(null)
+    setImportedBanner(null)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPlanId, open, isConnected])
+
+  // Search full Planning Center song catalog when Catalog tab is open
+  useEffect(() => {
+    if (!open || !isConnected || activeMainTab !== 'catalog') return
+    let cancelled = false
+    const t = setTimeout(async () => {
+      setIsLoadingCatalog(true)
+      try {
+        const res = await searchPcoSongs(catalogQuery)
+        if (!cancelled) {
+          setCatalogSongs(res.songs)
+          setCatalogTotal(res.totalCount)
+        }
+      } catch (err: any) {
+        if (!cancelled) setError(err?.message || 'Eroare la încărcarea catalogului PCO.')
+      } finally {
+        if (!cancelled) setIsLoadingCatalog(false)
+      }
+    }, 220)
+    return () => {
+      cancelled = true
+      clearTimeout(t)
     }
-  }, [currentPlanId, isConnected, open])
+  }, [open, isConnected, activeMainTab, catalogQuery, setError])
+
+  const handleOpenItemInSmartChords = async (item: PcoItem) => {
+    let extractedLyrics = item.chordChart || item.lyrics || ''
+    let resolvedKey = item.songKey || 'G'
+    let resolvedBpm = item.bpm || null
+    let resolvedMeter = item.meter || '4/4'
+
+    if (!extractedLyrics && item.songId) {
+      try {
+        const res = await fetchPcoSongLyrics(item.songId)
+        extractedLyrics = res.best?.chordChart || res.best?.lyrics || ''
+        if (res.best?.chordChartKey) resolvedKey = res.best.chordChartKey
+        if (res.best?.bpm) resolvedBpm = res.best.bpm
+        if (res.best?.meter) resolvedMeter = res.best.meter
+      } catch {
+        // fallback to empty
+      }
+    }
+
+    const newId = addSong({
+      user_id: 'pco-import',
+      title: item.title,
+      tempo: resolvedBpm,
+      time_signature: resolvedMeter,
+      original_key: resolvedKey,
+      has_track: false,
+      theme: item.arrangementName || currentPlan?.serviceTypeName || 'Planning Center',
+      lyrics: extractedLyrics,
+      structure: null,
+      track_url: null,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    })
+
+    setCurrentSongId(newId)
+    onOpenChange(false)
+    setSmartChordsOpen(true)
+  }
+
+  const handleImportCatalogSong = async (
+    song: PcoCatalogSong,
+    openInSmartChords: boolean
+  ) => {
+    setImportingCatalogId(song.id)
+    try {
+      const data = await fetchPcoSongLyrics(song.id)
+      const best = data.best
+      const lyricsText = best?.chordChart || best?.lyrics || ''
+      const newId = addSong({
+        user_id: 'pco-catalog',
+        title: data.title || song.title,
+        tempo: best?.bpm || null,
+        time_signature: best?.meter || '4/4',
+        original_key: best?.chordChartKey || '',
+        has_track: false,
+        theme: best?.name || 'Planning Center',
+        lyrics: lyricsText,
+        structure: null,
+        track_url: null,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      setCurrentSongId(newId)
+      if (openInSmartChords) {
+        onOpenChange(false)
+        setSmartChordsOpen(true)
+      } else {
+        setImportedBanner(
+          `Piesa „${data.title || song.title}” (cu versuri extrase din PCO) a fost adăugată în SetlistMaster!`
+        )
+      }
+    } catch (err: any) {
+      setError(err?.message || 'Eroare la extragerea piesei din PCO.')
+    } finally {
+      setImportingCatalogId(null)
+    }
+  }
 
   const loadPlans = async () => {
     try {
       setLoading(true)
       setError(null)
-      // Mock loading delay to feel real
-      await new Promise(r => setTimeout(r, 800))
-      // MOCK DATA for now since we don't have valid keys
-      const mockPlans = [
-        { id: '1', title: 'Serviciu Duminică Dimineața', dates: '8 Septembrie 2026', serviceTypeName: 'Serviciu Principal' }
-      ]
-      setPlans(mockPlans)
-      if (mockPlans.length > 0) {
-        setCurrentPlan(mockPlans[0].id)
+      const data = await fetchPcoPlans()
+      setPlansData(data.serviceTypes, data.plans)
+      if (data.plans.length > 0) {
+        const alreadyValid = data.plans.some((p) => p.id === currentPlanId)
+        if (!alreadyValid) {
+          setCurrentPlan(data.plans[0].id)
+        }
       }
     } catch (err: any) {
-      setError(err.message || 'Eroare la conectare.')
+      setError(err?.message || 'Eroare la încărcarea planurilor din Planning Center.')
     } finally {
       setLoading(false)
     }
   }
 
-  const loadPlanDetails = async (planId: string) => {
+  const loadPlanDetails = async (serviceTypeId: string, planId: string) => {
     try {
       setLoading(true)
-      const data = await fetchPlanDetails(planId)
-      setCurrentPlanData(data.items, data.teams)
+      setError(null)
+      const data = await fetchPlanDetails(serviceTypeId, planId)
+      setCurrentPlanData(data.items, data.teams, data.planNotes)
     } catch (err: any) {
-      setError(err.message)
+      setError(err?.message || 'Eroare la încărcarea detaliilor planului.')
     } finally {
       setLoading(false)
     }
   }
 
-  const handleConnect = () => {
-    if (tempId && tempSecret) {
-      setCredentials(tempId, tempSecret)
-    }
+  const handleConnectCustom = async () => {
+    if (!tempId.trim() || !tempSecret.trim()) return
+    setCredentials(tempId.trim(), tempSecret.trim())
+    setShowCustomForm(false)
   }
 
-  const handleDisconnect = () => {
+  const handleDisconnectCustom = () => {
     clearCredentials()
     setTempId('')
     setTempSecret('')
+    setShowCustomForm(true)
   }
 
-  // Groupping teams for sidebar
-  const teamsGrouped = currentPlanTeams.reduce((acc, member) => {
-    if (!acc[member.teamName]) acc[member.teamName] = []
-    acc[member.teamName].push(member)
-    return acc
-  }, {} as Record<string, typeof currentPlanTeams>)
+  // 1-Click Import PCO Sunday Plan → SetlistMaster Library + Workspace
+  const handleImportToSetlistMaster = () => {
+    if (!currentPlan) return
+
+    // Find or create "Planning Center" folder
+    let pcoFolder = folders.find((f) => f.name.toLowerCase() === 'planning center')
+    if (!pcoFolder) {
+      addFolder('Planning Center')
+      pcoFolder = useLibraryStore
+        .getState()
+        .folders.find((f) => f.name.toLowerCase() === 'planning center')
+    }
+    const targetFolderId = pcoFolder?.id || folders[0]?.id
+    if (!targetFolderId) return
+
+    const setlistName = `${currentPlan.dates} — ${currentPlan.title}`.slice(0, 64)
+    const newSetlistId = addSetlistToFolder(targetFolderId, setlistName)
+    updateSetlistDetails(
+      newSetlistId,
+      `Importat din Planning Center • ${currentPlan.serviceTypeName} (${songItems.length} piese)`
+    )
+
+    let firstSongId: string | null = null
+    for (const item of songItems) {
+      const notesText = (item.notes || [])
+        .map((n) => `[${n.category}] ${n.content}`)
+        .join('\n')
+      const combinedLyrics = [
+        item.chordChart || '',
+        item.description ? `\n[Note PCO]\n${item.description}` : '',
+        notesText ? `\n[Indicații Echipă]\n${notesText}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n')
+        .trim()
+
+      const createdId = addSong(
+        {
+          user_id: 'pco-import',
+          title: item.title,
+          tempo: item.bpm || null,
+          time_signature: item.meter || '4/4',
+          original_key: item.songKey || '',
+          has_track: false,
+          theme: item.arrangementName || currentPlan.serviceTypeName,
+          lyrics: combinedLyrics || '',
+          structure: null,
+          track_url: null,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+        newSetlistId
+      )
+      if (!firstSongId) firstSongId = createdId
+    }
+
+    setCurrentSetlistId(newSetlistId)
+    if (firstSongId) setCurrentSongId(firstSongId)
+    setImportedBanner(`Importat „${setlistName}” (${songItems.length} piese) în SetlistMaster!`)
+    setTimeout(() => {
+      onOpenChange(false)
+    }, 950)
+  }
+
+  // Handoff song BPM + Meter straight into Click Generator
+  const handleOpenInClick = (item: PcoItem) => {
+    if (item.bpm) {
+      updateConfig({ bpm: Math.max(20, Math.min(300, item.bpm)) })
+    }
+    const parsed = parseMeter(item.meter)
+    if (parsed) {
+      setNumerator(parsed.num)
+      updateConfig({ denominator: parsed.den })
+    }
+    onOpenChange(false)
+    setClickModalOpen(true)
+  }
+
+  // Audition song Key instantly via Tone.js Sound Palette
+  const handleAuditionKey = async (item: PcoItem) => {
+    if (!item.songKey) return
+    setAuditioningId(item.id)
+    await auditionChordText(item.songKey, 4)
+    setTimeout(() => setAuditioningId(null), 1000)
+  }
+
+  // AI Transition Analysis for the real PCO Sunday plan
+  const handleAnalyzeTransitions = async () => {
+    if (songItems.length === 0) return
+    setIsAnalyzingAi(true)
+    setAiAnalysis(null)
+    try {
+      const songListText = songItems
+        .map(
+          (s, idx) =>
+            `${idx + 1}. "${s.title}" — Gamă: ${s.songKey || 'necunoscută'}, Tempo: ${
+              s.bpm ? `${s.bpm} BPM` : 'nespecificat'
+            }${s.meter ? `, Măsură: ${s.meter}` : ''}`
+        )
+        .join('\n')
+
+      const confirmedTeam = currentPlanTeams
+        .filter((m) => m.status === 'confirmed')
+        .map((m) => `${m.role} (${m.name})`)
+        .slice(0, 10)
+        .join(', ')
+
+      const res = await fetch('/api/ai', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'creative',
+          modelKey: 'fast',
+          context: {
+            setlistName: currentPlan ? `${currentPlan.dates} — ${currentPlan.title}` : 'Plan PCO',
+            setlistSongs: songItems.map((s) => `${s.title} (${s.songKey || '?'})`),
+          },
+          messages: [
+            {
+              role: 'user',
+              content: `Analizează acest plan real din Planning Center și propune tranziții muzicale scurte și practice între fiecare 2 piese consecutive (acorduri de legătură/modulații, pad-uri, schimbări de tempo/dinamică):\n\n${songListText}\n\nEchipa confirmată: ${confirmedTeam || 'standard'}.`,
+            },
+          ],
+        }),
+      })
+
+      const data = await res.json()
+      if (!res.ok) throw new Error(data?.error || 'Eroare AI')
+      setAiAnalysis(data.reply)
+    } catch (err: any) {
+      setAiAnalysis(`Nu am putut genera analiza AI: ${err?.message || 'eroare'}`)
+    } finally {
+      setIsAnalyzingAi(false)
+    }
+  }
+
+  // Group teams for sidebar
+  const teamsGrouped = useMemo(() => {
+    return currentPlanTeams.reduce((acc, member) => {
+      if (!acc[member.teamName]) acc[member.teamName] = []
+      acc[member.teamName].push(member)
+      return acc
+    }, {} as Record<string, typeof currentPlanTeams>)
+  }, [currentPlanTeams])
+
+  const confirmedCount = currentPlanTeams.filter((m) => m.status === 'confirmed').length
+  const totalSeconds = currentPlanItems.reduce((acc, i) => acc + (i.lengthSeconds || 0), 0)
+  const totalMins = Math.round(totalSeconds / 60)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[95vw] w-full h-[95vh] p-0 bg-[#161616] text-[#e0e0e0] border-[#333] rounded-xl overflow-hidden flex flex-col shadow-2xl">
-        
-        {/* Header - PCO Style */}
-        <div className="h-14 bg-[#111111] border-b border-[#2a2a2a] flex items-center justify-between px-4 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded bg-gradient-to-br from-green-500 to-green-700 flex items-center justify-center font-bold text-white shadow-sm">
-              MD
-            </div>
-            {isConnected ? (
+      <DialogContent
+        showCloseButton={false}
+        className="max-w-[95vw] w-[1240px] h-[92vh] p-0 bg-[#161513] text-[#F1EFEA] border border-[#32302B] rounded-2xl overflow-hidden flex flex-col shadow-2xl"
+      >
+        <DialogTitle className="sr-only">Integrare Planning Center Services</DialogTitle>
+
+        {/* ==================== HEADER BAR ==================== */}
+        <div className="h-14 bg-[#1D1B18] border-b border-[#2E2C27] flex items-center justify-between px-4 gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <MusicianAvatar size="sm" className="w-8 h-8 ring-1 ring-[#A4C2A5]/70" />
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="font-semibold text-[15px]">{plans.find(p => p.id === currentPlanId)?.dates || 'Se încarcă...'}</span>
-                <ChevronDown className="w-4 h-4 text-[#888]" />
+                <span className="font-extrabold text-sm text-[#FAF9F6] truncate">
+                  {orgName || 'Planning Center Services'}
+                </span>
+                {isConnected && (
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#566246]/30 border border-[#A4C2A5]/40 text-[#A4C2A5] text-[10px] font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#A4C2A5]" />
+                    Live API
+                  </span>
+                )}
               </div>
-            ) : (
-              <span className="font-semibold text-[15px]">Integrare Planning Center</span>
+            </div>
+
+            {isConnected && plans.length > 0 && (
+              <select
+                value={currentPlanId || ''}
+                onChange={(e) => setCurrentPlan(e.target.value)}
+                className="ml-2 max-w-[280px] sm:max-w-[360px] h-9 px-3 rounded-xl bg-[#272521] border border-[#3C3933] text-xs font-bold text-[#FAF9F6] focus:outline-none focus:border-[#76BED0] truncate"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.isPast ? '[Trecut] ' : ''}
+                    {p.dates} — {p.serviceTypeName}
+                    {p.title && p.title !== p.serviceTypeName ? ` (${p.title})` : ''}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
-          
-          <div className="flex items-center gap-3">
+
+          <div className="flex items-center gap-2 shrink-0">
             {isConnected && (
-              <Button onClick={handleDisconnect} variant="ghost" className="text-xs text-[#888] hover:text-white h-8">Deconectează-te</Button>
+              <>
+                <Button
+                  onClick={loadPlans}
+                  disabled={isLoading}
+                  variant="ghost"
+                  className="h-8 px-2.5 text-xs text-[#B8B4AA] hover:text-white hover:bg-[#2A2824] rounded-xl"
+                  title="Reîncarcă planurile din PCO"
+                >
+                  <RefreshCw className={cn('w-3.5 h-3.5', isLoading && 'animate-spin')} />
+                </Button>
+                <Button
+                  onClick={() => setShowCustomForm(true)}
+                  variant="ghost"
+                  className="hidden md:inline-flex h-8 px-2.5 text-xs text-[#9C988F] hover:text-white hover:bg-[#2A2824] rounded-xl"
+                >
+                  Alt cont PCO
+                </Button>
+              </>
             )}
-            <DialogClose >
-              <button className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-[#2a2a2a] text-[#888] hover:text-white transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </DialogClose>
+            <button
+              type="button"
+              onClick={() => onOpenChange(false)}
+              className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#282622] hover:bg-[#36332D] text-[#B8B4AA] hover:text-white transition-colors"
+              title="Închide"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
+        {/* ==================== AUTH FORM (if not connected or switching account) ==================== */}
         {!isConnected ? (
-          <div className="flex-1 flex items-center justify-center bg-[#1a1a1a]">
-            <div className="max-w-md w-full bg-[#111111] p-8 rounded-2xl border border-[#2a2a2a] shadow-xl">
-              <h2 className="text-2xl font-bold mb-2 text-white">Conectare API</h2>
-              <p className="text-[#888] text-sm mb-6">
-                Introduceți `Application ID` și `Secret` din contul dvs. Planning Center (Personal Access Tokens).
+          <div className="flex-1 flex items-center justify-center bg-[#181714] p-4">
+            <div className="max-w-md w-full bg-[#201E1A] p-7 rounded-2xl border border-[#33302A] shadow-xl">
+              <h2 className="text-xl font-extrabold mb-1.5 text-[#FAF9F6]">
+                Conectare Planning Center API
+              </h2>
+              <p className="text-[#9E9A90] text-xs mb-5 leading-relaxed">
+                Introduceți <code className="text-[#F7CB15]">Application ID</code> și{' '}
+                <code className="text-[#F7CB15]">Secret</code> din Personal Access Tokens
+                (Planning Center Developer).
               </p>
-              
+
               <div className="space-y-4">
                 <div>
-                  <label className="text-xs font-semibold text-[#888] uppercase tracking-wider">Application ID</label>
-                  <Input 
+                  <label className="text-[11px] font-bold text-[#B8B4AA] uppercase tracking-wider">
+                    Application ID
+                  </label>
+                  <Input
                     value={tempId}
-                    onChange={e => setTempId(e.target.value)}
-                    className="mt-1 bg-[#1a1a1a] border-[#333] text-white focus:border-green-500 rounded-lg h-11"
-                    placeholder="ex: 1a2b3c4d5e..."
+                    onChange={(e) => setTempId(e.target.value)}
+                    className="mt-1 bg-[#161513] border-[#38352F] text-white focus:border-[#A4C2A5] rounded-xl h-10 text-xs font-mono"
+                    placeholder="ex: ca01eeca..."
                   />
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-[#888] uppercase tracking-wider">Secret</label>
-                  <Input 
+                  <label className="text-[11px] font-bold text-[#B8B4AA] uppercase tracking-wider">
+                    Secret
+                  </label>
+                  <Input
                     type="password"
                     value={tempSecret}
-                    onChange={e => setTempSecret(e.target.value)}
-                    className="mt-1 bg-[#1a1a1a] border-[#333] text-white focus:border-green-500 rounded-lg h-11"
-                    placeholder="ex: a1b2c3d4e5..."
+                    onChange={(e) => setTempSecret(e.target.value)}
+                    className="mt-1 bg-[#161513] border-[#38352F] text-white focus:border-[#A4C2A5] rounded-xl h-10 text-xs font-mono"
+                    placeholder="ex: pco_pat_..."
                   />
                 </div>
-                
-                {error && <div className="p-3 bg-red-950/50 border border-red-900 text-red-200 text-sm rounded-lg">{error}</div>}
-                
-                <Button 
-                  onClick={handleConnect}
-                  disabled={!tempId || !tempSecret}
-                  className="w-full bg-green-600 hover:bg-green-500 text-white font-bold h-11 rounded-lg mt-2"
-                >
-                  Conectează
-                </Button>
+
+                {error && (
+                  <div className="p-3 bg-red-950/50 border border-red-900/70 text-red-200 text-xs rounded-xl">
+                    {error}
+                  </div>
+                )}
+
+                <div className="flex gap-2 pt-1">
+                  {serverConnected && (
+                    <Button
+                      onClick={() => {
+                        handleDisconnectCustom()
+                        setShowCustomForm(false)
+                      }}
+                      variant="ghost"
+                      className="flex-1 h-10 rounded-xl bg-[#2B2924] text-[#E6E3DC] hover:bg-[#38352F] text-xs font-bold"
+                    >
+                      Folosește Cheia Serverului
+                    </Button>
+                  )}
+                  <Button
+                    onClick={handleConnectCustom}
+                    disabled={!tempId.trim() || !tempSecret.trim()}
+                    className="flex-1 bg-[#566246] hover:bg-[#647252] text-white font-bold h-10 rounded-xl text-xs"
+                  >
+                    Conectează
+                  </Button>
+                </div>
               </div>
             </div>
           </div>
         ) : (
-          <div className="flex-1 flex overflow-hidden">
-            {/* Sidebar - Teams */}
-            <div className="w-72 bg-[#191919] border-r border-[#2a2a2a] flex flex-col shrink-0 overflow-y-auto">
-              <div className="p-3">
-                <button className="flex items-center gap-3 w-full p-2 rounded-lg text-[#aaa] hover:bg-[#252525] hover:text-white transition-colors text-sm font-medium">
-                  <Clock className="w-4 h-4" /> Times
-                </button>
-                <button className="flex items-center gap-3 w-full p-2 rounded-lg bg-[#2a2a2a] text-white transition-colors text-sm font-medium mt-1">
-                  <Users className="w-4 h-4" /> Teams
-                </button>
+          <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
+            {/* ==================== LEFT SIDEBAR: REAL TEAMS ==================== */}
+            <div className="w-full lg:w-72 max-h-48 lg:max-h-none bg-[#1B1A17] border-b lg:border-b-0 lg:border-r border-[#2D2B26] flex flex-col shrink-0 overflow-y-auto">
+              {/* Role-Aware Mini Summary */}
+              <div className="p-3.5 border-b border-[#2A2823] bg-[#211F1B]">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#F7CB15] uppercase tracking-wider">
+                    <RolePixelIcon role={userRole} className="w-4 h-4" />
+                    {isMixerist ? 'Rezumat FOH / Canale' : 'Echipa Programată'}
+                  </span>
+                  <span className="text-[11px] font-mono font-bold text-[#A4C2A5]">
+                    {confirmedCount}/{currentPlanTeams.length} OK
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#9E9A90] leading-snug">
+                  {isMixerist
+                    ? `${confirmedCount} membri confirmați — verifică instrumentele & vocile de mai jos pentru patch-list.`
+                    : `${songItems.length} cântări • ~${totalMins} min durată totală`}
+                </p>
               </div>
-              
-              <div className="px-4 py-2">
-                {Object.entries(teamsGrouped).map(([teamName, members]) => (
-                  <div key={teamName} className="mb-6">
-                    <div className="flex items-center justify-between text-[#888] text-xs font-bold tracking-wider uppercase mb-3">
-                      <div className="flex items-center gap-1 cursor-pointer hover:text-white">
-                        <ChevronDown className="w-3 h-3" /> {teamName}
-                      </div>
-                      <div className="flex items-center gap-1 text-[10px]">
-                        <span className="flex items-center gap-0.5 text-green-500"><CheckCircle2 className="w-3 h-3" /> {members.filter(m => m.status === 'confirmed').length}</span>
-                        <span className="flex items-center gap-0.5 text-red-400"><Circle className="w-3 h-3" /> {members.filter(m => m.status !== 'confirmed').length}</span>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-3">
-                      {members.map(m => (
-                        <div key={m.id} className="flex flex-col gap-1">
-                          <span className="text-[10px] text-[#666] uppercase font-bold tracking-wider">{m.role}</span>
-                          <div className="flex items-center gap-2">
-                            <div className="relative">
-                              <div className="w-6 h-6 rounded-full bg-[#333] flex items-center justify-center text-[10px] font-bold">
-                                {m.name.charAt(0)}
-                              </div>
-                              {m.status === 'confirmed' ? (
-                                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-green-500 rounded-full border border-[#191919]" />
-                              ) : (
-                                <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-red-400 rounded-full border border-[#191919]" />
-                              )}
-                            </div>
-                            <span className="text-sm font-medium text-[#ccc]">{m.name}</span>
+
+              <div className="p-3.5 space-y-5">
+                {Object.keys(teamsGrouped).length === 0 ? (
+                  <div className="text-xs text-[#7D7970] py-4 text-center">
+                    Niciun membru programat încă pentru acest plan.
+                  </div>
+                ) : (
+                  Object.entries(teamsGrouped).map(([teamName, members]) => {
+                    const conf = members.filter((m) => m.status === 'confirmed').length
+                    const pend = members.filter((m) => m.status !== 'confirmed').length
+                    return (
+                      <div key={teamName}>
+                        <div className="flex items-center justify-between text-[#9E9A90] text-[10px] font-extrabold tracking-wider uppercase mb-2.5">
+                          <span className="truncate">{teamName}</span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="flex items-center gap-0.5 text-[#A4C2A5]">
+                              <CheckCircle2 className="w-3 h-3" /> {conf}
+                            </span>
+                            {pend > 0 && (
+                              <span className="flex items-center gap-0.5 text-[#F7CB15]">
+                                <Circle className="w-3 h-3" /> {pend}
+                              </span>
+                            )}
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+
+                        <div className="space-y-2">
+                          {members.map((m) => (
+                            <div
+                              key={m.id}
+                              className="flex items-center gap-2.5 p-1.5 rounded-xl bg-[#22201C] border border-[#2D2B26]"
+                            >
+                              <div className="relative shrink-0">
+                                {m.photoUrl ? (
+                                  <img
+                                    src={m.photoUrl}
+                                    alt={m.name}
+                                    className="w-7 h-7 rounded-full object-cover ring-1 ring-white/20"
+                                  />
+                                ) : (
+                                  <div className="w-7 h-7 rounded-full bg-[#34322C] flex items-center justify-center text-[11px] font-bold text-[#E6E3DC]">
+                                    {m.name.charAt(0)}
+                                  </div>
+                                )}
+                                <span
+                                  className={cn(
+                                    'absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border border-[#22201C]',
+                                    m.status === 'confirmed'
+                                      ? 'bg-[#73B566]'
+                                      : m.status === 'declined'
+                                      ? 'bg-[#E85A3C]'
+                                      : 'bg-[#F7CB15]'
+                                  )}
+                                />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <div className="text-xs font-bold text-[#F1EFEA] truncate">
+                                  {m.name}
+                                </div>
+                                <div className="text-[10px] text-[#9E9A90] truncate">{m.role}</div>
+                              </div>
+                              {m.status === 'declined' && (
+                                <XCircle className="w-3.5 h-3.5 text-[#E85A3C] shrink-0" />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })
+                )}
               </div>
             </div>
 
-            {/* Main Area - Order */}
-            <div className="flex-1 flex flex-col bg-[#111111] overflow-hidden relative">
-              
-              {/* Main Area Tabs */}
-              <div className="h-12 border-b border-[#2a2a2a] flex items-center px-6 gap-8">
-                <button className="h-full border-b-2 border-green-500 text-white font-medium text-sm flex items-center px-1">Order</button>
-                <button className="h-full border-b-2 border-transparent text-[#888] hover:text-[#ccc] font-medium text-sm flex items-center px-1">Teams</button>
-                <button className="h-full border-b-2 border-transparent text-[#888] hover:text-[#ccc] font-medium text-sm flex items-center px-1">Rehearse</button>
-                <div className="flex-1 flex justify-end">
-                  <Button size="sm" className="bg-[#2a2a2a] hover:bg-[#333] text-white border border-[#444] rounded h-7 px-3 text-xs flex items-center gap-2 shadow-none">
-                    <Download className="w-3 h-3" /> Importă în Setlist Master
+            {/* ==================== MAIN AREA: ORDER OF SERVICE + AI + IMPORT ==================== */}
+            <div className="flex-1 flex flex-col bg-[#141311] overflow-hidden relative">
+              {/* Top Action Bar */}
+              <div className="min-h-12 px-4 py-2 border-b border-[#2A2823] bg-[#191815] flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveMainTab('order')}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
+                      activeMainTab === 'order'
+                        ? 'bg-[#2B2924] text-[#FAF9F6]'
+                        : 'text-[#9E9A90] hover:text-white'
+                    )}
+                  >
+                    <Music className="w-3.5 h-3.5 text-[#76BED0]" />
+                    Ordinea Serviciului ({currentPlanItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMainTab('notes')}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
+                      activeMainTab === 'notes'
+                        ? 'bg-[#2B2924] text-[#FAF9F6]'
+                        : 'text-[#9E9A90] hover:text-white'
+                    )}
+                  >
+                    <FileText className="w-3.5 h-3.5 text-[#F7CB15]" />
+                    Note Plan ({currentPlanNotes.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveMainTab('catalog')}
+                    className={cn(
+                      'px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5',
+                      activeMainTab === 'catalog'
+                        ? 'bg-[#2B2924] text-[#FAF9F6]'
+                        : 'text-[#9E9A90] hover:text-white'
+                    )}
+                  >
+                    <Search className="w-3.5 h-3.5 text-[#A4C2A5]" />
+                    Catalog PCO{catalogTotal ? ` (${catalogTotal})` : ''}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Button
+                    size="sm"
+                    onClick={handleAnalyzeTransitions}
+                    disabled={isAnalyzingAi || songItems.length === 0}
+                    className="h-8 px-3 rounded-xl bg-[#2B2420] hover:bg-[#3A2F29] border border-[#E85A3C]/45 text-[#FF9B85] text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Sparkles className={cn('w-3.5 h-3.5', isAnalyzingAi && 'animate-spin')} />
+                    {isAnalyzingAi ? 'Analizez...' : 'Tranziții AI'}
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      setUploadTargetItem(songItems[0] || null)
+                      setIsChordUploadOpen(true)
+                    }}
+                    disabled={!currentPlan}
+                    className="h-8 px-3 rounded-xl bg-[#1D2D33] hover:bg-[#253B43] border border-[#31515E] text-[#8FD4E6] text-xs font-bold flex items-center gap-1.5"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    Trimite Versuri PCO
+                  </Button>
+
+                  <Button
+                    size="sm"
+                    onClick={handleImportToSetlistMaster}
+                    disabled={!currentPlan || songItems.length === 0}
+                    className="h-8 px-3.5 rounded-xl bg-gradient-to-r from-[#566246] to-[#465138] hover:from-[#647252] hover:to-[#536043] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#F7CB15]" />
+                    Importă în SetlistMaster ({songItems.length})
                   </Button>
                 </div>
               </div>
 
-              {isLoading && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#111111]/50 backdrop-blur-sm">
-                  <div className="animate-pulse flex flex-col items-center gap-2">
-                    <div className="w-8 h-8 rounded-full border-2 border-green-500 border-t-transparent animate-spin" />
-                    <span className="text-xs text-[#888]">Se încarcă datele din PCO...</span>
+              {/* Status / Feedback Banners */}
+              {error && (
+                <div className="mx-4 mt-3 p-3 rounded-xl bg-red-950/50 border border-red-900/70 text-red-200 text-xs">
+                  {error}
+                </div>
+              )}
+
+              {importedBanner && (
+                <div className="mx-4 mt-3 p-3 rounded-xl bg-[#566246]/30 border border-[#A4C2A5]/50 text-[#D8ECD8] text-xs font-bold flex items-center gap-2">
+                  <Check className="w-4 h-4 text-[#A4C2A5]" />
+                  {importedBanner}
+                </div>
+              )}
+
+              {/* Collapsible AI Transitions Card */}
+              {aiAnalysis && (
+                <div className="mx-4 mt-3 p-4 rounded-2xl bg-[#201B18] border border-[#E85A3C]/40 shadow-lg max-h-56 overflow-y-auto shrink-0">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF9B85]">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Ghid AI Tranziții — {currentPlan?.dates}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiAnalysis(null)}
+                      className="text-[#9E9A90] hover:text-white"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="text-xs text-[#E6E1D8] whitespace-pre-wrap leading-relaxed">
+                    {aiAnalysis}
                   </div>
                 </div>
               )}
 
-              {/* List Header */}
-              <div className="flex items-center px-4 h-10 border-b border-[#222] text-[#888] text-[10px] font-bold tracking-widest uppercase">
-                <div className="w-16 text-center">Length</div>
-                <div className="flex-1 px-4">Title</div>
-              </div>
+              {/* Loading Overlay */}
+              {isLoading && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#141311]/70 backdrop-blur-xs">
+                  <div className="flex flex-col items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full border-2 border-[#A4C2A5] border-t-transparent animate-spin" />
+                    <span className="text-xs font-semibold text-[#C4C0B6]">
+                      Se încarcă datele live din Planning Center...
+                    </span>
+                  </div>
+                </div>
+              )}
 
-              {/* Items List */}
-              <div className="flex-1 overflow-y-auto pb-20">
-                {currentPlanItems.map((item, idx) => {
-                  if (item.itemType === 'header') {
-                    return (
-                      <div key={item.id} className="group flex items-center px-4 min-h-12 bg-[#2a2a2a] border-b border-[#222] hover:bg-[#333] transition-colors">
-                        <div className="w-16 flex items-center justify-center text-[#888] text-xs">
-                          <MoreHorizontal className="w-4 h-4 opacity-50" />
-                        </div>
-                        <div className="flex-1 px-4 text-[13px] font-bold text-[#e0e0e0] uppercase tracking-wider">
-                          {item.title}
-                        </div>
-                      </div>
-                    )
-                  }
-
-                  return (
-                    <div key={item.id} className="group flex items-center px-4 min-h-14 bg-[#111111] border-b border-[#222] hover:bg-[#1a1a1a] transition-colors cursor-default">
-                      <div className="w-16 text-center font-mono text-xs text-[#888]">{item.length}</div>
-                      <div className="flex-1 px-4 flex flex-col justify-center">
-                        <div className="text-[14px] text-[#ccc] font-medium leading-tight">
-                          {item.title}
-                        </div>
-                        {item.description && (
-                          <div className="text-[11px] text-[#666] mt-0.5">
-                            {item.description}
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-3 px-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                        <button className="text-[#888] hover:text-white" title="Atașamente"><Paperclip className="w-4 h-4" /></button>
-                        <button className="text-[#888] hover:text-white" title="Cântec"><Music className="w-4 h-4" /></button>
-                      </div>
-                      <div className="w-12 flex justify-end">
-                        <div className="flex items-center gap-1 text-[#666] text-xs">
-                          <Paperclip className="w-3 h-3" /> 1
-                        </div>
-                      </div>
+              {/* Main Tab Content */}
+              {activeMainTab === 'order' ? (
+                <div className="flex-1 overflow-y-auto p-4 space-y-2">
+                  {currentPlanItems.length === 0 && !isLoading ? (
+                    <div className="h-full flex flex-col items-center justify-center text-center text-[#8B877E] py-12">
+                      <Music className="w-8 h-8 mb-2 opacity-40" />
+                      <p className="text-sm font-bold text-[#C4C0B6]">
+                        Acest plan nu are elemente încă.
+                      </p>
+                      <p className="text-xs mt-1">
+                        Alege un alt plan din dropdown-ul de sus.
+                      </p>
                     </div>
-                  )
-                })}
-              </div>
+                  ) : (
+                    currentPlanItems.map((item) => {
+                      if (item.itemType === 'header') {
+                        return (
+                          <div
+                            key={item.id}
+                            className="mt-3 first:mt-0 px-3.5 py-2 rounded-xl bg-[#24221E] border border-[#34312B] text-[11px] font-extrabold uppercase tracking-widest text-[#F7CB15]"
+                          >
+                            {item.title}
+                          </div>
+                        )
+                      }
 
+                      const isSong = item.itemType === 'song'
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={cn(
+                            'group rounded-xl border px-3.5 py-2.5 transition-all',
+                            isSong
+                              ? 'bg-[#1C1B18] border-[#2E2C27] hover:border-[#49453D]'
+                              : 'bg-[#171614] border-[#24231F]'
+                          )}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3 min-w-0">
+                              <span className="w-10 text-center font-mono text-[11px] text-[#8B877E] shrink-0">
+                                {item.length}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  <span
+                                    className={cn(
+                                      'text-sm truncate',
+                                      isSong
+                                        ? 'font-extrabold text-[#FAF9F6]'
+                                        : 'font-semibold text-[#C4C0B6]'
+                                    )}
+                                  >
+                                    {item.title}
+                                  </span>
+                                  {item.chordChart && (
+                                    <span className="px-1.5 py-0.5 rounded bg-[#566246]/30 border border-[#A4C2A5]/40 text-[#A4C2A5] text-[9px] font-bold uppercase">
+                                      Acorduri
+                                    </span>
+                                  )}
+                                </div>
+                                {(item.author || item.arrangementName || item.description) && (
+                                  <div className="text-[11px] text-[#8F8B82] truncate mt-0.5">
+                                    {[item.author, item.arrangementName, item.description]
+                                      .filter(Boolean)
+                                      .join(' • ')}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Song Musical Badges + Instant Studio Actions */}
+                            {isSong && (
+                              <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                                {item.songKey && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleAuditionKey(item)}
+                                    title={`Ascultă tonalitatea ${item.songKey}`}
+                                    className={cn(
+                                      'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-xs font-extrabold border transition-all active:scale-95',
+                                      auditioningId === item.id
+                                        ? 'bg-[#2E8FA8] border-[#76BED0] text-white'
+                                        : 'bg-[#1D2D33] border-[#31515E] text-[#8FD4E6] hover:bg-[#253B43]'
+                                    )}
+                                  >
+                                    <Volume2 className="w-3 h-3" />
+                                    {item.songKey}
+                                  </button>
+                                )}
+
+                                {(item.bpm || item.meter) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenInClick(item)}
+                                    title="Deschide acest BPM & măsură direct în Generatorul de Click"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2A261B] hover:bg-[#3A3322] border border-[#5B4F30] text-[#F7CB15] font-mono text-[11px] font-bold transition-all active:scale-95"
+                                  >
+                                    <Timer className="w-3 h-3" />
+                                    {item.bpm ? `${item.bpm}` : ''}
+                                    {item.bpm && item.meter ? ' • ' : ''}
+                                    {item.meter || ''}
+                                  </button>
+                                )}
+
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenItemInSmartChords(item)}
+                                  title="Extrage versurile și deschide direct în Smart Acorduri"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1D2D33] hover:bg-[#253B43] border border-[#31515E] text-[#8FD4E6] text-[11px] font-bold transition-all active:scale-95"
+                                >
+                                  <Wand2 className="w-3 h-3" />
+                                  <span className="hidden xl:inline">Acorduri</span>
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setUploadTargetItem(item)
+                                    setIsChordUploadOpen(true)
+                                  }}
+                                  title="Trimite versuri/acorduri în format PCO ChordPro pentru această piesă"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#252420] hover:bg-[#33312B] border border-[#3C3932] text-[#C8C4BA] hover:text-white text-[11px] font-bold transition-all active:scale-95"
+                                >
+                                  <Upload className="w-3 h-3 text-[#A4C2A5]" />
+                                  <span className="hidden xl:inline">Upload</span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
+
+                          {/* Item Notes (Band / Vocals / Sound FOH) */}
+                          {item.notes && item.notes.length > 0 && (
+                            <div className="mt-2 ml-13 flex flex-wrap gap-1.5">
+                              {item.notes.map((n, idx) => {
+                                const isFohNote = /sound|audio|foh|mixer|sunet|tech|prod/i.test(
+                                  n.category
+                                )
+                                return (
+                                  <div
+                                    key={idx}
+                                    className={cn(
+                                      'px-2 py-0.5 rounded-lg text-[10px] border',
+                                      isFohNote && isMixerist
+                                        ? 'bg-[#2E8FA8]/25 border-[#76BED0] text-[#CBEBF4] font-bold'
+                                        : 'bg-[#25231F] border-[#34312B] text-[#B8B4AA]'
+                                    )}
+                                  >
+                                    <span className="font-bold text-[#E6C086]">{n.category}:</span>{' '}
+                                    {n.content}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })
+                  )}
+                </div>
+              ) : activeMainTab === 'notes' ? (
+                <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+                  {currentPlanNotes.length === 0 ? (
+                    <div className="text-center text-xs text-[#8B877E] py-12">
+                      Nu există note generale atașate acestui plan în Planning Center.
+                    </div>
+                  ) : (
+                    currentPlanNotes.map((note) => (
+                      <div
+                        key={note.id}
+                        className="p-3.5 rounded-xl bg-[#1D1C19] border border-[#2E2C27]"
+                      >
+                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#F7CB15] mb-1">
+                          {note.category}
+                        </div>
+                        <div className="text-xs text-[#E6E1D8] whitespace-pre-wrap leading-relaxed">
+                          {note.content}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col overflow-hidden p-4 space-y-3">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="relative flex-1">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8B877E]" />
+                      <input
+                        autoFocus
+                        value={catalogQuery}
+                        onChange={(e) => setCatalogQuery(e.target.value)}
+                        placeholder={`Caută orice piesă din catalogul bisericii (${catalogTotal || '300+'} piese)...`}
+                        className="w-full h-10 pl-9 pr-4 rounded-xl bg-[#1E1D1A] border border-[#34322C] text-xs font-semibold text-[#FAF9F6] placeholder:text-[#8B877E] focus:outline-none focus:border-[#A4C2A5]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+                    {isLoadingCatalog ? (
+                      <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#A4C2A5]">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Se caută în catalogul Planning Center...
+                      </div>
+                    ) : catalogSongs.length === 0 ? (
+                      <div className="text-center text-xs text-[#8B877E] py-12">
+                        Nicio piesă găsită pentru „{catalogQuery}”.
+                      </div>
+                    ) : (
+                      catalogSongs.map((s) => {
+                        const busy = importingCatalogId === s.id
+                        return (
+                          <div
+                            key={s.id}
+                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-[#1C1B18] border border-[#2E2C27] hover:border-[#49453D] transition-colors"
+                          >
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-[#FAF9F6] truncate">
+                                {s.title}
+                              </div>
+                              {s.author && (
+                                <div className="text-[11px] text-[#8F8B82] truncate">
+                                  {s.author}
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleImportCatalogSong(s, false)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#272621] hover:bg-[#35332C] border border-[#3E3C35] text-[#E6E3DC] text-[11px] font-bold transition-all active:scale-95"
+                              >
+                                {busy ? (
+                                  <Loader2 className="w-3 h-3 animate-spin" />
+                                ) : (
+                                  <Download className="w-3 h-3 text-[#A4C2A5]" />
+                                )}
+                                Extrage în Bibliotecă
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleImportCatalogSong(s, true)}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1D2D33] hover:bg-[#253B43] border border-[#31515E] text-[#8FD4E6] text-[11px] font-bold transition-all active:scale-95"
+                              >
+                                <Wand2 className="w-3 h-3" />
+                                Smart Acorduri
+                              </button>
+                            </div>
+                          </div>
+                        )
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
       </DialogContent>
+
+      <PcoChordUploadModal
+        open={isChordUploadOpen}
+        onOpenChange={setIsChordUploadOpen}
+        initialPlanId={currentPlanId}
+        initialItem={uploadTargetItem}
+      />
     </Dialog>
   )
 }

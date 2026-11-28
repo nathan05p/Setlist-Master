@@ -3,6 +3,10 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { ROLE_LABELS_EN, useProfileStore } from '@/store/useProfileStore'
+import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
+import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
+import { CreateBoardModal } from '@/components/ui-custom/CreateBoardModal'
 import {
   Music,
   Music2,
@@ -90,8 +94,11 @@ const ACCENT_PILL: Record<string, string> = {
 export function WelcomeGate() {
   const { hasEnteredStudio, enterStudio, setCurrentSetlistId, setCurrentBoardId } = useWorkspaceStore()
   const { folders, addBoard } = useLibraryStore()
+  const { name: profileName, role: profileRole, hasCompletedSetup } = useProfileStore()
   const [isLeaving, setIsLeaving] = useState(false)
   const [mounted, setMounted] = useState(false)
+  const [isCreatorOpen, setIsCreatorOpen] = useState(false)
+  const [isCreateBoardOpen, setIsCreateBoardOpen] = useState(false)
   const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
   const [cursorPx, setCursorPx] = useState<{ x: number; y: number } | null>(null)
   const [activeHarmonyIdx, setActiveHarmonyIdx] = useState(0)
@@ -332,38 +339,69 @@ export function WelcomeGate() {
       <div className="relative z-10 w-full max-w-[460px] mx-4">
         <div className="apple-glass rounded-[32px] p-8 sm:p-10 shadow-apple-card border border-[#D8DAD3]/90">
           <div className="flex flex-col items-center text-center">
-            <div className="relative mb-6">
-              <div className="w-16 h-16 rounded-[22px] bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] flex items-center justify-center shadow-glow-accent ring-4 ring-[#F55D3E]/15">
-                <Music className="w-8 h-8 text-white" strokeWidth={2.2} />
+            {hasCompletedSetup ? (
+              <div className="relative mb-5">
+                <button
+                  type="button"
+                  onClick={() => setIsCreatorOpen(true)}
+                  className="group relative rounded-full transition-transform hover:scale-105 active:scale-95"
+                  title="Edit your profile"
+                >
+                  <MusicianAvatar
+                    size="xl"
+                    className="w-20 h-20 ring-4 ring-white shadow-xl group-hover:ring-[#E85A3C]"
+                  />
+                  <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#2F312E] text-white border-2 border-[#FAF9F6] flex items-center justify-center shadow-md group-hover:bg-[#E85A3C] transition-colors">
+                    <Sliders className="w-3.5 h-3.5" />
+                  </span>
+                </button>
               </div>
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F7CB15] border-2 border-[#FAF9F6] flex items-center justify-center shadow-sm">
-                <Sparkles className="w-3 h-3 text-[#2F312E]" />
+            ) : (
+              <div className="relative mb-6">
+                <div className="w-16 h-16 rounded-[22px] bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] flex items-center justify-center shadow-glow-accent ring-4 ring-[#F55D3E]/15">
+                  <Music className="w-8 h-8 text-white" strokeWidth={2.2} />
+                </div>
+                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F7CB15] border-2 border-[#FAF9F6] flex items-center justify-center shadow-sm">
+                  <Sparkles className="w-3 h-3 text-[#2F312E]" />
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#566246]/10 text-[#566246] border border-[#A4C2A5]/50 text-[11px] font-bold tracking-wide uppercase mb-3">
               <Music3 className="w-3 h-3" />
-              Warm Studio Workspace
+              {hasCompletedSetup ? ROLE_LABELS_EN[profileRole] || profileRole : 'Warm Studio Workspace'}
             </div>
 
             <h1 className="text-3xl font-extrabold tracking-tight text-[#2F312E]">
-              SetlistMaster
+              {hasCompletedSetup ? `Bine ai revenit, ${profileName}!` : 'SetlistMaster'}
             </h1>
             <p className="mt-2.5 text-sm text-[#6E746F] leading-relaxed max-w-[330px]">
               Organizează programele, ascultă acorduri, înregistrează idei audio, generează click-uri și intră în modul Live cu un singur click.
             </p>
           </div>
 
-          {/* Primary Guest Entry Action */}
-          <div className="mt-8 space-y-3">
+          {/* Primary Entry & Quick Profile Setup */}
+          <div className="mt-7 space-y-2.5">
             <button
+              type="button"
               onClick={() => handleEnter()}
               className="group w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#F55D3E] to-[#E04D2F] hover:from-[#F76B4E] hover:to-[#E85A3C] text-white font-bold text-[15px] shadow-glow-accent hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2.5"
             >
               <UserCheck className="w-5 h-5 opacity-95" />
-              <span>Intră în Studio ca Guest</span>
+              <span>Intră în Studio</span>
               <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
+
+            {!hasCompletedSetup && (
+              <button
+                type="button"
+                onClick={() => setIsCreatorOpen(true)}
+                className="w-full py-2.5 px-5 rounded-2xl bg-[#ECECE4] hover:bg-[#E2E3DA] border border-[#D8DAD3] text-[#2F312E] font-bold text-xs transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+              >
+                <Sliders className="w-3.5 h-3.5 text-[#566246]" />
+                <span>Configurează Profilul (Nume, Rol &amp; Poză)</span>
+              </button>
+            )}
 
             {/* Quick Jump Options */}
             <div className="pt-3">
@@ -396,16 +434,11 @@ export function WelcomeGate() {
               </div>
 
               <button
-                onClick={() =>
-                  handleEnter(() => {
-                    const id = addBoard(`Tablă nouă`)
-                    setCurrentBoardId(id)
-                  })
-                }
+                onClick={() => setIsCreateBoardOpen(true)}
                 className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-[#ECECE4] hover:bg-[#E2E3DA] text-[#2F312E] font-semibold text-xs transition-all active:scale-[0.99]"
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-[#566246]" />
-                Începe pe o tablă albă nouă
+                Creează o tablă nouă (simplă sau cu Setlist PCO)
               </button>
             </div>
           </div>
@@ -413,12 +446,30 @@ export function WelcomeGate() {
           <div className="mt-6 pt-4 border-t border-[#D8DAD3]/80 flex items-center justify-between text-[11px] text-[#878E88] font-medium">
             <span className="flex items-center gap-1.5">
               <span className="w-2 h-2 rounded-full bg-[#566246] animate-pulse" />
-              Mod Guest • Salvare locală
+              {hasCompletedSetup ? 'Profil activ • Salvare locală' : 'Mod Guest • Salvare locală'}
             </span>
             <span>Mișcă cursorul pentru armonii ♪</span>
           </div>
         </div>
       </div>
+
+      {/* Profile Setup Modal */}
+      <ProfileHubModal
+        open={isCreatorOpen}
+        onOpenChange={setIsCreatorOpen}
+        onSaved={() => {
+          if (!hasCompletedSetup) {
+            handleEnter()
+          }
+        }}
+      />
+
+      {/* New Board Modal with optional Planning Center Setlist Auto-Import */}
+      <CreateBoardModal
+        open={isCreateBoardOpen}
+        onOpenChange={setIsCreateBoardOpen}
+        onCreated={() => handleEnter()}
+      />
     </div>
   )
 }

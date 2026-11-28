@@ -1,0 +1,461 @@
+'use client'
+
+import React, { useEffect, useRef, useState } from 'react'
+import { useClickStore } from '@/store/useClickStore'
+import { useCanvasStore } from '@/store/useCanvasStore'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
+import { clickLiveScheduler, VisualBeatState } from '@/lib/click/liveScheduler'
+import { auditionChordText, soundEngine } from '@/lib/audio/soundEngine'
+import { cn } from '@/lib/utils'
+import {
+  GripVertical,
+  ListMusic,
+  Minus,
+  Play,
+  Plus,
+  SlidersHorizontal,
+  Square,
+  Volume2,
+} from 'lucide-react'
+
+const ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const
+const METERS = ['4/4', '3/4', '6/8', '2/4', '5/4', '7/8'] as const
+
+type PitchMode = 'note' | 'major' | 'minor'
+
+interface DawTransportDockProps {
+  boardId: string
+  isDarkSurface?: boolean
+  containerRef?: React.RefObject<HTMLDivElement | null>
+}
+
+export function DawTransportDock({
+  boardId,
+  isDarkSurface = false,
+  containerRef,
+}: DawTransportDockProps) {
+  const { config, updateConfig, setNumerator } = useClickStore()
+  const { boardKey, setBoardMusicSettings } = useCanvasStore()
+  const { setClickModalOpen, setSoundPaletteOpen } = useWorkspaceStore()
+
+  const boardSetlist = useBoardSetlistStore((s) => s.byBoard[boardId] || DEFAULT_BOARD_SETLIST)
+  const toggleSetlistVisible = useBoardSetlistStore((s) => s.toggleVisible)
+
+  const [isPlaying, setIsPlaying] = useState(() => clickLiveScheduler.getStatus().isPlaying)
+  const [activeBeat, setActiveBeat] = useState<number>(-1)
+  const [pitchMode, setPitchMode] = useState<PitchMode>('major')
+  const [isAuditioning, setIsAuditioning] = useState(false)
+  const [bpmDraft, setBpmDraft] = useState(String(config.bpm))
+
+  // Draggable offset relative to top-center
+  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 })
+  const [isDragging, setIsDragging] = useState(false)
+  const dragStartRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null)
+  const tapTimesRef = useRef<number[]>([])
+
+  // Parse boardKey into root + minor flag
+  const normalizedRoot = (() => {
+    const clean = (boardKey || 'G').trim()
+    const match = clean.match(/^([A-G][#b]?)/)
+    if (!match) return 'G'
+    const map: Record<string, string> = { Db: 'C#', 'D#': 'Eb', Gb: 'F#', 'G#': 'Ab', 'A#': 'Bb' }
+    return map[match[1]] || match[1]
+  })()
+
+  useEffect(() => {
+    setBpmDraft(String(config.bpm))
+  }, [config.bpm])
+
+  // Subscribe to live metronome beat & state
+  useEffect(() => {
+    const unsub = clickLiveScheduler.subscribe(
+      (state: VisualBeatState) => {
+        if (state.subIndex === 0) {
+          setActiveBeat(state.beat)
+        }
+      },
+      (playing, paused) => {
+        setIsPlaying(playing && !paused)
+        if (!playing || paused) setActiveBeat(-1)
+      }
+    )
+    return unsub
+  }, [])
+
+  // Keep running click live-synced when BPM or meter changes
+  useEffect(() => {
+    if (isPlaying) {
+      clickLiveScheduler.updateConfig({
+        ...config,
+        lengthMode: 'infinite',
+        countInBars: 0,
+      })
+    }
+  }, [config, isPlaying])
+
+  // Pointer drag for moving the DAW bar anywhere on the board
+  useEffect(() => {
+    if (!isDragging) return
+    const onMove = (e: PointerEvent) => {
+      if (!dragStartRef.current) return
+      const dx = e.clientX - dragStartRef.current.px
+      const dy = e.clientY - dragStartRef.current.py
+      const bounds = containerRef?.current?.getBoundingClientRect()
+      const maxX = bounds ? bounds.width / 2 - 140 : 420
+      const maxY = bounds ? bounds.height - 96 : 520
+      setOffset({
+        x: Math.max(-maxX, Math.min(maxX, dragStartRef.current.ox + dx)),
+        y: Math.max(0, Math.min(maxY, dragStartRef.current.oy + dy)),
+      })
+    }
+    const onUp = () => {
+      setIsDragging(false)
+      dragStartRef.current = null
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    return () => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+    }
+  }, [isDragging, containerRef])
+
+  const handleTogglePlay = () => {
+    if (isPlaying) {
+      clickLiveScheduler.stop()
+    } else {
+      // DAW instant click: infinite loop, 0 count-in so it fires on the very first click
+      clickLiveScheduler.start({
+        ...config,
+        lengthMode: 'infinite',
+        countInBars: 0,
+      })
+    }
+  }
+
+  const applyBpm = (val: number) => {
+    const clamped = Math.max(20, Math.min(300, Math.round(val)))
+    updateConfig({ bpm: clamped })
+    setBpmDraft(String(clamped))
+  }
+
+  const handleTapTempo = () => {
+    const now = performance.now()
+    const recent = tapTimesRef.current.filter((t) => now - t < 2400)
+    recent.push(now)
+    tapTimesRef.current = recent.slice(-5)
+    if (recent.length >= 2) {
+      const diffs: number[] = []
+      for (let i = 1; i < recent.length; i++) diffs.push(recent[i] - recent[i - 1])
+      const avgMs = diffs.reduce((a, b) => a + b, 0) / diffs.length
+      if (avgMs > 180 && avgMs < 3000) {
+        applyBpm(60000 / avgMs)
+      }
+    }
+  }
+
+  const currentMeter = `${config.numerator}/${config.denominator}`
+  const handleMeterChange = (meterStr: string) => {
+    const [nStr, dStr] = meterStr.split('/')
+    const num = parseInt(nStr, 10)
+    const den = parseInt(dStr, 10) as 2 | 4 | 8 | 16
+    setNumerator(num)
+    updateConfig({ denominator: den })
+  }
+
+  const handleRootChange = (newRoot: string) => {
+    const suffix = pitchMode === 'minor' ? 'm' : ''
+    setBoardMusicSettings({ boardKey: `${newRoot}${suffix}` })
+  }
+
+  const handlePitchModeCycle = () => {
+    const next: PitchMode =
+      pitchMode === 'major' ? 'minor' : pitchMode === 'minor' ? 'note' : 'major'
+    setPitchMode(next)
+    setBoardMusicSettings({ boardKey: `${normalizedRoot}${next === 'minor' ? 'm' : ''}` })
+  }
+
+  const handlePlayPitch = async () => {
+    setIsAuditioning(true)
+    try {
+      if (pitchMode === 'note') {
+        await soundEngine.playSingleNote(`${normalizedRoot}4`)
+      } else {
+        const symbol = pitchMode === 'minor' ? `${normalizedRoot}m` : normalizedRoot
+        await auditionChordText(symbol, 4)
+      }
+    } catch {
+      // ignore
+    }
+    setTimeout(() => setIsAuditioning(false), 680)
+  }
+
+  const beatCount = Math.min(8, Math.max(1, config.numerator))
+
+  return (
+    <div
+      className="absolute top-3.5 left-1/2 z-30 pointer-events-auto select-none"
+      style={{
+        transform: `translate3d(calc(-50% + ${offset.x}px), ${offset.y}px, 0)`,
+      }}
+    >
+      <div
+        className={cn(
+          'flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-2xl border backdrop-blur-2xl shadow-lg transition-shadow',
+          isDragging && 'shadow-2xl ring-2 ring-[#E85A3C]/40',
+          isDarkSurface
+            ? 'bg-[#262823]/92 border-[#3E4138] text-[#F1F2EB]'
+            : 'bg-[#FAF9F6]/94 border-[#D8DAD3] text-[#2F312E]'
+        )}
+      >
+        {/* Drag Handle */}
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault()
+            setIsDragging(true)
+            dragStartRef.current = {
+              px: e.clientX,
+              py: e.clientY,
+              ox: offset.x,
+              oy: offset.y,
+            }
+          }}
+          onDoubleClick={() => setOffset({ x: 0, y: 0 })}
+          title="Trage bara DAW oriunde pe tablă (dublu-click pentru recentrare)"
+          className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-grab active:cursor-grabbing"
+        >
+          <GripVertical className="w-3.5 h-3.5" />
+        </button>
+
+        {/* === 1. METRONOME PLAY / STOP + BEAT LEDS === */}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={handleTogglePlay}
+            title={isPlaying ? 'Oprește metronomul' : 'Pornește metronomul direct'}
+            className={cn(
+              'flex items-center gap-1.5 h-8 px-3 rounded-xl font-extrabold text-xs transition-all active:scale-95',
+              isPlaying
+                ? 'bg-[#E85A3C] text-white shadow-[0_0_16px_rgba(232,90,60,0.45)]'
+                : isDarkSurface
+                ? 'bg-[#353831] hover:bg-[#41453C] text-[#F1F2EB]'
+                : 'bg-[#ECECE4] hover:bg-[#E2E3DA] text-[#2F312E]'
+            )}
+          >
+            {isPlaying ? (
+              <Square className="w-3 h-3 fill-current" />
+            ) : (
+              <Play className="w-3.5 h-3.5 fill-current text-[#E85A3C]" />
+            )}
+            <span className="hidden sm:inline">{isPlaying ? 'Stop' : 'Click'}</span>
+          </button>
+
+          {/* Live Beat Indicator Dots */}
+          <div className="hidden md:flex items-center gap-1 px-1">
+            {Array.from({ length: beatCount }).map((_, idx) => {
+              const lit = isPlaying && activeBeat === idx
+              const isDownbeat = idx === 0
+              return (
+                <span
+                  key={idx}
+                  className={cn(
+                    'w-2 h-2 rounded-full transition-all duration-75',
+                    lit
+                      ? isDownbeat
+                        ? 'bg-[#E85A3C] scale-125 shadow-[0_0_8px_#E85A3C]'
+                        : 'bg-[#F7CB15] scale-115 shadow-[0_0_6px_#F7CB15]'
+                      : isDarkSurface
+                      ? 'bg-white/15'
+                      : 'bg-[#2F312E]/15'
+                  )}
+                />
+              )
+            })}
+          </div>
+        </div>
+
+        {/* === 2. BPM STEPPER + TAP TEMPO + METER === */}
+        <div
+          className={cn(
+            'flex items-center gap-0.5 px-1 py-0.5 rounded-xl border',
+            isDarkSurface
+              ? 'bg-[#1D1F1B] border-[#383B33]'
+              : 'bg-[#F1F2EB] border-[#D8DAD3]'
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => applyBpm(config.bpm - 1)}
+            className="p-1 rounded-lg hover:bg-current/10 transition-colors"
+            title="-1 BPM"
+          >
+            <Minus className="w-3 h-3" />
+          </button>
+          <input
+            type="number"
+            min={20}
+            max={300}
+            value={bpmDraft}
+            onChange={(e) => setBpmDraft(e.target.value)}
+            onBlur={() => {
+              const n = parseInt(bpmDraft, 10)
+              if (!isNaN(n)) applyBpm(n)
+              else setBpmDraft(String(config.bpm))
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                const n = parseInt(bpmDraft, 10)
+                if (!isNaN(n)) applyBpm(n)
+                ;(e.target as HTMLInputElement).blur()
+              }
+            }}
+            className="w-10 text-center bg-transparent font-mono font-extrabold text-xs focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+            title="Tempo BPM"
+          />
+          <span className="text-[9px] font-bold opacity-55 pr-0.5">BPM</span>
+          <button
+            type="button"
+            onClick={() => applyBpm(config.bpm + 1)}
+            className="p-1 rounded-lg hover:bg-current/10 transition-colors"
+            title="+1 BPM"
+          >
+            <Plus className="w-3 h-3" />
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleTapTempo}
+          title="Apasă în ritm pentru Tap Tempo"
+          className={cn(
+            'h-8 px-2 rounded-xl font-mono font-extrabold text-[10px] uppercase tracking-wider border transition-all active:scale-90',
+            isDarkSurface
+              ? 'bg-[#2E312B] hover:bg-[#3A3E36] border-[#42463D] text-[#F7CB15]'
+              : 'bg-[#FEF7D6] hover:bg-[#FCEFA8] border-[#F7CB15]/60 text-[#8F6E05]'
+          )}
+        >
+          TAP
+        </button>
+
+        <select
+          value={METERS.includes(currentMeter as any) ? currentMeter : '4/4'}
+          onChange={(e) => handleMeterChange(e.target.value)}
+          title="Măsură (Time Signature)"
+          className={cn(
+            'h-8 px-1.5 rounded-xl font-mono font-extrabold text-[11px] border focus:outline-none cursor-pointer',
+            isDarkSurface
+              ? 'bg-[#1D1F1B] border-[#383B33] text-[#F1F2EB]'
+              : 'bg-[#F1F2EB] border-[#D8DAD3] text-[#2F312E]'
+          )}
+        >
+          {METERS.map((m) => (
+            <option key={m} value={m} className="text-[#2F312E]">
+              {m}
+            </option>
+          ))}
+        </select>
+
+        <div className="h-5 w-px bg-current opacity-15" />
+
+        {/* === 3. MUSICAL NOTE / KEY REFERENCE + 1-CLICK LISTEN === */}
+        <div className="flex items-center gap-1">
+          <select
+            value={normalizedRoot}
+            onChange={(e) => handleRootChange(e.target.value)}
+            title="Nota muzicală / Tonalitate de referință"
+            className={cn(
+              'h-8 px-1.5 rounded-xl font-mono font-extrabold text-xs border focus:outline-none cursor-pointer',
+              isDarkSurface
+                ? 'bg-[#1B2B30] border-[#2E4D57] text-[#8FD4E6]'
+                : 'bg-[#E6F3F7] border-[#76BED0]/50 text-[#23748A]'
+            )}
+          >
+            {ROOTS.map((r) => (
+              <option key={r} value={r} className="text-[#2F312E]">
+                {r}
+              </option>
+            ))}
+          </select>
+
+          <button
+            type="button"
+            onClick={handlePitchModeCycle}
+            title="Schimbă modul de redare: Acord Major / Minor / Notă simplă"
+            className={cn(
+              'h-8 px-2 rounded-xl font-mono font-bold text-[10px] border transition-colors',
+              isDarkSurface
+                ? 'bg-[#2B2E28] border-[#3E4138] text-[#D8DAD3] hover:text-white'
+                : 'bg-[#ECECE4] border-[#D8DAD3] text-[#566246] hover:bg-[#E2E3DA]'
+            )}
+          >
+            {pitchMode === 'major' ? 'Maj' : pitchMode === 'minor' ? 'Min' : 'Notă'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePlayPitch}
+            onDoubleClick={() => setSoundPaletteOpen(true)}
+            title="Ascultă instant nota / acordul (dublu-click pentru Sound Palette complet)"
+            className={cn(
+              'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1 transition-all active:scale-95',
+              isAuditioning
+                ? 'bg-[#2E8FA8] text-white shadow-[0_0_12px_rgba(46,143,168,0.5)]'
+                : isDarkSurface
+                ? 'bg-[#1D323A] hover:bg-[#26424C] text-[#8FD4E6]'
+                : 'bg-[#E6F3F7] hover:bg-[#D5EBF2] text-[#23748A]'
+            )}
+          >
+            <Volume2 className={cn('w-3.5 h-3.5', isAuditioning && 'animate-pulse')} />
+            <span className="hidden lg:inline">
+              {normalizedRoot}
+              {pitchMode === 'minor' ? 'm' : ''}
+            </span>
+          </button>
+        </div>
+
+        <div className="h-5 w-px bg-current opacity-15" />
+
+        {/* === 4. SMART SETLIST ORDER TOGGLE + ADVANCED CLICK === */}
+        <button
+          type="button"
+          onClick={() => toggleSetlistVisible(boardId)}
+          title="Arată / Ascunde Smart Setlist Order pe tablă"
+          className={cn(
+            'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 border',
+            boardSetlist.visible
+              ? 'bg-[#566246] border-[#A4C2A5]/50 text-[#FAF9F6] shadow-xs'
+              : isDarkSurface
+              ? 'bg-[#2E312B] hover:bg-[#3A3E36] border-[#42463D] text-[#D8DAD3]'
+              : 'bg-[#ECECE4] hover:bg-[#E2E3DA] border-[#D8DAD3] text-[#2F312E]'
+          )}
+        >
+          <ListMusic className="w-3.5 h-3.5" />
+          <span className="hidden sm:inline">Setlist</span>
+          {boardSetlist.items.length > 0 && (
+            <span
+              className={cn(
+                'px-1.5 py-0 rounded-md font-mono text-[10px] font-extrabold',
+                boardSetlist.visible
+                  ? 'bg-white/20 text-white'
+                  : 'bg-[#566246]/15 text-[#566246]'
+              )}
+            >
+              {boardSetlist.items.length}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setClickModalOpen(true)}
+          title="Setări avansate Click & Export WAV/MP4"
+          className="p-1.5 rounded-xl opacity-65 hover:opacity-100 hover:bg-current/10 transition-colors"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  )
+}

@@ -22,6 +22,8 @@ import {
   Timer,
   Mic,
   Sparkles,
+  CalendarCheck2,
+  Wand2,
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
@@ -48,6 +50,10 @@ import {
 import { toPng } from 'html-to-image'
 import jsPDF from 'jspdf'
 import { PlanningCenterDashboard } from '@/components/ui-custom/PlanningCenterDashboard'
+import { PcoChordUploadModal } from '@/components/ui-custom/PcoChordUploadModal'
+import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
+import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
+import { ROLE_LABELS_EN, useProfileStore } from '@/store/useProfileStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { uploadToPco } from '@/lib/pcoApi'
 
@@ -69,6 +75,7 @@ export function WorkspaceHeader() {
     isSoundPaletteOpen,
     setSoundPaletteOpen,
     setClickModalOpen,
+    setSmartChordsOpen,
     openAudioStudio,
   } = useWorkspaceStore()
 
@@ -83,9 +90,14 @@ export function WorkspaceHeader() {
   const [pdfPreviewUrl, setPdfPreviewUrl] = useState<string | null>(null)
   const [generatedPdf, setGeneratedPdf] = useState<jsPDF | null>(null)
   const [isPcoDashboardOpen, setIsPcoDashboardOpen] = useState(false)
+  const [isPcoChordUploadOpen, setIsPcoChordUploadOpen] = useState(false)
+  const [isProfileHubOpen, setIsProfileHubOpen] = useState(false)
   const [isUploadingToPco, setIsUploadingToPco] = useState(false)
+  const [pcoUploadMessage, setPcoUploadMessage] = useState<string | null>(null)
 
-  const { currentPlanId } = usePcoStore()
+  const { currentPlanId, serverConnected, appId, appSecret } = usePcoStore()
+  const isPcoConnected = serverConnected || !!(appId && appSecret)
+  const { name: profileName, role: profileRole } = useProfileStore()
 
   if (mode === 'LIVE') {
     return null
@@ -200,14 +212,16 @@ export function WorkspaceHeader() {
     if (generatedPdf && currentPlanId) {
       try {
         setIsUploadingToPco(true)
+        setPcoUploadMessage(null)
         const fileName = currentBoard
-          ? `Tabla_${currentBoard.name}.pdf`
+          ? `Tabla_${currentBoard.name.replace(/[^a-z0-9]/gi, '_')}.pdf`
           : 'SetlistMaster_Export.pdf'
         const blob = generatedPdf.output('blob')
         await uploadToPco(blob, fileName, currentPlanId)
-        handleCloseExport()
+        setPcoUploadMessage(`PDF-ul „${fileName}” a fost încărcat în Planning Center!`)
+        setTimeout(() => handleCloseExport(), 1200)
       } catch (err: any) {
-        console.error('PCO upload error:', err)
+        setPcoUploadMessage(err?.message || 'Eroare la trimiterea către PCO.')
       } finally {
         setIsUploadingToPco(false)
       }
@@ -354,13 +368,15 @@ export function WorkspaceHeader() {
             )}
           </div>
 
-          {/* PCO Profile Trigger */}
+          {/* Musician Profile & Planning Center Trigger */}
           <button
-            onClick={() => setIsPcoDashboardOpen(true)}
-            className="w-8 h-8 rounded-xl bg-[#566246] hover:bg-[#465138] text-[#F1F2EB] flex items-center justify-center font-extrabold text-[11px] shadow-xs hover:scale-105 active:scale-95 transition-all"
-            title="Integrare Planning Center"
+            type="button"
+            onClick={() => setIsProfileHubOpen(true)}
+            className="group relative rounded-full p-0.5 hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-[#E85A3C]/50"
+            title={`${profileName || 'Profile'} (${ROLE_LABELS_EN[profileRole] || profileRole}) — Profile & Planning Center`}
           >
-            MD
+            <MusicianAvatar size="sm" className="w-8 h-8 ring-2 ring-[#D8DAD3] group-hover:ring-[#E85A3C]" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#566246] border-[1.5px] border-[#FAF9F6]" />
           </button>
 
           {/* Toggle Right Panel */}
@@ -379,7 +395,16 @@ export function WorkspaceHeader() {
         </div>
       </div>
 
+      <ProfileHubModal
+        open={isProfileHubOpen}
+        onOpenChange={setIsProfileHubOpen}
+        onOpenPcoDashboard={() => setIsPcoDashboardOpen(true)}
+      />
       <PlanningCenterDashboard open={isPcoDashboardOpen} onOpenChange={setIsPcoDashboardOpen} />
+      <PcoChordUploadModal
+        open={isPcoChordUploadOpen}
+        onOpenChange={setIsPcoChordUploadOpen}
+      />
 
       {/* Row 2: Mode, Active Board Title & Primary Export Actions */}
       <div className="flex items-center px-4 h-16 gap-3">
@@ -422,6 +447,16 @@ export function WorkspaceHeader() {
 
             <button
               type="button"
+              onClick={() => setSmartChordsOpen(true)}
+              title="Smart Chord Studio — Pune acorduri rapid cu click pe cuvinte (PCO + Tablă)"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#2E8FA8] hover:bg-[#FAF9F6] transition-all active:scale-95"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>Acorduri</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setClickModalOpen(true)}
               title="Generator de Click & Metronom (Live + Export WAV/MP4)"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#566246] hover:bg-[#FAF9F6] transition-all active:scale-95"
@@ -453,6 +488,24 @@ export function WorkspaceHeader() {
             >
               <Sparkles className="w-3.5 h-3.5" />
               <span>AI</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setIsPcoDashboardOpen(true)}
+              title="Deschide Planning Center Services (Planuri, Echipă & Import)"
+              className={cn(
+                'relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
+                isPcoDashboardOpen
+                  ? 'bg-[#566246] text-white shadow-xs'
+                  : 'text-[#566246] hover:bg-[#FAF9F6]'
+              )}
+            >
+              <CalendarCheck2 className="w-3.5 h-3.5" />
+              <span>PCO</span>
+              {isPcoConnected && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#73B566]" />
+              )}
             </button>
           </div>
         </div>
@@ -624,6 +677,16 @@ export function WorkspaceHeader() {
                         Anulează
                       </Button>
                       <Button
+                        variant="outline"
+                        className="rounded-xl border-[#A4C2A5] text-[#465138] bg-[#EEF4EE] hover:bg-[#E1ECE1] font-bold text-xs"
+                        onClick={() => {
+                          handleCloseExport()
+                          setIsPcoChordUploadOpen(true)
+                        }}
+                      >
+                        Versuri PCO (ChordPro)
+                      </Button>
+                      <Button
                         className="rounded-xl bg-[#E85A3C] hover:bg-[#D94D2F] text-white font-bold px-6"
                         onClick={handleExportPDF}
                         disabled={isExporting}
@@ -641,6 +704,11 @@ export function WorkspaceHeader() {
                         title="PDF Preview"
                       />
                     </div>
+                    {pcoUploadMessage && (
+                      <div className="mb-2 px-3 py-2 rounded-xl bg-[#EEF4EE] border border-[#A4C2A5] text-[#465138] text-xs font-bold">
+                        {pcoUploadMessage}
+                      </div>
+                    )}
                     <DialogFooter className="rounded-b-[28px] bg-[#ECECE4]/60">
                       <Button
                         variant="ghost"
@@ -686,6 +754,12 @@ export function WorkspaceHeader() {
                   <Volume2 className="w-4 h-4 mr-2" /> Sound Palette (Ascultă)
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                  className="h-10 font-semibold text-xs rounded-xl text-[#2E8FA8]"
+                  onSelect={() => setSmartChordsOpen(true)}
+                >
+                  <Wand2 className="w-4 h-4 mr-2" /> Smart Acorduri (Versuri)
+                </DropdownMenuItem>
+                <DropdownMenuItem
                   className="h-10 font-semibold text-xs rounded-xl text-[#566246]"
                   onSelect={() => setClickModalOpen(true)}
                 >
@@ -702,6 +776,12 @@ export function WorkspaceHeader() {
                   onSelect={() => setAiStudioOpen(true)}
                 >
                   <Sparkles className="w-4 h-4 mr-2" /> AI Studio Co-Pilot
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="h-10 font-semibold text-xs rounded-xl text-[#566246]"
+                  onSelect={() => setIsPcoDashboardOpen(true)}
+                >
+                  <CalendarCheck2 className="w-4 h-4 mr-2" /> Planning Center (PCO)
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="h-10 font-semibold text-xs rounded-xl"

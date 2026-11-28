@@ -26,6 +26,7 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { SongEditorModal } from './SongEditorModal'
+import { CreateBoardModal } from './CreateBoardModal'
 
 export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -390,41 +391,8 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
         </DialogContent>
       </Dialog>
 
-      {/* New Board Modal */}
-      <Dialog open={isAddBoardOpen} onOpenChange={setIsAddBoardOpen}>
-        <DialogContent className="max-w-md bg-[#FAF9F6] border-[#D8DAD3]">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-extrabold text-[#2F312E]">
-              Tablă (Board) nouă
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#566246]">Numele tablei</Label>
-              <Input
-                autoFocus
-                placeholder="ex: Repetiție Joi • Idei aranjament"
-                value={newBoardName}
-                onChange={(e) => setNewBoardName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleAddBoard()}
-                className="h-11 rounded-xl bg-white border-[#D8DAD3]"
-              />
-            </div>
-          </div>
-          <DialogFooter className="rounded-b-3xl bg-[#ECECE4]/60">
-            <Button variant="outline" className="rounded-xl" onClick={() => setIsAddBoardOpen(false)}>
-              Anulează
-            </Button>
-            <Button
-              className="rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white font-bold"
-              onClick={handleAddBoard}
-              disabled={!newBoardName.trim()}
-            >
-              Creează Tablă
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* New Board Modal (with optional Planning Center Smart Setlist Auto-Import) */}
+      <CreateBoardModal open={isAddBoardOpen} onOpenChange={setIsAddBoardOpen} />
     </aside>
   )
 }

@@ -31,9 +31,9 @@ type AiMode = 'creative' | 'help'
 type AiModelKey = 'llama70b' | 'mistral' | 'fast'
 
 const MODEL_OPTIONS: { id: AiModelKey; label: string; desc: string }[] = [
-  { id: 'llama70b', label: 'Llama 3.3', desc: '70B Echilibrat' },
-  { id: 'mistral', label: 'Mistral 4', desc: 'Creativ Avansat' },
-  { id: 'fast', label: 'Llama 8B', desc: 'Ultra Rapid' },
+  { id: 'fast', label: 'Nemotron Bolt', desc: 'Rapid & Clar' },
+  { id: 'llama70b', label: 'MiniMax 3.1', desc: 'Creativ Flash' },
+  { id: 'mistral', label: 'Mistral 4', desc: 'Avansat 1T' },
 ]
 
 function extractChordGroups(text: string): string[][] {
@@ -54,7 +54,7 @@ function cleanDisplayText(text: string): string {
 
 export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const [mode, setMode] = useState<AiMode>('creative')
-  const [modelKey, setModelKey] = useState<AiModelKey>('llama70b')
+  const [modelKey, setModelKey] = useState<AiModelKey>('fast')
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
