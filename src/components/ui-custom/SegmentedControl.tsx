@@ -4,7 +4,7 @@ import React from 'react'
 import { cn } from "@/lib/utils"
 
 export interface SegmentedControlProps {
-  options: { label: string; value: string }[]
+  options: { label: string; value: string; icon?: React.ReactNode; activeClass?: string }[]
   value: string
   onChange: (value: string) => void
   className?: string
@@ -12,7 +12,12 @@ export interface SegmentedControlProps {
 
 export function SegmentedControl({ options, value, onChange, className }: SegmentedControlProps) {
   return (
-    <div className={cn("inline-flex bg-gray-100/80 p-1 rounded-[8px] items-center", className)}>
+    <div
+      className={cn(
+        "inline-flex bg-[#ECECE4] p-1 rounded-2xl items-center border border-[#D8DAD3] shadow-inner",
+        className
+      )}
+    >
       {options.map((opt) => {
         const isActive = value === opt.value
         return (
@@ -21,12 +26,13 @@ export function SegmentedControl({ options, value, onChange, className }: Segmen
             type="button"
             onClick={() => onChange(opt.value)}
             className={cn(
-              "px-3 py-1.5 text-sm font-medium rounded-[6px] transition-all duration-200",
-              isActive 
-                ? "bg-white text-gray-900 shadow-sm" 
-                : "text-gray-500 hover:text-gray-700"
+              "relative flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-xl transition-all duration-200 ease-out active:scale-95",
+              isActive
+                ? opt.activeClass || "bg-[#FAF9F6] text-[#2F312E] shadow-sm ring-1 ring-[#2F312E]/8"
+                : "text-[#747A74] hover:text-[#2F312E] hover:bg-[#FAF9F6]/60"
             )}
           >
+            {opt.icon}
             {opt.label}
           </button>
         )

@@ -1,11 +1,28 @@
-export type LayerType = 'TEXT' | 'CHORD' | 'DRAWING' | 'NOTE' | 'MARKER' | 'SHAPE'
+export type LayerType = 'TEXT' | 'CHORD' | 'DRAWING' | 'NOTE' | 'MARKER' | 'SHAPE' | 'AUDIO'
+
+export interface AudioLayerContent {
+  audioId: string
+  name: string
+  duration: number
+  peaks: number[]
+  color?: string
+  songId?: string | null
+  trimStart?: number
+  trimEnd?: number
+  loop?: boolean
+  volume?: number
+  playbackRate?: number
+  mimeType?: string
+  fileSize?: number
+  offlineCached?: boolean
+}
 
 export interface CanvasLayer {
   id: string
   song_id: string
   type: LayerType
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  content: any // will type more specifically later
+  content: any
   x: number
   y: number
   width?: number

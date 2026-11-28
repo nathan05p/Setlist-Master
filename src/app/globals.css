@@ -7,66 +7,194 @@
   .text-balance {
     text-wrap: balance;
   }
+  .apple-glass {
+    background: rgba(250, 249, 246, 0.86);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+  }
+  .apple-glass-dark {
+    background: rgba(38, 40, 35, 0.88);
+    backdrop-filter: blur(24px) saturate(160%);
+    -webkit-backdrop-filter: blur(24px) saturate(160%);
+  }
 }
 
 @layer base {
   .theme {
-    --font-heading: var(--font-outfit);
-    --font-sans: var(--font-inter);
-  }
-  
-  :root {
-    --background: #ffffff;
-    --foreground: #1c1c1c;
-    --card: #f8f9fa;
-    --card-foreground: #1c1c1c;
-    --popover: #ffffff;
-    --popover-foreground: #1c1c1c;
-    --primary: #1c1c1c;
-    --primary-foreground: #ffffff;
-    --secondary: #ecebe4;
-    --secondary-foreground: #1c1c1c;
-    --muted: #eff1f3;
-    --muted-foreground: #6b7280;
-    --accent: #dcdedb;
-    --accent-foreground: #1c1c1c;
-    --destructive: #ef4444;
-    --destructive-foreground: #ffffff;
-    --border: #dcdedb;
-    --input: #dcdedb;
-    --ring: #1c1c1c;
-    --chart-1: #1c1c1c;
-    --chart-2: #dcdedb;
-    --chart-3: #ecebe4;
-    --chart-4: #eff1f3;
-    --chart-5: #6b7280;
-    --radius: 0.6rem;
-    --radius-panel: 1.25rem;
-    
-    /* Semantic Brand Colors - White Elegance */
-    --brand-accent: #1c1c1c; /* Charcoal Black */
-    --brand-success: #6b7280; /* Neutral Gray for contrast */
-    --brand-warning: #9ca3af; /* Light Gray */
-    
-    --sidebar: #f8f9fa; /* Off-white */
-    --sidebar-foreground: #1c1c1c;
-    --sidebar-primary: #1c1c1c;
-    --sidebar-primary-foreground: #ffffff;
-    --sidebar-accent: #ecebe4; /* Warm Off-white */
-    --sidebar-accent-foreground: #1c1c1c;
-    --sidebar-border: #dcdedb;
-    --sidebar-ring: #1c1c1c;
+    --font-heading: var(--font-jakarta);
+    --font-sans: var(--font-jakarta);
+    --font-mono: var(--font-mono);
   }
 
-  /* Forced light mode theme */
-  
+  :root {
+    /* Warm Studio Fusion — Linen, Sage, Coral, Sky & Amber */
+    --background: #FAF9F6;
+    --foreground: #2F312E;
+    --card: #F4F3EE;
+    --card-foreground: #2F312E;
+    --popover: #FAF9F6;
+    --popover-foreground: #2F312E;
+    --primary: #E85A3C;
+    --primary-foreground: #FFFFFF;
+    --secondary: #ECECE4;
+    --secondary-foreground: #2F312E;
+    --muted: #ECECE4;
+    --muted-foreground: #747A74;
+    --accent: #E6F3F7;
+    --accent-foreground: #23748A;
+    --destructive: #D94336;
+    --destructive-foreground: #FFFFFF;
+    --border: #D8DAD3;
+    --input: #D8DAD3;
+    --ring: #E85A3C;
+    --chart-1: #E85A3C;
+    --chart-2: #2E8FA8;
+    --chart-3: #F7CB15;
+    --chart-4: #566246;
+    --chart-5: #A4C2A5;
+    --radius: 0.75rem;
+    --radius-panel: 1.5rem;
+
+    /* Semantic Studio Brand Tokens */
+    --brand-accent: #E85A3C;   /* Warm Coral / Tomato */
+    --brand-sky: #2E8FA8;      /* Studio Sky (Chords) */
+    --brand-sky-light: #76BED0;
+    --brand-amber: #F7CB15;    /* Bright Amber */
+    --brand-sage: #A4C2A5;     /* Muted Sage */
+    --brand-olive: #566246;    /* Ebony Olive */
+    --brand-success: #566246;
+    --brand-warning: #E5B20D;
+
+    --sidebar: #ECECE4;        /* Warm Alabaster */
+    --sidebar-foreground: #2F312E;
+    --sidebar-primary: #E85A3C;
+    --sidebar-primary-foreground: #FFFFFF;
+    --sidebar-accent: #E2E3DA;
+    --sidebar-accent-foreground: #2F312E;
+    --sidebar-border: #D8DAD3;
+    --sidebar-ring: #E85A3C;
+  }
+
   * {
     border-color: var(--border);
   }
+
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground antialiased font-sans;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
   html {
     @apply font-sans;
+  }
+}
+
+/* Warm tactile scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(135, 142, 136, 0.38);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(86, 98, 70, 0.58);
+}
+
+/* Ambient floating musical note animations */
+@keyframes float-slow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  33% {
+    transform: translate3d(18px, -24px, 0) rotate(6deg);
+  }
+  66% {
+    transform: translate3d(-14px, -12px, 0) rotate(-5deg);
+  }
+}
+
+@keyframes float-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translate3d(-22px, -32px, 0) scale(1.08);
+    opacity: 0.52;
+  }
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.18;
+  }
+  100% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+}
+
+@keyframes dock-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.animate-float-slow {
+  animation: float-slow 12s ease-in-out infinite;
+}
+
+.animate-float-drift {
+  animation: float-drift 15s ease-in-out infinite;
+}
+
+.animate-pulse-ring {
+  animation: pulse-ring 7s ease-in-out infinite;
+}
+
+.animate-dock-pop {
+  animation: dock-pop 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes music-trail-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.45) rotate(0deg);
+  }
+  18% {
+    opacity: 0.92;
+    transform: translate(calc(-50% + var(--drift-x) * 0.25), calc(-50% - 14px)) scale(1.08) rotate(var(--rot));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--drift-x)), calc(-50% - 76px)) scale(0.75) rotate(calc(var(--rot) * 1.8));
+  }
+}
+
+.animate-music-trail {
+  animation: music-trail-float 1.15s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .animate-float-drift,
+  .animate-pulse-ring,
+  .animate-music-trail {
+    animation: none !important;
   }
 }

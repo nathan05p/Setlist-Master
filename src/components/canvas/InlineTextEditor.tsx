@@ -1,4 +1,7 @@
+'use client'
+
 import React, { useEffect, useRef } from 'react'
+import { cn } from '@/lib/utils'
 
 interface InlineTextEditorProps {
   x: number
@@ -8,8 +11,13 @@ interface InlineTextEditorProps {
   text: string
   fontSize: number
   fontFamily?: string
+  fontStyle?: string
+  lineHeight?: number
   color: string
   stageScale: number
+  isNote?: boolean
+  isChord?: boolean
+  isDarkCanvas?: boolean
   onChange: (newText: string) => void
   onBlur: () => void
 }
@@ -21,70 +29,95 @@ export default function InlineTextEditor({
   height,
   text,
   fontSize,
-  fontFamily = 'Inter',
+  fontFamily = 'Plus Jakarta Sans',
+  fontStyle = 'normal',
+  lineHeight = 1.5,
   color,
   stageScale,
+  isNote = false,
+  isChord = false,
+  isDarkCanvas = false,
   onChange,
   onBlur,
 }: InlineTextEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null)
 
+  // Focus once on mount only — never jump cursor on subsequent keystrokes!
   useEffect(() => {
-    if (textareaRef.current) {
-      textareaRef.current.focus()
-      // Put cursor at the end
-      textareaRef.current.setSelectionRange(text.length, text.length)
+    const el = textareaRef.current
+    if (el) {
+      el.focus()
+      el.setSelectionRange(el.value.length, el.value.length)
+      autoSize(el)
     }
-  }, [text.length])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  const autoSize = (el: HTMLTextAreaElement) => {
+    if (isNote) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.max(el.scrollHeight + 8, fontSize * stageScale * lineHeight + 16)}px`
+  }
 
   const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     onChange(e.target.value)
-    
-    // Auto-resize vertically (basic implementation)
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto'
-      textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px'
-    }
+    autoSize(e.target)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // If Shift+Enter, allow newline. If just Enter, blur/save.
-    // However, since it's a textarea, let's allow regular enter for newlines 
-    // and let users click outside to blur, OR we can make Ctrl+Enter blur.
-    // For now, let's blur on Escape.
+    e.stopPropagation()
     if (e.key === 'Escape') {
+      e.preventDefault()
+      onBlur()
+    } else if (e.key === 'Enter' && (isChord || e.ctrlKey || e.metaKey)) {
+      e.preventDefault()
       onBlur()
     }
   }
 
+  const scaledFontSize = Math.max(11, fontSize * stageScale)
+
   return (
-    <textarea
-      ref={textareaRef}
-      value={text}
-      onChange={handleChange}
-      onKeyDown={handleKeyDown}
-      onBlur={onBlur}
+    <div
       style={{
         position: 'absolute',
-        top: `${y}px`,
-        left: `${x}px`,
-        width: `${Math.max(width * stageScale, 50)}px`,
-        height: `${Math.max(height * stageScale, fontSize * stageScale + 10)}px`,
-        fontSize: `${fontSize * stageScale}px`,
-        fontFamily: fontFamily,
-        color: color,
-        border: '1px dashed #000',
-        padding: '0px',
-        margin: '0px',
-        overflow: 'hidden',
-        background: 'transparent',
-        outline: 'none',
-        resize: 'none',
-        lineHeight: 1,
-        whiteSpace: 'pre-wrap',
-        transformOrigin: 'top left',
-        zIndex: 1000,
+        top: `${Math.max(8, y - (isNote ? 0 : 8))}px`,
+        left: `${Math.max(8, x - (isNote ? 0 : 10))}px`,
+        zIndex: 60,
       }}
-    />
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <textarea
+        ref={textareaRef}
+        value={text}
+        onChange={handleChange}
+        onKeyDown={handleKeyDown}
+        onBlur={onBlur}
+        spellCheck={false}
+        style={{
+          width: `${Math.max(width, isChord ? 90 : 280)}px`,
+          minHeight: `${Math.max(height, scaledFontSize * lineHeight + 18)}px`,
+          maxWidth: '72vw',
+          maxHeight: '68vh',
+          fontSize: `${scaledFontSize}px`,
+          fontFamily,
+          fontWeight: fontStyle.includes('bold') || isChord ? 700 : 500,
+          fontStyle: fontStyle.includes('italic') ? 'italic' : 'normal',
+          color: isNote ? '#1f2937' : color,
+          lineHeight,
+        }}
+        className={cn(
+          'block rounded-2xl outline-none resize-both transition-shadow shadow-xl',
+          isNote
+            ? 'bg-transparent border-2 border-[#E85A3C] p-3 text-center overflow-y-auto'
+            : isDarkCanvas
+            ? 'bg-[#262823]/96 border-2 border-[#76BED0] px-3 py-2 backdrop-blur-xl overflow-y-auto'
+            : 'bg-[#FAF9F6]/96 border-2 border-[#2E8FA8] px-3 py-2 backdrop-blur-xl overflow-y-auto'
+        )}
+      />
+      <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#2F312E]/95 text-[#FAF9F6] text-[10px] font-semibold shadow-md backdrop-blur-md">
+        <span>{isChord ? 'Enter' : 'Ctrl+Enter'} sau Esc pentru salvare</span>
+      </div>
+    </div>
   )
 }

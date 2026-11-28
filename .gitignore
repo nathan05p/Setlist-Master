@@ -12,6 +12,9 @@
 # next.js
 /.next/
 /out/
+/.netlify/
+/netlify-deploy/
+setlist-master-netlify.zip
 
 # production
 /build

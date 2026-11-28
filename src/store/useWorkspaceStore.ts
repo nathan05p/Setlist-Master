@@ -3,9 +3,13 @@ import { create } from 'zustand'
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface WorkspaceState {
+  hasEnteredStudio: boolean
+  enterStudio: () => void
+  showWelcome: () => void
+
   mode: 'EDIT' | 'LIVE'
   setMode: (mode: 'EDIT' | 'LIVE') => void
-  
+
   isLeftPanelOpen: boolean
   setLeftPanelOpen: (isOpen: boolean) => void
   toggleLeftPanel: () => void
@@ -28,24 +32,45 @@ interface WorkspaceState {
 
   currentBoardId: string | null
   setCurrentBoardId: (id: string | null) => void
+
+  // Studio Tool Drawers & Modals
+  isAiStudioOpen: boolean
+  setAiStudioOpen: (open: boolean) => void
+  isSoundPaletteOpen: boolean
+  setSoundPaletteOpen: (open: boolean) => void
+  isClickModalOpen: boolean
+  setClickModalOpen: (open: boolean) => void
+  isAudioStudioOpen: boolean
+  audioStudioTab: 'record' | 'upload' | 'library'
+  openAudioStudio: (tab?: 'record' | 'upload' | 'library') => void
+  closeAudioStudio: () => void
+
+  // Live stage controls
+  liveTheme: 'dark' | 'light'
+  setLiveTheme: (theme: 'dark' | 'light') => void
+  liveAutoScroll: boolean
+  setLiveAutoScroll: (enabled: boolean) => void
+  liveScrollSpeed: number
+  setLiveScrollSpeed: (speed: number) => void
 }
 
-let modeSwitchTimeout: ReturnType<typeof setTimeout> | null = null
-
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
+  hasEnteredStudio: false,
+  enterStudio: () => set({ hasEnteredStudio: true }),
+  showWelcome: () => set({ hasEnteredStudio: false }),
+
   mode: 'EDIT',
-  
   setMode: (mode) => {
-    if (modeSwitchTimeout) return
     if (get().mode === mode) return
-    
-    set({ mode })
-    
-    modeSwitchTimeout = setTimeout(() => {
-      modeSwitchTimeout = null
-    }, 300)
+    set({
+      mode,
+      isSongPreviewOpen: mode === 'LIVE' ? false : get().isSongPreviewOpen,
+      isSoundPaletteOpen: mode === 'LIVE' ? false : get().isSoundPaletteOpen,
+      isAiStudioOpen: mode === 'LIVE' ? false : get().isAiStudioOpen,
+      liveAutoScroll: mode === 'EDIT' ? false : get().liveAutoScroll,
+    })
   },
-  
+
   isLeftPanelOpen: true,
   setLeftPanelOpen: (isOpen) => set({ isLeftPanelOpen: isOpen }),
   toggleLeftPanel: () => set((state) => ({ isLeftPanelOpen: !state.isLeftPanelOpen })),
@@ -54,18 +79,48 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setRightPanelOpen: (isOpen) => set({ isRightPanelOpen: isOpen }),
   toggleRightPanel: () => set((state) => ({ isRightPanelOpen: !state.isRightPanelOpen })),
 
-  autosaveStatus: 'idle',
+  autosaveStatus: 'saved',
   setAutosaveStatus: (status) => set({ autosaveStatus: status }),
 
-  currentSongId: null,
+  currentSongId: '1',
   setCurrentSongId: (id) => set({ currentSongId: id }),
 
-  currentSetlistId: null,
-  setCurrentSetlistId: (id) => set({ currentSetlistId: id, currentBoardId: id ? null : get().currentBoardId }),
+  currentSetlistId: 'sl1',
+  setCurrentSetlistId: (id) =>
+    set({
+      currentSetlistId: id,
+      currentBoardId: id ? null : get().currentBoardId,
+    }),
 
   isSongPreviewOpen: false,
   setSongPreviewOpen: (isOpen) => set({ isSongPreviewOpen: isOpen }),
 
   currentBoardId: null,
-  setCurrentBoardId: (id) => set({ currentBoardId: id, currentSetlistId: id ? null : get().currentSetlistId })
+  setCurrentBoardId: (id) =>
+    set({
+      currentBoardId: id,
+      currentSetlistId: id ? null : get().currentSetlistId,
+      isSongPreviewOpen: false,
+    }),
+
+  isAiStudioOpen: false,
+  setAiStudioOpen: (open) => set({ isAiStudioOpen: open }),
+
+  isSoundPaletteOpen: false,
+  setSoundPaletteOpen: (open) => set({ isSoundPaletteOpen: open }),
+
+  isClickModalOpen: false,
+  setClickModalOpen: (open) => set({ isClickModalOpen: open }),
+
+  isAudioStudioOpen: false,
+  audioStudioTab: 'record',
+  openAudioStudio: (tab = 'record') => set({ isAudioStudioOpen: true, audioStudioTab: tab }),
+  closeAudioStudio: () => set({ isAudioStudioOpen: false }),
+
+  liveTheme: 'dark',
+  setLiveTheme: (liveTheme) => set({ liveTheme }),
+  liveAutoScroll: false,
+  setLiveAutoScroll: (liveAutoScroll) => set({ liveAutoScroll }),
+  liveScrollSpeed: 1,
+  setLiveScrollSpeed: (liveScrollSpeed) => set({ liveScrollSpeed }),
 }))
