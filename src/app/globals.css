@@ -1,27 +1,72 @@
+@import "tw-animate-css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
-body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+}
+
+@layer base {
+  .theme {
+    --font-heading: var(--font-outfit);
+    --font-sans: var(--font-inter);
+  }
+  
+  :root {
+    --background: #ffffff;
+    --foreground: #1c1c1c;
+    --card: #f8f9fa;
+    --card-foreground: #1c1c1c;
+    --popover: #ffffff;
+    --popover-foreground: #1c1c1c;
+    --primary: #1c1c1c;
+    --primary-foreground: #ffffff;
+    --secondary: #ecebe4;
+    --secondary-foreground: #1c1c1c;
+    --muted: #eff1f3;
+    --muted-foreground: #6b7280;
+    --accent: #dcdedb;
+    --accent-foreground: #1c1c1c;
+    --destructive: #ef4444;
+    --destructive-foreground: #ffffff;
+    --border: #dcdedb;
+    --input: #dcdedb;
+    --ring: #1c1c1c;
+    --chart-1: #1c1c1c;
+    --chart-2: #dcdedb;
+    --chart-3: #ecebe4;
+    --chart-4: #eff1f3;
+    --chart-5: #6b7280;
+    --radius: 0.6rem;
+    --radius-panel: 1.25rem;
+    
+    /* Semantic Brand Colors - White Elegance */
+    --brand-accent: #1c1c1c; /* Charcoal Black */
+    --brand-success: #6b7280; /* Neutral Gray for contrast */
+    --brand-warning: #9ca3af; /* Light Gray */
+    
+    --sidebar: #f8f9fa; /* Off-white */
+    --sidebar-foreground: #1c1c1c;
+    --sidebar-primary: #1c1c1c;
+    --sidebar-primary-foreground: #ffffff;
+    --sidebar-accent: #ecebe4; /* Warm Off-white */
+    --sidebar-accent-foreground: #1c1c1c;
+    --sidebar-border: #dcdedb;
+    --sidebar-ring: #1c1c1c;
+  }
+
+  /* Forced light mode theme */
+  
+  * {
+    border-color: var(--border);
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  html {
+    @apply font-sans;
   }
 }

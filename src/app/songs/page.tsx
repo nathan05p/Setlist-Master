@@ -1,0 +1,20 @@
+import { Music } from 'lucide-react'
+
+export default function SongsPage() {
+  return (
+    <div className="flex-1 w-full h-full bg-gray-50 flex items-center justify-center p-8">
+      <div className="max-w-2xl w-full bg-white rounded-2xl shadow-sm border p-12 text-center">
+        <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-6">
+          <Music className="w-8 h-8" />
+        </div>
+        <h1 className="text-3xl font-semibold tracking-tight mb-3">Librărie Piese</h1>
+        <p className="text-muted-foreground text-lg mb-8 max-w-md mx-auto">
+          Aici vei găsi toate piesele tale. Adaugă o piesă nouă pentru a începe editarea pe canvas.
+        </p>
+        <button className="bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-6 py-2 rounded-md font-medium transition-colors">
+          Adaugă Piesă Nouă
+        </button>
+      </div>
+    </div>
+  )
+}
