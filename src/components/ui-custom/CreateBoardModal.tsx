@@ -111,6 +111,10 @@ export function CreateBoardModal({
             bpm: s.bpm || null,
             meter: s.meter || '4/4',
             note: s.arrangementName,
+            pcoSongId: s.songId,
+            arrangementId: s.arrangementId,
+            lyrics: s.lyrics,
+            chordChart: s.chordChart,
           })),
           `PCO • ${selectedPlan.dates}`
         )
@@ -145,16 +149,16 @@ export function CreateBoardModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg bg-[#FAF9F6] border-[#D8DAD3] rounded-[28px]">
+      <DialogContent className="max-w-lg bg-[#FDFCFA] border-[#DFDDD5] rounded-[28px]">
         <DialogHeader>
-          <DialogTitle className="text-lg font-extrabold text-[#2F312E]">
+          <DialogTitle className="text-lg font-extrabold text-[#1A1A18]">
             Creează Tablă (Board) Nouă
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-[#566246]">Numele tablei</Label>
+            <Label className="text-xs font-bold text-[#5C5A54]">Numele tablei</Label>
             <Input
               autoFocus
               placeholder={
@@ -165,12 +169,12 @@ export function CreateBoardModal({
               value={boardName}
               onChange={(e) => setBoardName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && handleCreate()}
-              className="h-11 rounded-xl bg-white border-[#D8DAD3]"
+              className="h-11 rounded-xl bg-white border-[#DFDDD5] focus:border-[#1F1F1D]"
             />
           </div>
 
           <div className="space-y-2">
-            <Label className="text-xs font-bold text-[#566246]">
+            <Label className="text-xs font-bold text-[#5C5A54]">
               Smart Setlist Order pe tablă
             </Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -180,17 +184,17 @@ export function CreateBoardModal({
                 className={cn(
                   'p-3.5 rounded-2xl border-2 text-left transition-all',
                   mode === 'blank'
-                    ? 'bg-[#E6F3F7]/70 border-[#2E8FA8] shadow-xs'
-                    : 'bg-white border-[#D8DAD3] hover:border-[#B4B7AE]'
+                    ? 'bg-[#F3F1EB] border-[#1F1F1D] shadow-xs'
+                    : 'bg-white border-[#E4E2DA] hover:border-[#C5C2B8]'
                 )}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <LayoutGrid className="w-4 h-4 text-[#2E8FA8]" />
-                  <span className="text-xs font-extrabold text-[#2F312E]">
+                  <LayoutGrid className="w-4 h-4 text-[#1F1F1D]" />
+                  <span className="text-xs font-extrabold text-[#1A1A18]">
                     Tablă albă simplă
                   </span>
                 </div>
-                <p className="text-[11px] text-[#747A74] leading-snug">
+                <p className="text-[11px] text-[#706E67] leading-snug">
                   Începi curat și poți adăuga piese manual oricând din bara DAW.
                 </p>
               </button>
@@ -201,17 +205,17 @@ export function CreateBoardModal({
                 className={cn(
                   'p-3.5 rounded-2xl border-2 text-left transition-all',
                   mode === 'pco'
-                    ? 'bg-[#EEF4EE] border-[#566246] shadow-xs'
-                    : 'bg-white border-[#D8DAD3] hover:border-[#B4B7AE]'
+                    ? 'bg-[#F3F1EB] border-[#1F1F1D] shadow-xs'
+                    : 'bg-white border-[#E4E2DA] hover:border-[#C5C2B8]'
                 )}
               >
                 <div className="flex items-center gap-2 mb-1">
-                  <CalendarCheck2 className="w-4 h-4 text-[#566246]" />
-                  <span className="text-xs font-extrabold text-[#2F312E]">
+                  <CalendarCheck2 className="w-4 h-4 text-[#4A5548]" />
+                  <span className="text-xs font-extrabold text-[#1A1A18]">
                     Importă din Planning Center
                   </span>
                 </div>
-                <p className="text-[11px] text-[#747A74] leading-snug">
+                <p className="text-[11px] text-[#706E67] leading-snug">
                   Adaugă automat ordinea pieselor (Key &amp; BPM) din PCO direct pe tablă.
                 </p>
               </button>
@@ -219,13 +223,13 @@ export function CreateBoardModal({
           </div>
 
           {mode === 'pco' && (
-            <div className="p-3.5 rounded-2xl bg-[#EEF4EE]/75 border border-[#A4C2A5]/60 space-y-2">
-              <Label className="text-[11px] font-extrabold uppercase tracking-wider text-[#465138]">
+            <div className="p-3.5 rounded-2xl bg-[#F4F2EC] border border-[#DDDAD0] space-y-2">
+              <Label className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
                 Alege programul din Planning Center
               </Label>
 
               {isLoadingPlans ? (
-                <div className="flex items-center gap-2 py-2 text-xs text-[#566246]">
+                <div className="flex items-center gap-2 py-2 text-xs text-[#5C5A54]">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   Se încarcă planurile tale live...
                 </div>
@@ -233,7 +237,7 @@ export function CreateBoardModal({
                 <select
                   value={selectedPlanId}
                   onChange={(e) => setSelectedPlanId(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl bg-white border border-[#C6D6C7] text-xs font-bold text-[#2F312E] focus:outline-none focus:border-[#566246]"
+                  className="w-full h-10 px-3 rounded-xl bg-white border border-[#DFDDD5] text-xs font-bold text-[#1A1A18] focus:outline-none focus:border-[#1F1F1D]"
                 >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -244,29 +248,29 @@ export function CreateBoardModal({
                   ))}
                 </select>
               ) : (
-                <p className="text-xs text-[#747A74]">
+                <p className="text-xs text-[#706E67]">
                   Nu am găsit planuri în Planning Center.
                 </p>
               )}
 
               {pcoError && (
-                <p className="text-xs text-[#E85A3C] font-semibold">{pcoError}</p>
+                <p className="text-xs text-[#9E473E] font-semibold">{pcoError}</p>
               )}
             </div>
           )}
         </div>
 
-        <DialogFooter className="rounded-b-[28px] bg-[#ECECE4]/60 gap-2">
+        <DialogFooter className="rounded-b-[28px] bg-[#F2F0EA] gap-2">
           <Button
             variant="outline"
-            className="rounded-xl"
+            className="rounded-xl border-[#DFDDD5]"
             onClick={() => onOpenChange(false)}
             disabled={isCreating}
           >
             Anulează
           </Button>
           <Button
-            className="rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white font-bold px-5"
+            className="rounded-xl bg-[#1F1F1D] hover:bg-[#32322F] text-[#FAF9F6] font-bold px-5"
             onClick={handleCreate}
             disabled={
               isCreating ||

@@ -2,15 +2,18 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { Stage, Layer, Text, Rect, Line, Group, Transformer, Ellipse, Arrow } from 'react-konva'
-import { useCanvasStore } from '@/store/useCanvasStore'
+import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { parseChord, formatChord } from '@/lib/chordEngine'
+import { buildBoardSongDropLayers } from '@/lib/smartChords'
+import { fetchPcoSongLyrics } from '@/lib/pcoApi'
 import Konva from 'konva'
 import InlineTextEditor from './InlineTextEditor'
 import { FloatingFormatMenu } from '@/components/ui-custom/FloatingFormatMenu'
 import { cn } from '@/lib/utils'
-import { MousePointerClick, Music, X } from 'lucide-react'
+import { Loader2, MousePointerClick, Music, X } from 'lucide-react'
 
 const DARK_INK_SET = new Set(['#1c1c1c', '#1e293b', '#2f312e', '#4a4a48', '#000000', '#000', '#111827', '#0f172a', '#374151'])
 const LIGHT_INK_SET = new Set(['#ffffff', '#fff', '#f8fafc', '#f1f5f9', '#f1f2eb', '#faf9f6', '#e2e8f0'])
@@ -37,6 +40,9 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
   const [isSpacePressed, setIsSpacePressed] = useState(false)
   const [isStageDragging, setIsStageDragging] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
+  const [dragOverPos, setDragOverPos] = useState<{ x: number; y: number } | null>(null)
+  const [dropRipple, setDropRipple] = useState<{ id: number; x: number; y: number; title?: string } | null>(null)
+  const [isFetchingDropLyrics, setIsFetchingDropLyrics] = useState(false)
   const [screenCursor, setScreenCursor] = useState({ x: 0, y: 0 })
 
   const isDrawing = useRef(false)
@@ -71,6 +77,8 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     setPlacingLyrics,
     placingChords,
     setPlacingChords,
+    draggingSong,
+    setDraggingSong,
     undo,
     redo,
     resetView,
@@ -110,30 +118,45 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     return () => ro.disconnect()
   }, [])
 
-  // Smooth Konva spring-in animation for newly added layers
+  // Smooth staggered Konva spring-drop animation for newly added layers
   useEffect(() => {
     if (recentlyAddedIds.length === 0 || !stageRef.current) return
 
+    const idsSnapshot = [...recentlyAddedIds]
+    const timeouts: ReturnType<typeof setTimeout>[] = []
+
     const timer = requestAnimationFrame(() => {
-      recentlyAddedIds.forEach((id) => {
+      idsSnapshot.forEach((id, idx) => {
         const node = stageRef.current?.findOne(`#layer-${id}`)
-        if (node) {
-          node.opacity(0)
-          node.scaleX(0.92)
-          node.scaleY(0.92)
+        if (!node || !node.getLayer()) return
+
+        const targetY = node.y()
+        node.opacity(0)
+        node.scaleX(0.94)
+        node.scaleY(0.94)
+        node.y(targetY - 14)
+
+        const delayMs = idsSnapshot.length > 1 ? Math.min(idx * 22, 220) : 0
+        const t = setTimeout(() => {
+          if (!node.getLayer()) return
           node.to({
+            y: targetY,
             opacity: 1,
             scaleX: 1,
             scaleY: 1,
-            duration: 0.24,
-            easing: Konva.Easings.EaseOut,
+            duration: 0.34,
+            easing: Konva.Easings.BackEaseOut,
           })
-        }
+        }, delayMs)
+        timeouts.push(t)
       })
-      clearRecentlyAdded(recentlyAddedIds)
+      clearRecentlyAdded(idsSnapshot)
     })
 
-    return () => cancelAnimationFrame(timer)
+    return () => {
+      cancelAnimationFrame(timer)
+      timeouts.forEach(clearTimeout)
+    }
   }, [recentlyAddedIds, clearRecentlyAdded, layers.length])
 
   // Sync Konva Transformer with selected layers
@@ -509,7 +532,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         content: {
           chord,
           fontSize: 22,
-          fill: '#2E8FA8',
+          fill: '#354659',
           fontFamily: 'JetBrains Mono',
           fontStyle: 'bold',
         },
@@ -585,7 +608,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         content: {
           chord: activeChordStamp || 'C',
           fontSize: 22,
-          fill: '#2E8FA8',
+          fill: '#354659',
           fontFamily: 'JetBrains Mono',
           fontStyle: 'bold',
         },
@@ -682,99 +705,165 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
   return (
     <div
       className={cn(
-        'w-full h-full overflow-hidden relative bg-transparent transition-all',
-        isDragOver && 'ring-4 ring-inset ring-blue-500/40'
+        'w-full h-full overflow-hidden relative bg-transparent transition-all duration-200',
+        isDragOver &&
+          (isDarkCanvas
+            ? 'ring-2 ring-inset ring-white/20 bg-white/[0.02]'
+            : 'ring-2 ring-inset ring-[#1F1F1D]/18 bg-[#1F1F1D]/[0.015]')
       )}
       ref={containerRef}
       onDragOver={(e) => {
         e.preventDefault()
         e.dataTransfer.dropEffect = 'copy'
         if (!isDragOver) setIsDragOver(true)
+        const rect = containerRef.current?.getBoundingClientRect()
+        if (rect) {
+          setDragOverPos({
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+          })
+        }
       }}
-      onDragLeave={() => setIsDragOver(false)}
-      onDrop={(e) => {
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node)) return
+        setIsDragOver(false)
+        setDragOverPos(null)
+      }}
+      onDrop={async (e) => {
         e.preventDefault()
         setIsDragOver(false)
+        setDragOverPos(null)
+        const activeDragMeta = useCanvasStore.getState().draggingSong
+        setDraggingSong(null)
+
         if (mode === 'LIVE') return
 
         const stage = stageRef.current
         if (!stage) return
         const stageBox = stage.container().getBoundingClientRect()
+        const screenX = e.clientX - stageBox.left
+        const screenY = e.clientY - stageBox.top
         const rawPos = {
-          x: (e.clientX - stageBox.left - stagePosition.x) / stageScale,
-          y: (e.clientY - stageBox.top - stagePosition.y) / stageScale,
+          x: (screenX - stagePosition.x) / stageScale,
+          y: (screenY - stagePosition.y) / stageScale,
         }
         const pos = {
           x: gridSnap ? Math.round(rawPos.x / 20) * 20 : rawPos.x,
           y: gridSnap ? Math.round(rawPos.y / 20) * 20 : rawPos.y,
         }
 
-        // Handle Song Drop — splits cleanly into editable section blocks!
+        const triggerDropRipple = (title?: string) => {
+          const rid = Date.now()
+          setDropRipple({ id: rid, x: screenX, y: screenY, title })
+          setTimeout(() => {
+            setDropRipple((prev) => (prev?.id === rid ? null : prev))
+          }, 620)
+        }
+
+        // 1. Handle Song Drop from Smart Setlist Order widget (with lyrics + structure!)
+        const boardSongRaw = e.dataTransfer.getData('application/vnd.setlistmaster.board-song')
+        if (boardSongRaw || activeDragMeta?.source === 'setlist') {
+          let payload: DraggingSongPreview | null = activeDragMeta
+          if (boardSongRaw) {
+            try {
+              payload = JSON.parse(boardSongRaw)
+            } catch {
+              // ignore parse failure, fall back to activeDragMeta
+            }
+          }
+          if (payload) {
+            triggerDropRipple(payload.title)
+            let lyrics = payload.lyrics
+            let chordChart = payload.chordChart
+            let structure = payload.structure
+
+            // Fallback check in Library store
+            if (!lyrics && !chordChart && (!structure || structure.length === 0)) {
+              const libSongs = useLibraryStore.getState().songs
+              const matched =
+                (payload.librarySongId && libSongs.find((s) => s.id === payload!.librarySongId)) ||
+                libSongs.find((s) => s.title.trim().toLowerCase() === payload!.title.trim().toLowerCase())
+              if (matched) {
+                lyrics = matched.lyrics || undefined
+                structure = matched.structure || null
+              }
+            }
+
+            // Lazy-fetch lyrics/chordChart from Planning Center if song came from PCO without cached lyrics
+            if (!lyrics && !chordChart && (!structure || structure.length === 0) && payload.pcoSongId) {
+              try {
+                setIsFetchingDropLyrics(true)
+                const res = await fetchPcoSongLyrics(payload.pcoSongId)
+                chordChart = res.best?.chordChart || undefined
+                lyrics = res.best?.lyrics || undefined
+                if ((chordChart || lyrics) && payload.boardId && payload.itemId) {
+                  useBoardSetlistStore.getState().updateItem(payload.boardId, payload.itemId, {
+                    chordChart,
+                    lyrics,
+                  })
+                }
+              } catch {
+                // fall back to editable skeleton
+              } finally {
+                setIsFetchingDropLyrics(false)
+              }
+            }
+
+            const newLayers = buildBoardSongDropLayers(
+              {
+                title: payload.title,
+                songKey: payload.songKey,
+                bpm: payload.bpm,
+                meter: payload.meter,
+                lyrics,
+                chordChart,
+                structure,
+              },
+              activeBoardId,
+              pos.x,
+              pos.y,
+              layers.length + 1
+            )
+            addLayers(newLayers)
+            if (payload.boardId && payload.itemId) {
+              useBoardSetlistStore.getState().setActiveItem(payload.boardId, payload.itemId)
+            }
+            setCurrentTool('pointer')
+          }
+          return
+        }
+
+        // 2. Handle Song Drop from Left Library Panel — includes lyrics & structure!
         const droppedSongId = e.dataTransfer.getData('application/vnd.setlistmaster.song')
         if (droppedSongId) {
           const song = useLibraryStore.getState().songs.find((s) => s.id === droppedSongId)
           if (song) {
-            const rawLyrics = (song.lyrics || '').trim()
-            const blocks = rawLyrics
-              ? rawLyrics
-                  .split(/\n\n+/)
-                  .map((b) => b.trim())
-                  .filter(Boolean)
-              : []
-
-            const newLayers: any[] = [
+            triggerDropRipple(song.title)
+            const newLayers = buildBoardSongDropLayers(
               {
-                id: `${Date.now()}-title`,
-                song_id: activeBoardId,
-                type: 'TEXT',
-                content: {
-                  text: `${song.title}${song.original_key ? `  (${song.original_key})` : ''}`,
-                  fontSize: 24,
-                  fill: '#1e293b',
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontStyle: 'bold',
-                },
-                x: pos.x,
-                y: pos.y,
-                rotation: 0,
-                z_index: layers.length + 1,
-                is_locked: false,
+                title: song.title,
+                songKey: song.original_key,
+                bpm: song.tempo,
+                meter: song.time_signature,
+                lyrics: song.lyrics,
+                structure: song.structure,
               },
-            ]
-
-            let curY = pos.y + 46
-            blocks.forEach((block, idx) => {
-              const lines = block.split('\n').length
-              newLayers.push({
-                id: `${Date.now()}-sec-${idx}`,
-                song_id: activeBoardId,
-                type: 'TEXT',
-                content: {
-                  text: block,
-                  fontSize: 17,
-                  fill: '#1e293b',
-                  fontFamily: 'Plus Jakarta Sans',
-                  lineHeight: 1.6,
-                },
-                x: pos.x,
-                y: curY,
-                rotation: 0,
-                z_index: layers.length + idx + 2,
-                is_locked: false,
-              })
-              curY += lines * 28 + 38
-            })
-
+              activeBoardId,
+              pos.x,
+              pos.y,
+              layers.length + 1
+            )
             addLayers(newLayers)
             setCurrentTool('pointer')
           }
           return
         }
 
-        // Handle Cue / Section / Chord Drop from Right Panel
+        // 3. Handle Cue / Section / Chord Drop from Right Panel
         const dropType = e.dataTransfer.getData('application/vnd.setlistmaster.kind')
         const chordString = e.dataTransfer.getData('text/plain')
         if (chordString) {
+          triggerDropRipple()
           if (dropType === 'cue' || dropType === 'section') {
             addLayer({
               id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -783,7 +872,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
               content: {
                 text: chordString,
                 fontSize: dropType === 'section' ? 16 : 15,
-                fill: dropType === 'section' ? '#7c3aed' : '#0f766e',
+                fill: dropType === 'section' ? '#4A5248' : '#354659',
                 fontFamily: 'Plus Jakarta Sans',
                 fontStyle: 'bold',
               },
@@ -801,7 +890,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
               content: {
                 chord: chordString,
                 fontSize: 22,
-                fill: '#2563eb',
+                fill: '#354659',
                 fontFamily: 'JetBrains Mono',
                 fontStyle: 'bold',
               },
@@ -816,6 +905,93 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         }
       }}
     >
+      {/* Live Floating Ghost Preview while dragging a song over the board */}
+      {isDragOver && dragOverPos && draggingSong && (
+        <div
+          className="pointer-events-none absolute z-40 animate-drop-ghost"
+          style={{
+            left: `${dragOverPos.x}px`,
+            top: `${dragOverPos.y}px`,
+          }}
+        >
+          <div
+            className={cn(
+              'w-64 rounded-2xl border border-dashed p-3 backdrop-blur-xl shadow-2xl',
+              isDarkCanvas
+                ? 'bg-[#1C1C1A]/92 border-white/30 text-[#F2F1EC]'
+                : 'bg-[#FDFCFA]/94 border-[#1F1F1D]/35 text-[#1A1A18]'
+            )}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold truncate">♪ {draggingSong.title}</span>
+              {draggingSong.songKey && (
+                <span
+                  className={cn(
+                    'px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0',
+                    isDarkCanvas
+                      ? 'bg-[#22272D] text-[#9BB4CC]'
+                      : 'bg-[#EFF1F4] text-[#354659]'
+                  )}
+                >
+                  {draggingSong.songKey}
+                </span>
+              )}
+            </div>
+            <div className="mt-1.5 flex flex-wrap items-center gap-1">
+              {draggingSong.structure && draggingSong.structure.length > 0 ? (
+                draggingSong.structure.slice(0, 4).map((sec, i) => (
+                  <span
+                    key={sec.id || i}
+                    className={cn(
+                      'px-1.5 py-0.5 rounded text-[9.5px] font-semibold',
+                      isDarkCanvas ? 'bg-white/10 text-[#C8C5BA]' : 'bg-[#EFECE6] text-[#5C5A54]'
+                    )}
+                  >
+                    {sec.name}
+                  </span>
+                ))
+              ) : (
+                <span className="text-[10px] opacity-65">
+                  {draggingSong.lyrics || draggingSong.chordChart
+                    ? 'Versuri & structură pregătite'
+                    : draggingSong.pcoSongId
+                    ? 'Se importă versurile & structura din PCO'
+                    : 'Plasează piesa pe tablă'}
+                </span>
+              )}
+            </div>
+            <div className="mt-2 pt-1.5 border-t border-current/10 text-[10px] font-semibold opacity-60">
+              Lasă aici pentru drop pe tablă
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Drop Landing Ripple Ring */}
+      {dropRipple && (
+        <div
+          key={dropRipple.id}
+          className="pointer-events-none absolute z-40"
+          style={{ left: `${dropRipple.x}px`, top: `${dropRipple.y}px` }}
+        >
+          <div
+            className={cn(
+              'w-20 h-20 rounded-full border-2 animate-drop-ripple',
+              isDarkCanvas ? 'border-white/50 bg-white/10' : 'border-[#1F1F1D]/40 bg-[#1F1F1D]/5'
+            )}
+          />
+        </div>
+      )}
+
+      {/* PCO Lyrics Fetch Indicator on Drop */}
+      {isFetchingDropLyrics && (
+        <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-50 animate-dock-pop">
+          <div className="flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#1F1F1D] text-[#FAF9F6] text-xs font-bold shadow-lg">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            Se preiau versurile și structura din PCO...
+          </div>
+        </div>
+      )}
       {/* Floating Format Menu (Edit mode only) */}
       {mode === 'EDIT' && !isViewPanMode && (
         <FloatingFormatMenu onRequestEdit={(id) => setEditingLayerId(id)} />
@@ -825,8 +1001,8 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       {(placingLyrics || placingChords) && (
         <>
           <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-auto animate-dock-pop">
-            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#2F312E]/95 text-[#FAF9F6] shadow-2xl border border-[#3B3E36] backdrop-blur-xl">
-              <div className="w-7 h-7 rounded-xl bg-[#E85A3C]/20 text-[#F55D3E] flex items-center justify-center">
+            <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#1F1F1D]/95 text-[#FAF9F6] shadow-2xl border border-white/10 backdrop-blur-xl">
+              <div className="w-7 h-7 rounded-xl bg-white/10 text-[#FAF9F6] flex items-center justify-center">
                 {placingChords ? <Music className="w-4 h-4" /> : <MousePointerClick className="w-4 h-4" />}
               </div>
               <div className="text-xs">
@@ -835,7 +1011,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                     ? `Plasează versurile: "${placingLyrics.title}"`
                     : `Plasează progresia: ${placingChords?.join('  •  ')}`}
                 </p>
-                <p className="text-[11px] text-[#D8DAD3]">
+                <p className="text-[11px] text-[#C8C5BA]">
                   Dă click oriunde pe tablă pentru a plasa curat
                 </p>
               </div>
@@ -854,7 +1030,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
 
           {screenCursor.x > 0 && screenCursor.y > 0 && (
             <div
-              className="pointer-events-none absolute z-40 px-3 py-1.5 rounded-xl bg-[#E85A3C]/95 text-white text-xs font-bold shadow-lg border border-[#F55D3E]/50 backdrop-blur-md transition-transform duration-75"
+              className="pointer-events-none absolute z-40 px-3 py-1.5 rounded-xl bg-[#1F1F1D]/95 text-[#FAF9F6] text-xs font-bold shadow-lg border border-white/15 backdrop-blur-md transition-transform duration-75"
               style={{
                 left: `${screenCursor.x + 16}px`,
                 top: `${screenCursor.y + 16}px`,
@@ -871,8 +1047,8 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       {/* Subtle View/Pan Mode Indicator */}
       {mode === 'EDIT' && isViewPanMode && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none animate-dock-pop">
-          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#566246]/95 text-[#F1F2EB] text-xs font-bold shadow-lg backdrop-blur-md">
-            <span className="w-2 h-2 rounded-full bg-[#F7CB15] animate-pulse" />
+          <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1F1F1D]/92 text-[#FAF9F6] text-xs font-bold shadow-lg backdrop-blur-md">
+            <span className="w-2 h-2 rounded-full bg-[#9BB099] animate-pulse" />
             Mod Vizualizare — Mută tabla liber fără a atinge elementele
           </div>
         </div>
@@ -959,9 +1135,9 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
               }
 
               const chordFill =
-                isDarkCanvas && (layer.content.fill === '#2563eb' || layer.content.fill === '#2E8FA8' || !layer.content.fill)
-                  ? '#76BED0'
-                  : resolveAdaptiveColor(layer.content.fill || '#2E8FA8', isDarkCanvas, '#2E8FA8', '#76BED0')
+                isDarkCanvas && (layer.content.fill === '#2563eb' || layer.content.fill === '#2E8FA8' || layer.content.fill === '#354659' || !layer.content.fill)
+                  ? '#9BB4CC'
+                  : resolveAdaptiveColor(layer.content.fill || '#354659', isDarkCanvas, '#354659', '#9BB4CC')
               const fs = layer.content.fontSize || 22
               const pillWidth = Math.max(displayStr.length * fs * 0.68 + 16, 36)
               const pillHeight = fs * 1.45
@@ -994,13 +1170,13 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                         width={pillWidth}
                         height={pillHeight}
                         cornerRadius={10}
-                        fill={isDarkCanvas ? 'rgba(118, 190, 208, 0.16)' : 'rgba(118, 190, 208, 0.2)'}
+                        fill={isDarkCanvas ? 'rgba(155, 180, 204, 0.14)' : 'rgba(53, 70, 89, 0.08)'}
                         stroke={
                           selectedLayerIds.includes(layer.id)
-                            ? '#E85A3C'
+                            ? isDarkCanvas ? '#F2F1EC' : '#1F1F1D'
                             : isDarkCanvas
-                            ? 'rgba(118, 190, 208, 0.35)'
-                            : 'rgba(46, 143, 168, 0.28)'
+                            ? 'rgba(155, 180, 204, 0.28)'
+                            : 'rgba(53, 70, 89, 0.2)'
                         }
                         strokeWidth={selectedLayerIds.includes(layer.id) ? 1.8 : 1}
                       />
@@ -1153,9 +1329,9 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
 
           <Transformer
             ref={trRef}
-            borderStroke="#E85A3C"
+            borderStroke={isDarkCanvas ? '#F2F1EC' : '#1F1F1D'}
             borderStrokeWidth={1.5}
-            anchorStroke="#E85A3C"
+            anchorStroke={isDarkCanvas ? '#F2F1EC' : '#1F1F1D'}
             anchorFill="#FAF9F6"
             anchorSize={8}
             anchorCornerRadius={4}

@@ -61,14 +61,14 @@ function CollapsibleSection({
               {icon}
             </span>
           )}
-          <span className="text-[11px] text-[#566246] font-extrabold uppercase tracking-wider group-hover:text-[#2F312E] transition-colors truncate">
+          <span className="text-[11px] text-[#5C5A54] font-extrabold uppercase tracking-wider group-hover:text-[#1A1A18] transition-colors truncate">
             {title}
           </span>
         </div>
         <ChevronRight
           className={cn(
-            'w-3.5 h-3.5 text-[#878E88] transition-transform duration-200 flex-shrink-0',
-            isOpen && 'rotate-90 text-[#E85A3C]'
+            'w-3.5 h-3.5 text-[#85827A] transition-transform duration-200 flex-shrink-0',
+            isOpen && 'rotate-90 text-[#1F1F1D]'
           )}
         />
       </button>
@@ -111,7 +111,7 @@ function AddDraggableButton({ category }: { category: string }) {
           }}
           onBlur={handleSave}
           placeholder="Scrie și apasă Enter..."
-          className="w-full bg-white border border-[#E85A3C] text-xs font-semibold text-[#2F312E] rounded-xl px-2.5 py-1.5 outline-none ring-2 ring-[#E85A3C]/15"
+          className="w-full bg-white border border-[#1F1F1D] text-xs font-semibold text-[#1A1A18] rounded-xl px-2.5 py-1.5 outline-none ring-2 ring-[#1F1F1D]/10"
         />
       </div>
     )
@@ -121,7 +121,7 @@ function AddDraggableButton({ category }: { category: string }) {
     <button
       type="button"
       onClick={() => setIsEditing(true)}
-      className="bg-[#FAF9F6] border border-dashed border-[#BFC3B8] rounded-xl px-2.5 py-1.5 flex items-center justify-center text-[#878E88] hover:border-[#E85A3C] hover:text-[#E85A3C] hover:bg-[#FFF3F0] cursor-pointer transition-all"
+      className="bg-[#FAF9F6] border border-dashed border-[#C5C2B8] rounded-xl px-2.5 py-1.5 flex items-center justify-center text-[#85827A] hover:border-[#1F1F1D] hover:text-[#1F1F1D] hover:bg-[#F3F1EB] cursor-pointer transition-all"
       title="Adaugă element personalizat"
     >
       <Plus className="w-3.5 h-3.5" />
@@ -170,7 +170,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
         content: {
           chord,
           fontSize: 22,
-          fill: '#2E8FA8',
+          fill: '#354659',
           fontFamily: 'JetBrains Mono',
           fontStyle: 'bold',
         },
@@ -188,20 +188,20 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
           render={
             <button
               type="button"
-              className="w-full bg-[#FAF9F6] border border-[#D8DAD3] hover:border-[#E85A3C] text-[#2F312E] hover:text-[#E85A3C] text-xs font-bold py-2.5 px-3.5 rounded-2xl transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-2 outline-none group active:scale-[0.98]"
+              className="w-full bg-[#FAF9F6] border border-[#DFDDD5] hover:border-[#1F1F1D] text-[#1A1A18] text-xs font-bold py-2.5 px-3.5 rounded-2xl transition-all shadow-xs hover:shadow-sm flex items-center justify-center gap-2 outline-none group active:scale-[0.98]"
             />
           }
         >
-          <span className="w-5 h-5 rounded-lg bg-[#FDECE8] text-[#E85A3C] group-hover:bg-[#E85A3C] group-hover:text-white flex items-center justify-center transition-colors">
+          <span className="w-5 h-5 rounded-lg bg-[#ECE9E2] text-[#1F1F1D] group-hover:bg-[#1F1F1D] group-hover:text-white flex items-center justify-center transition-colors">
             <Plus className="w-3.5 h-3.5" />
           </span>
           <span>Chords Preset</span>
         </DialogTrigger>
 
-        <DialogContent className="max-w-md p-6 rounded-[28px] bg-[#FAF9F6] border border-[#D8DAD3] shadow-apple-card">
+        <DialogContent className="max-w-md p-6 rounded-[28px] bg-[#FAF9F6] border border-[#DFDDD5] shadow-apple-card">
           <DialogHeader>
-            <DialogTitle className="text-lg font-extrabold text-[#2F312E] flex items-center gap-2">
-              <span className="w-8 h-8 rounded-xl bg-[#FDECE8] text-[#E85A3C] flex items-center justify-center">
+            <DialogTitle className="text-lg font-extrabold text-[#1A1A18] flex items-center gap-2">
+              <span className="w-8 h-8 rounded-xl bg-[#ECE9E2] text-[#1F1F1D] flex items-center justify-center">
                 <Sparkles className="w-4 h-4" />
               </span>
               Progresie Rapidă de Acorduri
@@ -250,7 +250,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
               <Button
                 onClick={handleAddInstantly}
                 disabled={parseList().length === 0}
-                className="rounded-xl bg-[#E85A3C] hover:bg-[#D94D2F] text-white text-xs font-bold shadow-sm"
+                className="rounded-xl bg-[#1F1F1D] hover:bg-[#32322F] text-[#FAF9F6] text-xs font-bold shadow-sm"
               >
                 Adaugă instant
               </Button>
@@ -341,7 +341,7 @@ export function RightPanelChords() {
         content: {
           chord: value,
           fontSize: 22,
-          fill: '#2E8FA8',
+          fill: '#354659',
           fontFamily: 'JetBrains Mono',
           fontStyle: 'bold',
         },
@@ -359,7 +359,7 @@ export function RightPanelChords() {
         content: {
           text: value,
           fontSize: kind === 'section' ? 16 : 15,
-          fill: kind === 'section' ? '#566246' : '#E85A3C',
+          fill: kind === 'section' ? '#4A5248' : '#1F1F1D',
           fontFamily: 'Plus Jakarta Sans',
           fontStyle: 'bold',
         },
@@ -378,7 +378,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Setări Globale"
         icon={<Sliders className="w-3 h-3" />}
-        iconColor="bg-[#FDECE8] text-[#E85A3C]"
+        iconColor="bg-[#E2DFD7] text-[#1F1F1D]"
         defaultOpen={true}
       >
         <div className="space-y-3.5 bg-[#FAF9F6] rounded-2xl p-3 border border-[#D8DAD3]">
@@ -692,8 +692,8 @@ export function RightPanelChords() {
         icon={<Palette className="w-3 h-3" />}
         iconColor="bg-[#ECECE4] text-[#4A4A48]"
       >
-        <div className="flex items-center justify-between gap-2 bg-[#FAF9F6] p-2.5 rounded-2xl border border-[#D8DAD3]">
-          {['#2E8FA8', '#E85A3C', '#566246', '#D4A20A', '#76BED0', '#2F312E'].map((color) => (
+        <div className="flex items-center justify-between gap-2 bg-[#FAF9F6] p-2.5 rounded-2xl border border-[#DFDDD5]">
+          {['#354659', '#1F1F1D', '#4A5248', '#8E7334', '#9E473E', '#706E67'].map((color) => (
             <button
               key={color}
               type="button"

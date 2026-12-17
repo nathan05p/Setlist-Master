@@ -1,6 +1,22 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CanvasLayer } from '@/types/canvas'
+import type { SongSection } from '@/types/database'
+
+export interface DraggingSongPreview {
+  source: 'setlist' | 'library'
+  title: string
+  songKey?: string
+  bpm?: number | null
+  meter?: string
+  lyrics?: string
+  chordChart?: string
+  structure?: SongSection[] | null
+  pcoSongId?: string
+  librarySongId?: string
+  boardId?: string
+  itemId?: string
+}
 
 export type ToolType =
   | 'pointer'
@@ -45,6 +61,7 @@ interface CanvasState {
   canvasFormat: { textAlign: 'left' | 'center' | 'right'; lineSpacing: number }
   placingLyrics: { text: string; songId: string; title: string; splitSections?: boolean } | null
   placingChords: string[] | null
+  draggingSong: DraggingSongPreview | null
   gridSnap: boolean
   backgroundStyle: BackgroundStyle
   dockConfig: DockConfig
@@ -82,6 +99,7 @@ interface CanvasState {
   redo: () => void
   setPlacingLyrics: (lyrics: { text: string; songId: string; title: string; splitSections?: boolean } | null) => void
   setPlacingChords: (chords: string[] | null) => void
+  setDraggingSong: (song: DraggingSongPreview | null) => void
   groupLayers: (ids: string[]) => void
   ungroupLayers: (ids: string[]) => void
 }
@@ -113,11 +131,12 @@ export const useCanvasStore = create<CanvasState>()(
       stagePosition: { x: 0, y: 0 },
       currentTool: 'pointer',
       pencilSize: 3,
-      pencilColor: '#E85A3C',
+      pencilColor: '#1F1F1D',
       activeChordStamp: 'C',
       canvasFormat: { textAlign: 'left', lineSpacing: 1.65 },
       placingLyrics: null,
       placingChords: null,
+      draggingSong: null,
       gridSnap: false,
       backgroundStyle: 'dot-grid',
       dockConfig: defaultDockConfig,
@@ -295,6 +314,8 @@ export const useCanvasStore = create<CanvasState>()(
       setPlacingLyrics: (lyrics) => set({ placingLyrics: lyrics }),
 
       setPlacingChords: (chords) => set({ placingChords: chords }),
+
+      setDraggingSong: (song) => set({ draggingSong: song }),
 
       groupLayers: (ids) =>
         set((state) => {

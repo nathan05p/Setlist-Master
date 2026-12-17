@@ -7,14 +7,17 @@ import {
   useBoardSetlistStore,
 } from '@/store/useBoardSetlistStore'
 import { useClickStore } from '@/store/useClickStore'
-import { useCanvasStore } from '@/store/useCanvasStore'
+import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
+import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePcoStore } from '@/store/usePcoStore'
-import { fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
+import { fetchPcoPlans, fetchPlanDetails, fetchPcoSongLyrics } from '@/lib/pcoApi'
+import { buildBoardSongDropLayers } from '@/lib/smartChords'
 import { auditionChordText } from '@/lib/audio/soundEngine'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
 import { cn } from '@/lib/utils'
 import {
   ArrowDown,
+  ArrowRightFromLine,
   ArrowUp,
   CalendarCheck2,
   ChevronDown,
@@ -58,16 +61,18 @@ export function CanvasSetlistWidget({
   } = useBoardSetlistStore()
 
   const { updateConfig, setNumerator } = useClickStore()
-  const { setBoardMusicSettings } = useCanvasStore()
+  const { setBoardMusicSettings, setDraggingSong, addLayers, stagePosition, stageScale, layers, setCurrentTool } = useCanvasStore()
+  const { songs } = useLibraryStore()
   const { plans, setPlansData } = usePcoStore()
 
   // Dragging widget position
   const [isDraggingCard, setIsDraggingCard] = useState(false)
   const dragStartRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null)
 
-  // Drag-and-drop song reordering inside list
+  // Drag-and-drop song reordering inside list + drag-to-board
   const [dragRowIdx, setDragRowIdx] = useState<number | null>(null)
   const [overRowIdx, setOverRowIdx] = useState<number | null>(null)
+  const [droppingItemId, setDroppingItemId] = useState<string | null>(null)
 
   // Manual quick-add form
   const [showAddForm, setShowAddForm] = useState(false)
@@ -75,12 +80,14 @@ export function CanvasSetlistWidget({
   const [newKey, setNewKey] = useState('G')
   const [newBpm, setNewBpm] = useState('72')
   const [newMeter, setNewMeter] = useState('4/4')
+  const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null)
 
   // PCO inline sync picker
   const [showPcoPicker, setShowPcoPicker] = useState(false)
   const [isLoadingPco, setIsLoadingPco] = useState(false)
   const [pcoErr, setPcoErr] = useState<string | null>(null)
   const [auditioningItemId, setAuditioningItemId] = useState<string | null>(null)
+  const updateSetlistItem = useBoardSetlistStore((s) => s.updateItem)
 
   useEffect(() => {
     if (!isDraggingCard) return
@@ -156,18 +163,135 @@ export function CanvasSetlistWidget({
     }
   }
 
+  const resolveLibraryMatch = (item: BoardSetlistItem) => {
+    if (item.librarySongId) {
+      const byId = songs.find((s) => s.id === item.librarySongId)
+      if (byId) return byId
+    }
+    const norm = item.title.trim().toLowerCase()
+    return songs.find((s) => s.title.trim().toLowerCase() === norm) || null
+  }
+
+  const buildDragPayload = (item: BoardSetlistItem): DraggingSongPreview => {
+    const libMatch = resolveLibraryMatch(item)
+    return {
+      source: 'setlist',
+      title: item.title,
+      songKey: item.songKey || libMatch?.original_key,
+      bpm: item.bpm ?? libMatch?.tempo ?? null,
+      meter: item.meter || libMatch?.time_signature || '4/4',
+      lyrics: item.lyrics || libMatch?.lyrics || undefined,
+      chordChart: item.chordChart || undefined,
+      structure: item.structure ?? libMatch?.structure ?? null,
+      pcoSongId: item.pcoSongId,
+      librarySongId: libMatch?.id || item.librarySongId,
+      boardId,
+      itemId: item.id,
+    }
+  }
+
+  const handleRowDragStart = (e: React.DragEvent, item: BoardSetlistItem, idx: number) => {
+    setDragRowIdx(idx)
+    const payload = buildDragPayload(item)
+    setDraggingSong(payload)
+
+    e.dataTransfer.effectAllowed = 'copyMove'
+    e.dataTransfer.setData('application/vnd.setlistmaster.board-song', JSON.stringify(payload))
+    e.dataTransfer.setData('text/plain', item.title)
+
+    // Create a crisp, compact floating drag pill so dragging to canvas feels effortless
+    if (typeof document !== 'undefined' && e.dataTransfer.setDragImage) {
+      const ghost = document.createElement('div')
+      ghost.style.cssText =
+        'position:fixed;top:-9999px;left:-9999px;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:12px;background:#1F1F1D;color:#FAF9F6;font-family:inherit;font-size:12px;font-weight:700;box-shadow:0 12px 28px rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.12);white-space:nowrap;'
+      ghost.textContent = `♪ ${item.title}${item.songKey ? `  •  ${item.songKey}` : ''}`
+      document.body.appendChild(ghost)
+      e.dataTransfer.setDragImage(ghost, 20, 18)
+      requestAnimationFrame(() => {
+        if (ghost.parentNode) ghost.parentNode.removeChild(ghost)
+      })
+    }
+  }
+
+  const handleQuickDropToBoard = async (e: React.MouseEvent, item: BoardSetlistItem) => {
+    e.stopPropagation()
+    syncItemToDaw(item)
+    const payload = buildDragPayload(item)
+    let lyrics = payload.lyrics
+    let chordChart = payload.chordChart
+    let structure = payload.structure
+
+    if (!lyrics && !chordChart && (!structure || structure.length === 0) && item.pcoSongId) {
+      try {
+        setDroppingItemId(item.id)
+        const res = await fetchPcoSongLyrics(item.pcoSongId)
+        chordChart = res.best?.chordChart || undefined
+        lyrics = res.best?.lyrics || undefined
+        if (chordChart || lyrics) {
+          updateSetlistItem(boardId, item.id, { chordChart, lyrics })
+        }
+      } catch {
+        // fallback to skeleton
+      } finally {
+        setDroppingItemId(null)
+      }
+    }
+
+    const containerW = containerRef?.current?.clientWidth || 960
+    const containerH = containerRef?.current?.clientHeight || 640
+    const dropX = Math.round((containerW * 0.42 - stagePosition.x) / stageScale)
+    const dropY = Math.round((containerH * 0.2 - stagePosition.y) / stageScale)
+
+    const created = buildBoardSongDropLayers(
+      {
+        title: item.title,
+        songKey: item.songKey,
+        bpm: item.bpm,
+        meter: item.meter,
+        lyrics,
+        chordChart,
+        structure,
+        note: item.note,
+      },
+      boardId,
+      Math.max(80, dropX),
+      Math.max(90, dropY),
+      layers.length + 1
+    )
+    addLayers(created)
+    setCurrentTool('pointer')
+  }
+
   const handleAddManual = () => {
     if (!newTitle.trim()) return
     const parsedBpm = parseInt(newBpm, 10)
+    const matchedSong = selectedLibraryId
+      ? songs.find((s) => s.id === selectedLibraryId)
+      : songs.find((s) => s.title.trim().toLowerCase() === newTitle.trim().toLowerCase())
+
     addItem(boardId, {
       title: newTitle.trim(),
-      songKey: newKey.trim() || 'G',
-      bpm: !isNaN(parsedBpm) && parsedBpm >= 20 && parsedBpm <= 300 ? parsedBpm : null,
-      meter: newMeter || '4/4',
+      songKey: newKey.trim() || matchedSong?.original_key || 'G',
+      bpm:
+        !isNaN(parsedBpm) && parsedBpm >= 20 && parsedBpm <= 300
+          ? parsedBpm
+          : matchedSong?.tempo || null,
+      meter: newMeter || matchedSong?.time_signature || '4/4',
+      librarySongId: matchedSong?.id,
+      lyrics: matchedSong?.lyrics || undefined,
+      structure: matchedSong?.structure || null,
     })
     setNewTitle('')
+    setSelectedLibraryId(null)
     setShowAddForm(false)
   }
+
+  const matchingLibrarySuggestions =
+    showAddForm && newTitle.trim().length >= 2
+      ? songs
+          .filter((s) => s.title.toLowerCase().includes(newTitle.trim().toLowerCase()))
+          .slice(0, 4)
+      : []
 
   const handleOpenPcoPicker = async () => {
     const next = !showPcoPicker
@@ -204,6 +328,10 @@ export function CanvasSetlistWidget({
           bpm: s.bpm || null,
           meter: s.meter || '4/4',
           note: s.arrangementName,
+          pcoSongId: s.songId,
+          arrangementId: s.arrangementId,
+          lyrics: s.lyrics,
+          chordChart: s.chordChart,
         })),
         `PCO • ${label}`
       )
@@ -231,10 +359,10 @@ export function CanvasSetlistWidget({
       <div
         className={cn(
           'rounded-2xl border backdrop-blur-2xl shadow-xl overflow-hidden transition-shadow',
-          isDraggingCard && 'shadow-2xl ring-2 ring-[#566246]/50',
+          isDraggingCard && 'shadow-2xl ring-2 ring-[#1F1F1D]/25',
           isDarkSurface
-            ? 'bg-[#252722]/94 border-[#3D4037] text-[#F1F2EB]'
-            : 'bg-[#FAF9F6]/95 border-[#D8DAD3] text-[#2F312E]'
+            ? 'bg-[#1C1C1A]/95 border-[#2E2E2B] text-[#F2F1EC]'
+            : 'bg-[#FDFCFA]/95 border-[#E2E0D8] text-[#1A1A18]'
         )}
       >
         {/* ==================== DRAGGABLE HEADER ==================== */}
@@ -255,21 +383,21 @@ export function CanvasSetlistWidget({
             'flex items-center justify-between gap-2 px-3 py-2.5 border-b',
             !widget.locked && 'cursor-grab active:cursor-grabbing',
             isDarkSurface
-              ? 'bg-[#2E312B]/90 border-[#3D4037]'
-              : 'bg-[#ECECE4]/90 border-[#D8DAD3]'
+              ? 'bg-[#242421]/95 border-[#2E2E2B]'
+              : 'bg-[#F4F2EC]/95 border-[#E5E3DC]'
           )}
         >
           <div className="flex items-center gap-1.5 min-w-0">
             <GripVertical
-              className={cn('w-3.5 h-3.5 shrink-0', widget.locked ? 'opacity-25' : 'opacity-60')}
+              className={cn('w-3.5 h-3.5 shrink-0', widget.locked ? 'opacity-25' : 'opacity-45')}
             />
-            <ListMusic className="w-3.5 h-3.5 text-[#566246] shrink-0" />
+            <ListMusic className={cn('w-3.5 h-3.5 shrink-0', isDarkSurface ? 'text-[#C8C5BA]' : 'text-[#4A4944]')} />
             <div className="min-w-0">
-              <div className="text-xs font-extrabold leading-tight truncate">
+              <div className="text-xs font-extrabold leading-tight truncate tracking-tight">
                 Smart Setlist Order
               </div>
               {widget.sourceLabel && !widget.collapsed && (
-                <div className="text-[9.5px] font-semibold opacity-65 truncate">
+                <div className="text-[9.5px] font-medium opacity-55 truncate">
                   {widget.sourceLabel}
                 </div>
               )}
@@ -284,8 +412,10 @@ export function CanvasSetlistWidget({
               className={cn(
                 'p-1 rounded-lg transition-colors',
                 widget.locked
-                  ? 'text-[#E85A3C] bg-[#E85A3C]/12'
-                  : 'opacity-55 hover:opacity-100 hover:bg-current/10'
+                  ? isDarkSurface
+                    ? 'text-[#F2F1EC] bg-white/15'
+                    : 'text-[#1F1F1D] bg-[#E5E2DA]'
+                  : 'opacity-50 hover:opacity-100 hover:bg-current/10'
               )}
             >
               {widget.locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
@@ -336,51 +466,73 @@ export function CanvasSetlistWidget({
                 widget.items.map((item, idx) => {
                   const isActive = widget.activeItemId === item.id
                   const isOver = overRowIdx === idx && dragRowIdx !== idx
+                  const isDraggingThis = dragRowIdx === idx
+                  const libMatch = resolveLibraryMatch(item)
+                  const hasRichContent = !!(
+                    item.lyrics ||
+                    item.chordChart ||
+                    (item.structure && item.structure.length > 0) ||
+                    libMatch?.lyrics ||
+                    (libMatch?.structure && libMatch.structure.length > 0)
+                  )
                   return (
                     <div
                       key={item.id}
                       draggable
-                      onDragStart={() => setDragRowIdx(idx)}
+                      onDragStart={(e) => handleRowDragStart(e, item, idx)}
                       onDragOver={(e) => {
                         e.preventDefault()
-                        setOverRowIdx(idx)
+                        e.stopPropagation()
+                        if (dragRowIdx !== null) {
+                          setOverRowIdx(idx)
+                        }
                       }}
                       onDragLeave={() => setOverRowIdx(null)}
                       onDrop={(e) => {
                         e.preventDefault()
+                        e.stopPropagation()
                         if (dragRowIdx !== null && dragRowIdx !== idx) {
                           reorderItems(boardId, dragRowIdx, idx)
                         }
                         setDragRowIdx(null)
                         setOverRowIdx(null)
+                        setDraggingSong(null)
                       }}
                       onDragEnd={() => {
                         setDragRowIdx(null)
                         setOverRowIdx(null)
+                        setDraggingSong(null)
                       }}
                       onClick={() => syncItemToDaw(item)}
+                      title="Trage pe tablă pentru a plasa versurile & structura (sau trage în listă pentru reordonare)"
                       className={cn(
-                        'group rounded-xl border px-2.5 py-2 transition-all cursor-pointer',
-                        isOver && 'ring-2 ring-[#2E8FA8]',
+                        'group rounded-xl border px-2.5 py-2 transition-all duration-200 cursor-grab active:cursor-grabbing',
+                        isDraggingThis && 'opacity-45 scale-[0.98]',
+                        isOver &&
+                          (isDarkSurface
+                            ? 'ring-2 ring-[#F2F1EC]/50'
+                            : 'ring-2 ring-[#1F1F1D]/45'),
                         isActive
                           ? isDarkSurface
-                            ? 'bg-[#33382E] border-[#A4C2A5]/70 shadow-sm'
-                            : 'bg-[#EEF4EE] border-[#566246]/55 shadow-xs'
+                            ? 'bg-[#262623] border-[#F2F1EC]/30 shadow-sm'
+                            : 'bg-[#F3F1EB] border-[#1F1F1D]/25 shadow-xs'
                           : isDarkSurface
-                          ? 'bg-[#1D1F1B] border-[#33362F] hover:border-[#4B4F45]'
-                          : 'bg-white border-[#E2E4DC] hover:border-[#BFC3B8]'
+                          ? 'bg-[#161615] border-[#2A2A27] hover:border-[#42423D] hover:bg-[#1E1E1C]'
+                          : 'bg-white border-[#E7E5DE] hover:border-[#C8C5BA] hover:bg-[#FCFBF8]'
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <span
                             className={cn(
-                              'w-5 h-5 rounded-md font-mono text-[10px] font-extrabold flex items-center justify-center shrink-0',
+                              'w-5 h-5 rounded-md font-mono text-[10px] font-extrabold flex items-center justify-center shrink-0 transition-colors',
                               isActive
-                                ? 'bg-[#566246] text-white'
+                                ? isDarkSurface
+                                  ? 'bg-[#F2F1EC] text-[#1A1A18]'
+                                  : 'bg-[#1F1F1D] text-[#FAF9F6]'
                                 : isDarkSurface
-                                ? 'bg-white/10 text-[#C4C7BE]'
-                                : 'bg-[#ECECE4] text-[#566246]'
+                                ? 'bg-white/10 text-[#B8B5AA]'
+                                : 'bg-[#EFECE6] text-[#5C5A54]'
                             )}
                           >
                             {String(idx + 1).padStart(2, '0')}
@@ -388,8 +540,26 @@ export function CanvasSetlistWidget({
                           <span className="text-xs font-bold truncate">{item.title}</span>
                         </div>
 
-                        {/* Reorder + Delete hover controls */}
+                        {/* Quick-Drop + Reorder + Delete hover controls */}
                         <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                          <button
+                            type="button"
+                            onClick={(e) => handleQuickDropToBoard(e, item)}
+                            disabled={droppingItemId === item.id}
+                            className={cn(
+                              'p-1 rounded-md transition-colors',
+                              isDarkSurface
+                                ? 'text-[#C8C5BA] hover:bg-white/10 hover:text-white'
+                                : 'text-[#4A4944] hover:bg-[#E7E4DC] hover:text-[#1A1A18]'
+                            )}
+                            title="Plasează piesa cu versuri & structură pe tablă"
+                          >
+                            {droppingItemId === item.id ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <ArrowRightFromLine className="w-3 h-3" />
+                            )}
+                          </button>
                           {idx > 0 && (
                             <button
                               type="button"
@@ -422,7 +592,7 @@ export function CanvasSetlistWidget({
                               e.stopPropagation()
                               removeItem(boardId, item.id)
                             }}
-                            className="p-0.5 rounded text-[#E85A3C] hover:bg-[#E85A3C]/15"
+                            className="p-0.5 rounded text-[#9E473E] hover:bg-[#9E473E]/12"
                             title="Elimină piesa"
                           >
                             <Trash2 className="w-3 h-3" />
@@ -430,7 +600,7 @@ export function CanvasSetlistWidget({
                         </div>
                       </div>
 
-                      {/* Row 2: Clickable Key + BPM badges */}
+                      {/* Row 2: Clickable Key + BPM badges + subtle lyrics/structure hint */}
                       <div className="mt-1.5 pl-7 flex items-center gap-1.5 flex-wrap">
                         {item.songKey && (
                           <button
@@ -438,15 +608,15 @@ export function CanvasSetlistWidget({
                             onClick={(e) => handleAuditionKey(e, item)}
                             title={`Ascultă tonalitatea ${item.songKey} și setează pe bara DAW`}
                             className={cn(
-                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10.5px] font-extrabold border transition-all active:scale-95',
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold border transition-all active:scale-95',
                               auditioningItemId === item.id
-                                ? 'bg-[#2E8FA8] border-[#76BED0] text-white'
+                                ? 'bg-[#354659] border-[#354659] text-white'
                                 : isDarkSurface
-                                ? 'bg-[#1A2B31] border-[#2E4F5B] text-[#8FD4E6] hover:bg-[#233A42]'
-                                : 'bg-[#E6F3F7] border-[#76BED0]/50 text-[#23748A] hover:bg-[#D4EBF2]'
+                                ? 'bg-[#22272D] border-[#323A44] text-[#9BB4CC] hover:bg-[#2A3038]'
+                                : 'bg-[#EFF1F4] border-[#DCE1E8] text-[#354659] hover:bg-[#E4E8EE]'
                             )}
                           >
-                            <Volume2 className="w-2.5 h-2.5" />
+                            <Volume2 className="w-2.5 h-2.5 opacity-75" />
                             {item.songKey}
                           </button>
                         )}
@@ -457,16 +627,27 @@ export function CanvasSetlistWidget({
                             onClick={(e) => handleClickBpm(e, item)}
                             title={`Pornește / actualizează metronomul la ${item.bpm} BPM (${item.meter})`}
                             className={cn(
-                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10.5px] font-bold border transition-all active:scale-95',
+                              'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[10.5px] font-semibold border transition-all active:scale-95',
                               isDarkSurface
-                                ? 'bg-[#2C281B] border-[#594F30] text-[#F7CB15] hover:bg-[#3A3422]'
-                                : 'bg-[#FEF7D6] border-[#F7CB15]/60 text-[#8F6E05] hover:bg-[#FCEFA8]'
+                                ? 'bg-[#252420] border-[#383630] text-[#C8C3B4] hover:bg-[#2F2E29]'
+                                : 'bg-[#F4F2EC] border-[#E3E0D6] text-[#57544C] hover:bg-[#EAE7DF]'
                             )}
                           >
-                            <Timer className="w-2.5 h-2.5" />
+                            <Timer className="w-2.5 h-2.5 opacity-70" />
                             {item.bpm} BPM
-                            {item.meter && <span className="opacity-70">• {item.meter}</span>}
+                            {item.meter && <span className="opacity-65">• {item.meter}</span>}
                           </button>
+                        )}
+
+                        {hasRichContent && (
+                          <span
+                            className={cn(
+                              'text-[9.5px] font-semibold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-75 transition-opacity',
+                              isDarkSurface ? 'text-[#A8A59B]' : 'text-[#706E67]'
+                            )}
+                          >
+                            Drag pe tablă
+                          </span>
                         )}
                       </div>
                     </div>
@@ -481,12 +662,12 @@ export function CanvasSetlistWidget({
                 className={cn(
                   'p-2.5 rounded-xl border space-y-2',
                   isDarkSurface
-                    ? 'bg-[#1C1E1A] border-[#3D4037]'
-                    : 'bg-[#F4F3EE] border-[#D8DAD3]'
+                    ? 'bg-[#181816] border-[#2E2E2B]'
+                    : 'bg-[#F4F2EC] border-[#E2E0D8]'
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#566246]">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
                     Alege program din Planning Center
                   </span>
                   <button
@@ -498,7 +679,7 @@ export function CanvasSetlistWidget({
                   </button>
                 </div>
 
-                {pcoErr && <p className="text-[10.5px] text-[#E85A3C] font-semibold">{pcoErr}</p>}
+                {pcoErr && <p className="text-[10.5px] text-[#9E473E] font-semibold">{pcoErr}</p>}
 
                 {isLoadingPco ? (
                   <div className="flex items-center justify-center gap-2 py-3 text-xs opacity-70">
@@ -517,8 +698,8 @@ export function CanvasSetlistWidget({
                         className={cn(
                           'w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-between gap-2',
                           isDarkSurface
-                            ? 'hover:bg-white/10 text-[#E6E8E0]'
-                            : 'hover:bg-white text-[#2F312E]'
+                            ? 'hover:bg-white/10 text-[#E6E5DF]'
+                            : 'hover:bg-white text-[#1A1A18]'
                         )}
                       >
                         <span className="truncate">
@@ -540,8 +721,8 @@ export function CanvasSetlistWidget({
                 className={cn(
                   'p-2.5 rounded-xl border space-y-2',
                   isDarkSurface
-                    ? 'bg-[#1C1E1A] border-[#3D4037]'
-                    : 'bg-[#F4F3EE] border-[#D8DAD3]'
+                    ? 'bg-[#181816] border-[#2E2E2B]'
+                    : 'bg-[#F4F2EC] border-[#E2E0D8]'
                 )}
               >
                 <input
@@ -549,15 +730,41 @@ export function CanvasSetlistWidget({
                   type="text"
                   placeholder="Titlu piesă..."
                   value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
+                  onChange={(e) => {
+                    setNewTitle(e.target.value)
+                    setSelectedLibraryId(null)
+                  }}
                   onKeyDown={(e) => e.key === 'Enter' && handleAddManual()}
                   className={cn(
                     'w-full h-8 px-2.5 rounded-lg text-xs font-semibold border outline-none',
                     isDarkSurface
-                      ? 'bg-[#262823] border-[#3E4138] text-white'
-                      : 'bg-white border-[#D8DAD3] text-[#2F312E]'
+                      ? 'bg-[#222220] border-[#363632] text-white'
+                      : 'bg-white border-[#DFDDD5] text-[#1A1A18] focus:border-[#1F1F1D]'
                   )}
                 />
+                {matchingLibrarySuggestions.length > 0 && !selectedLibraryId && (
+                  <div className="rounded-lg border border-[#DFDDD5] bg-white overflow-hidden divide-y divide-[#ECEAE2]">
+                    {matchingLibrarySuggestions.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLibraryId(s.id)
+                          setNewTitle(s.title)
+                          if (s.original_key) setNewKey(s.original_key)
+                          if (s.tempo) setNewBpm(String(s.tempo))
+                          if (s.time_signature) setNewMeter(s.time_signature)
+                        }}
+                        className="w-full px-2.5 py-1.5 text-left text-[11px] font-semibold text-[#1A1A18] hover:bg-[#F5F4F0] flex items-center justify-between gap-2"
+                      >
+                        <span className="truncate">{s.title}</span>
+                        <span className="text-[9.5px] font-mono text-[#706E67] shrink-0">
+                          {s.original_key || '—'} • Din librărie
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div className="grid grid-cols-3 gap-1.5">
                   <select
                     value={newKey}
@@ -565,12 +772,12 @@ export function CanvasSetlistWidget({
                     className={cn(
                       'h-8 px-1.5 rounded-lg font-mono text-xs font-bold border outline-none',
                       isDarkSurface
-                        ? 'bg-[#262823] border-[#3E4138] text-[#8FD4E6]'
-                        : 'bg-white border-[#D8DAD3] text-[#23748A]'
+                        ? 'bg-[#222220] border-[#363632] text-[#9BB4CC]'
+                        : 'bg-white border-[#DFDDD5] text-[#354659]'
                     )}
                   >
                     {QUICK_KEYS.map((k) => (
-                      <option key={k} value={k} className="text-[#2F312E]">
+                      <option key={k} value={k} className="text-[#1A1A18]">
                         {k}
                       </option>
                     ))}
@@ -585,8 +792,8 @@ export function CanvasSetlistWidget({
                     className={cn(
                       'h-8 px-2 rounded-lg font-mono text-xs font-bold border outline-none',
                       isDarkSurface
-                        ? 'bg-[#262823] border-[#3E4138] text-[#F7CB15]'
-                        : 'bg-white border-[#D8DAD3] text-[#8F6E05]'
+                        ? 'bg-[#222220] border-[#363632] text-[#E6E5DF]'
+                        : 'bg-white border-[#DFDDD5] text-[#1A1A18]'
                     )}
                   />
                   <select
@@ -595,12 +802,12 @@ export function CanvasSetlistWidget({
                     className={cn(
                       'h-8 px-1.5 rounded-lg font-mono text-xs font-bold border outline-none',
                       isDarkSurface
-                        ? 'bg-[#262823] border-[#3E4138] text-white'
-                        : 'bg-white border-[#D8DAD3] text-[#2F312E]'
+                        ? 'bg-[#222220] border-[#363632] text-white'
+                        : 'bg-white border-[#DFDDD5] text-[#1A1A18]'
                     )}
                   >
                     {['4/4', '3/4', '6/8', '2/4', '5/4', '7/8'].map((m) => (
-                      <option key={m} value={m} className="text-[#2F312E]">
+                      <option key={m} value={m} className="text-[#1A1A18]">
                         {m}
                       </option>
                     ))}
@@ -618,7 +825,7 @@ export function CanvasSetlistWidget({
                     type="button"
                     onClick={handleAddManual}
                     disabled={!newTitle.trim()}
-                    className="px-3 py-1 rounded-lg bg-[#E85A3C] hover:bg-[#D94D2F] disabled:opacity-40 text-white text-[11px] font-bold"
+                    className="px-3 py-1 rounded-lg bg-[#1F1F1D] hover:bg-[#32322F] disabled:opacity-40 text-[#FAF9F6] text-[11px] font-bold transition-colors"
                   >
                     Adaugă
                   </button>
@@ -637,11 +844,11 @@ export function CanvasSetlistWidget({
                 className={cn(
                   'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all active:scale-95',
                   isDarkSurface
-                    ? 'bg-[#2E312B] hover:bg-[#3A3E36] border-[#42463D] text-[#F1F2EB]'
-                    : 'bg-[#ECECE4] hover:bg-[#E2E3DA] border-[#D8DAD3] text-[#2F312E]'
+                    ? 'bg-[#242421] hover:bg-[#2E2E2A] border-[#363632] text-[#F2F1EC]'
+                    : 'bg-[#F4F2EC] hover:bg-[#EAE7DF] border-[#DDDAD0] text-[#1A1A18]'
                 )}
               >
-                <Plus className="w-3.5 h-3.5 text-[#E85A3C]" />
+                <Plus className="w-3.5 h-3.5 opacity-75" />
                 Adaugă manual
               </button>
 
@@ -654,11 +861,11 @@ export function CanvasSetlistWidget({
                 className={cn(
                   'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all active:scale-95',
                   isDarkSurface
-                    ? 'bg-[#263223] hover:bg-[#30402C] border-[#465E40] text-[#B8D8B2]'
-                    : 'bg-[#EEF4EE] hover:bg-[#E0ECE0] border-[#A4C2A5]/60 text-[#465138]'
+                    ? 'bg-[#1D1F1D] hover:bg-[#272A27] border-[#343934] text-[#D8DDD7]'
+                    : 'bg-white hover:bg-[#F5F4F0] border-[#D8D6CD] text-[#2F352E]'
                 )}
               >
-                <CalendarCheck2 className="w-3.5 h-3.5" />
+                <CalendarCheck2 className={cn('w-3.5 h-3.5', isDarkSurface ? 'text-[#9BB099]' : 'text-[#556654]')} />
                 Din PCO
               </button>
             </div>

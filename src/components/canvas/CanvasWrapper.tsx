@@ -164,19 +164,19 @@ export default function CanvasWrapper() {
 
   const getBgClass = () => {
     if (mode === 'LIVE') {
-      return liveTheme === 'dark' ? 'bg-[#1C1D1A]' : 'bg-[#F4F3EE]'
+      return liveTheme === 'dark' ? 'bg-[#161615]' : 'bg-[#F5F4F0]'
     }
     switch (backgroundStyle) {
       case 'dot-grid':
-        return 'bg-[#F4F3EE]'
+        return 'bg-[#F5F4F0]'
       case 'minimal':
-        return 'bg-[#FAF9F6]'
+        return 'bg-[#F9F8F5]'
       case 'dark':
-        return 'bg-[#1C1D1A]'
+        return 'bg-[#161615]'
       case 'blueprint':
-        return 'bg-[#1A2B36]'
+        return 'bg-[#1B2229]'
       default:
-        return 'bg-[#F4F3EE]'
+        return 'bg-[#F5F4F0]'
     }
   }
 
@@ -557,25 +557,25 @@ export default function CanvasWrapper() {
           ref={wrapperRef}
           className={cn('flex-1 relative overflow-hidden transition-colors duration-300', getBgClass())}
         >
-          {/* Warm Linen Dot Grid */}
+          {/* Warm Alabaster Dot Grid */}
           {backgroundStyle === 'dot-grid' && (
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
-                backgroundImage: 'radial-gradient(circle, rgba(135, 142, 136, 0.36) 1.2px, transparent 1.2px)',
+                backgroundImage: 'radial-gradient(circle, rgba(26, 26, 24, 0.14) 1.15px, transparent 1.15px)',
                 backgroundSize: `${28 * stageScale}px ${28 * stageScale}px`,
                 backgroundPosition: `${stagePosition.x}px ${stagePosition.y}px`,
               }}
             />
           )}
 
-          {/* Espresso & Sage Dark */}
+          {/* Obsidian Studio Dark */}
           {backgroundStyle === 'dark' && (
             <>
               <div
                 className="absolute inset-0 pointer-events-none"
                 style={{
-                  backgroundImage: 'radial-gradient(circle, rgba(241, 242, 235, 0.14) 1.2px, transparent 1.2px)',
+                  backgroundImage: 'radial-gradient(circle, rgba(242, 241, 236, 0.12) 1.15px, transparent 1.15px)',
                   backgroundSize: `${28 * stageScale}px ${28 * stageScale}px`,
                   backgroundPosition: `${stagePosition.x}px ${stagePosition.y}px`,
                 }}
@@ -584,19 +584,19 @@ export default function CanvasWrapper() {
                 className="absolute inset-0 pointer-events-none"
                 style={{
                   background:
-                    'radial-gradient(circle at 50% 25%, rgba(164, 194, 165, 0.08) 0%, transparent 65%)',
+                    'radial-gradient(circle at 50% 25%, rgba(255, 255, 255, 0.03) 0%, transparent 65%)',
                 }}
               />
             </>
           )}
 
-          {/* Warm Studio Slate Blueprint */}
+          {/* Studio Slate Blueprint */}
           {backgroundStyle === 'blueprint' && (
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
                 backgroundImage:
-                  'linear-gradient(to right, rgba(118, 190, 208, 0.12) 1px, transparent 1px), linear-gradient(to bottom, rgba(118, 190, 208, 0.12) 1px, transparent 1px)',
+                  'linear-gradient(to right, rgba(155, 180, 204, 0.1) 1px, transparent 1px), linear-gradient(to bottom, rgba(155, 180, 204, 0.1) 1px, transparent 1px)',
                 backgroundSize: `${36 * stageScale}px ${36 * stageScale}px`,
                 backgroundPosition: `${stagePosition.x}px ${stagePosition.y}px`,
               }}
@@ -631,20 +631,20 @@ export default function CanvasWrapper() {
                 className={cn(
                   'pointer-events-auto max-w-lg w-full rounded-[28px] p-7 border backdrop-blur-xl transition-all animate-dock-pop',
                   isDarkCanvas
-                    ? 'bg-[#262823]/88 border-[#3B3E36] text-[#F1F2EB] shadow-2xl'
-                    : 'bg-[#FAF9F6]/90 border-[#D8DAD3] text-[#2F312E] shadow-apple-card'
+                    ? 'bg-[#1C1C1A]/90 border-[#2E2E2B] text-[#F2F1EC] shadow-2xl'
+                    : 'bg-[#FDFCFA]/92 border-[#E2E0D8] text-[#1A1A18] shadow-apple-card'
                 )}
               >
                 <div className="flex items-center gap-3 mb-4">
-                  <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] text-white flex items-center justify-center shadow-glow-accent">
+                  <div className="w-10 h-10 rounded-2xl bg-[#1F1F1D] text-[#FAF9F6] flex items-center justify-center shadow-glow-accent">
                     <Sparkles className="w-5 h-5" />
                   </div>
                   <div>
                     <h3 className="text-base font-extrabold tracking-tight">
                       {currentBoard?.name || currentSetlist?.name || 'Tabla ta este pregătită'}
                     </h3>
-                    <p className={cn('text-xs', isDarkCanvas ? 'text-[#A4A8A0]' : 'text-[#747A74]')}>
-                      Alege de unde vrei să începi sau trage o piesă din stânga direct aici.
+                    <p className={cn('text-xs', isDarkCanvas ? 'text-[#9C9A91]' : 'text-[#706E67]')}>
+                      Alege de unde vrei să începi sau trage o piesă din stânga / din Setlist direct aici.
                     </p>
                   </div>
                 </div>
@@ -655,11 +655,11 @@ export default function CanvasWrapper() {
                     className={cn(
                       'group flex flex-col items-start gap-2 p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
                       isDarkCanvas
-                        ? 'bg-white/5 border-[#3B3E36] hover:border-[#A4C2A5] hover:bg-[#A4C2A5]/10'
-                        : 'bg-[#F4F3EE] border-[#D8DAD3] hover:border-[#A4C2A5] hover:bg-[#EEF4EE]'
+                        ? 'bg-white/5 border-[#2E2E2B] hover:border-white/30 hover:bg-white/10'
+                        : 'bg-[#F5F4F0] border-[#DFDDD5] hover:border-[#1F1F1D]/40 hover:bg-[#EFECE6]'
                     )}
                   >
-                    <div className="w-8 h-8 rounded-xl bg-[#A4C2A5]/25 text-[#566246] flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-8 h-8 rounded-xl bg-[#ECE9E2] text-[#1F1F1D] flex items-center justify-center group-hover:scale-110 transition-transform">
                       <FileText className="w-4 h-4" />
                     </div>
                     <div>
@@ -677,11 +677,11 @@ export default function CanvasWrapper() {
                     className={cn(
                       'group flex flex-col items-start gap-2 p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
                       isDarkCanvas
-                        ? 'bg-white/5 border-[#3B3E36] hover:border-[#76BED0] hover:bg-[#76BED0]/10'
-                        : 'bg-[#F4F3EE] border-[#D8DAD3] hover:border-[#76BED0] hover:bg-[#E6F3F7]'
+                        ? 'bg-white/5 border-[#2E2E2B] hover:border-[#9BB4CC]/50 hover:bg-[#9BB4CC]/10'
+                        : 'bg-[#F5F4F0] border-[#DFDDD5] hover:border-[#354659]/40 hover:bg-[#EFF1F4]'
                     )}
                   >
-                    <div className="w-8 h-8 rounded-xl bg-[#76BED0]/25 text-[#2E8FA8] flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-8 h-8 rounded-xl bg-[#EFF1F4] text-[#354659] flex items-center justify-center group-hover:scale-110 transition-transform">
                       <Music className="w-4 h-4" />
                     </div>
                     <div>
@@ -695,11 +695,11 @@ export default function CanvasWrapper() {
                     className={cn(
                       'group flex flex-col items-start gap-2 p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
                       isDarkCanvas
-                        ? 'bg-white/5 border-[#3B3E36] hover:border-[#F7CB15] hover:bg-[#F7CB15]/10'
-                        : 'bg-[#F4F3EE] border-[#D8DAD3] hover:border-[#F7CB15] hover:bg-[#FEF7D6]'
+                        ? 'bg-white/5 border-[#2E2E2B] hover:border-white/30 hover:bg-white/10'
+                        : 'bg-[#F5F4F0] border-[#DFDDD5] hover:border-[#8E7334]/45 hover:bg-[#F4F0E5]'
                     )}
                   >
-                    <div className="w-8 h-8 rounded-xl bg-[#F7CB15]/30 text-[#8F6E05] flex items-center justify-center group-hover:scale-110 transition-transform">
+                    <div className="w-8 h-8 rounded-xl bg-[#F4F0E5] text-[#7D6630] flex items-center justify-center group-hover:scale-110 transition-transform">
                       <StickyNote className="w-4 h-4" />
                     </div>
                     <div>

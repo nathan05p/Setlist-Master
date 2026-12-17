@@ -47,21 +47,21 @@ interface SmartDockProps {
 const QUICK_CHORDS = ['C', 'D', 'E', 'F', 'G', 'A', 'Am', 'Bm', 'Dm', 'Em', 'F#m', 'G/B']
 
 const DRAW_COLORS = [
-  { hex: '#2F312E', name: 'Charcoal' },
-  { hex: '#E85A3C', name: 'Coral' },
-  { hex: '#2E8FA8', name: 'Studio Sky' },
-  { hex: '#566246', name: 'Olive' },
-  { hex: '#E5B20D', name: 'Amber' },
-  { hex: '#A4C2A5', name: 'Sage' },
-  { hex: '#F1F2EB', name: 'Linen' },
+  { hex: '#1F1F1D', name: 'Obsidian' },
+  { hex: '#9E473E', name: 'Terracotta' },
+  { hex: '#354659', name: 'Slate' },
+  { hex: '#4A5548', name: 'Sage' },
+  { hex: '#8E7334', name: 'Brass' },
+  { hex: '#706E67', name: 'Stone' },
+  { hex: '#F2F1EC', name: 'Alabaster' },
 ]
 
 const STICKY_COLORS = [
-  { c: '#FBE68B', border: '#F7CB15', n: 'Amber' },
-  { c: '#FAD1C6', border: '#F55D3E', n: 'Coral Soft' },
-  { c: '#CBE6EE', border: '#76BED0', n: 'Sky' },
-  { c: '#CFE0CF', border: '#A4C2A5', n: 'Sage' },
-  { c: '#ECECE4', border: '#D8DAD3', n: 'Linen' },
+  { c: '#F4EFDE', border: '#DDD4B8', n: 'Warm Sand' },
+  { c: '#F2E7E4', border: '#DFC7C1', n: 'Blush Stone' },
+  { c: '#EAEFF4', border: '#CFD9E3', n: 'Mist Slate' },
+  { c: '#EAEFE9', border: '#CDD7CB', n: 'Soft Sage' },
+  { c: '#EFECE6', border: '#DDDAD0', n: 'Paper' },
 ]
 
 export function SmartDock({ containerRef }: SmartDockProps) {
@@ -398,22 +398,22 @@ export function SmartDock({ containerRef }: SmartDockProps) {
   }[popoverSide]
 
   const popoverSurface = isDarkCanvas
-    ? 'apple-glass-dark border-[#3B3E36] text-[#F1F2EB] shadow-2xl'
-    : 'apple-glass border-[#D8DAD3] text-[#2F312E] shadow-pill'
+    ? 'apple-glass-dark border-[#2E2E2B] text-[#F2F1EC] shadow-2xl'
+    : 'apple-glass border-[#E2E0D8] text-[#1A1A18] shadow-pill'
 
   const dockSurface = isDarkCanvas
-    ? 'bg-[#262823]/94 border-[#3B3E36] text-[#F1F2EB] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
-    : 'bg-[#FAF9F6]/94 border-[#D8DAD3] text-[#2F312E] shadow-pill'
+    ? 'bg-[#1C1C1A]/94 border-[#2E2E2B] text-[#F2F1EC] shadow-[0_16px_48px_rgba(0,0,0,0.55)]'
+    : 'bg-[#FDFCFA]/94 border-[#E2E0D8] text-[#1A1A18] shadow-pill'
 
   const dividerClass = isVertical
-    ? cn('h-px w-6 my-0.5', isDarkCanvas ? 'bg-white/12' : 'bg-[#D8DAD3]')
-    : cn('w-px h-6 mx-0.5', isDarkCanvas ? 'bg-white/12' : 'bg-[#D8DAD3]')
+    ? cn('h-px w-6 my-0.5', isDarkCanvas ? 'bg-white/12' : 'bg-[#E2E0D8]')
+    : cn('w-px h-6 mx-0.5', isDarkCanvas ? 'bg-white/12' : 'bg-[#E2E0D8]')
 
   const canvasThemes: { id: BackgroundStyle; label: string; preview: string; icon: React.ReactNode }[] = [
-    { id: 'dot-grid', label: 'Linen Grid', preview: 'bg-[#F4F3EE] text-[#566246]', icon: <Grid className="w-3.5 h-3.5" /> },
-    { id: 'minimal', label: 'Hârtie', preview: 'bg-[#FAF9F6] text-[#4A4A48]', icon: <Sun className="w-3.5 h-3.5" /> },
-    { id: 'dark', label: 'Espresso Dark', preview: 'bg-[#1C1D1A] text-[#F1F2EB]', icon: <Moon className="w-3.5 h-3.5" /> },
-    { id: 'blueprint', label: 'Studio Slate', preview: 'bg-[#1A2B36] text-[#76BED0]', icon: <Compass className="w-3.5 h-3.5" /> },
+    { id: 'dot-grid', label: 'Alabaster Grid', preview: 'bg-[#F5F4F0] text-[#1F1F1D]', icon: <Grid className="w-3.5 h-3.5" /> },
+    { id: 'minimal', label: 'Hârtie', preview: 'bg-[#F9F8F5] text-[#4A4944]', icon: <Sun className="w-3.5 h-3.5" /> },
+    { id: 'dark', label: 'Obsidian Dark', preview: 'bg-[#161615] text-[#F2F1EC]', icon: <Moon className="w-3.5 h-3.5" /> },
+    { id: 'blueprint', label: 'Studio Slate', preview: 'bg-[#1B2229] text-[#9BB4CC]', icon: <Compass className="w-3.5 h-3.5" /> },
   ]
 
   return (
@@ -421,7 +421,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
       {isDragging && dragPreviewEdge && (
         <div
           className={cn(
-            'absolute pointer-events-none z-30 rounded-3xl border-2 border-dashed border-[#E85A3C]/55 bg-[#E85A3C]/10 transition-all duration-200',
+            'absolute pointer-events-none z-30 rounded-3xl border-2 border-dashed border-[#1F1F1D]/45 bg-[#1F1F1D]/8 transition-all duration-200',
             dragPreviewEdge === 'left' && 'left-3 top-1/2 -translate-y-1/2 w-16 h-80',
             dragPreviewEdge === 'right' && 'right-3 top-1/2 -translate-y-1/2 w-16 h-80',
             dragPreviewEdge === 'top' && 'top-3 left-1/2 -translate-x-1/2 h-16 w-96',
@@ -454,7 +454,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     <MiniBtn
                       active={currentTool === 'pencil'}
                       onClick={() => setCurrentTool('pencil')}
-                      accent="bg-[#E85A3C] text-white"
+                      accent="bg-[#1F1F1D] text-white"
                       isDark={isDarkCanvas}
                       label="Creion"
                       icon={<Pencil className="w-3.5 h-3.5" />}
@@ -462,7 +462,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     <MiniBtn
                       active={currentTool === 'highlighter'}
                       onClick={() => setCurrentTool('highlighter')}
-                      accent="bg-[#F7CB15] text-[#2F312E]"
+                      accent="bg-[#8E7334] text-white"
                       isDark={isDarkCanvas}
                       label="Marker"
                       icon={<Highlighter className="w-3.5 h-3.5" />}
@@ -470,7 +470,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     <MiniBtn
                       active={currentTool === 'eraser'}
                       onClick={() => setCurrentTool('eraser')}
-                      accent="bg-[#4A4A48] text-white"
+                      accent="bg-[#4A4944] text-white"
                       isDark={isDarkCanvas}
                       label="Radieră"
                       icon={<Eraser className="w-3.5 h-3.5" />}
@@ -489,7 +489,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     max="18"
                     value={pencilSize}
                     onChange={(e) => setPencilSize(Number(e.target.value))}
-                    className="w-full accent-[#E85A3C] cursor-pointer h-1.5"
+                    className="w-full accent-[#1F1F1D] cursor-pointer h-1.5"
                   />
                 </div>
 
@@ -504,7 +504,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                         className={cn(
                           'w-6 h-6 rounded-full transition-all duration-150 border shadow-sm hover:scale-115',
                           pencilColor === c.hex
-                            ? 'ring-2 ring-offset-2 ring-[#E85A3C] scale-110 border-white'
+                            ? 'ring-2 ring-offset-2 ring-[#1F1F1D] scale-110 border-white'
                             : 'border-black/15'
                         )}
                         style={{ backgroundColor: c.hex }}
@@ -528,7 +528,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     setCurrentTool('shape-rect')
                     setActiveMenu(null)
                   }}
-                  accent="bg-[#566246] text-white"
+                  accent="bg-[#1F1F1D] text-white"
                   isDark={isDarkCanvas}
                   label="Dreptunghi"
                   icon={<Square className="w-4 h-4" />}
@@ -539,7 +539,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     setCurrentTool('shape-ellipse')
                     setActiveMenu(null)
                   }}
-                  accent="bg-[#566246] text-white"
+                  accent="bg-[#1F1F1D] text-white"
                   isDark={isDarkCanvas}
                   label="Cerc"
                   icon={<Circle className="w-4 h-4" />}
@@ -550,7 +550,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     setCurrentTool('shape-arrow')
                     setActiveMenu(null)
                   }}
-                  accent="bg-[#566246] text-white"
+                  accent="bg-[#1F1F1D] text-white"
                   isDark={isDarkCanvas}
                   label="Săgeată"
                   icon={<ArrowUpRight className="w-4 h-4" />}
@@ -593,7 +593,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
                     Ștampilă Acord (click pe tablă)
                   </span>
-                  <span className="px-2 py-0.5 rounded-lg bg-[#76BED0]/20 text-[#2E8FA8] font-mono font-bold text-xs">
+                  <span className="px-2 py-0.5 rounded-lg bg-[#EFF1F4] text-[#354659] font-mono font-bold text-xs">
                     {activeChordStamp}
                   </span>
                 </div>
@@ -608,10 +608,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                       className={cn(
                         'py-1.5 rounded-xl font-mono text-xs font-bold transition-all active:scale-95',
                         activeChordStamp === ch
-                          ? 'bg-[#2E8FA8] text-white shadow-sm'
+                          ? 'bg-[#354659] text-white shadow-sm'
                           : isDarkCanvas
-                          ? 'bg-white/8 hover:bg-white/15 text-[#F1F2EB]'
-                          : 'bg-[#ECECE4] hover:bg-[#E6F3F7] hover:text-[#2E8FA8] text-[#2F312E]'
+                          ? 'bg-white/8 hover:bg-white/15 text-[#F2F1EC]'
+                          : 'bg-[#F0EDE6] hover:bg-[#EFF1F4] hover:text-[#354659] text-[#1A1A18]'
                       )}
                     >
                       {ch}
@@ -640,10 +640,12 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                         className={cn(
                           'flex items-center gap-2 px-2.5 py-2 rounded-xl border text-xs font-semibold transition-all active:scale-95',
                           backgroundStyle === t.id
-                            ? 'border-[#E85A3C] bg-[#E85A3C]/12 text-[#E85A3C] ring-1 ring-[#E85A3C]/30'
+                            ? isDarkCanvas
+                              ? 'border-white/50 bg-white/12 text-white'
+                              : 'border-[#1F1F1D] bg-[#F3F1EB] text-[#1A1A18] ring-1 ring-[#1F1F1D]/20'
                             : isDarkCanvas
-                            ? 'border-white/12 hover:bg-white/10 text-[#F1F2EB]'
-                            : 'border-[#D8DAD3] hover:bg-[#ECECE4]/70 text-[#2F312E]'
+                            ? 'border-white/12 hover:bg-white/10 text-[#F2F1EC]'
+                            : 'border-[#DFDDD5] hover:bg-[#F3F1EB]/70 text-[#1A1A18]'
                         )}
                       >
                         <span className={cn('w-5 h-5 rounded-md flex items-center justify-center border border-black/10', t.preview)}>
@@ -661,10 +663,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     className={cn(
                       'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all',
                       gridSnap
-                        ? 'border-[#2E8FA8] bg-[#2E8FA8]/15 text-[#2E8FA8]'
+                        ? 'border-[#354659] bg-[#EFF1F4] text-[#354659]'
                         : isDarkCanvas
-                        ? 'border-white/12 text-[#D8DAD3] hover:bg-white/10'
-                        : 'border-[#D8DAD3] text-[#4A4A48] hover:bg-[#ECECE4]'
+                        ? 'border-white/12 text-[#D8D5CA] hover:bg-white/10'
+                        : 'border-[#DFDDD5] text-[#4A4944] hover:bg-[#F3F1EB]'
                     )}
                   >
                     <Grid className="w-4 h-4" />
@@ -676,10 +678,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     className={cn(
                       'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all',
                       dockConfig.locked
-                        ? 'border-[#E5B20D] bg-[#F7CB15]/20 text-[#9B7A07]'
+                        ? 'border-[#1F1F1D] bg-[#ECE9E2] text-[#1F1F1D]'
                         : isDarkCanvas
-                        ? 'border-white/12 text-[#D8DAD3] hover:bg-white/10'
-                        : 'border-[#D8DAD3] text-[#4A4A48] hover:bg-[#ECECE4]'
+                        ? 'border-white/12 text-[#D8D5CA] hover:bg-white/10'
+                        : 'border-[#DFDDD5] text-[#4A4944] hover:bg-[#F3F1EB]'
                     )}
                   >
                     {dockConfig.locked ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
@@ -691,10 +693,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                     className={cn(
                       'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all',
                       dockConfig.compact
-                        ? 'border-[#566246] bg-[#A4C2A5]/25 text-[#566246]'
+                        ? 'border-[#4A5548] bg-[#EAEFE9] text-[#4A5548]'
                         : isDarkCanvas
-                        ? 'border-white/12 text-[#D8DAD3] hover:bg-white/10'
-                        : 'border-[#D8DAD3] text-[#4A4A48] hover:bg-[#ECECE4]'
+                        ? 'border-white/12 text-[#D8D5CA] hover:bg-white/10'
+                        : 'border-[#DFDDD5] text-[#4A4944] hover:bg-[#F3F1EB]'
                     )}
                   >
                     {dockConfig.compact ? <Maximize2 className="w-4 h-4" /> : <Minimize2 className="w-4 h-4" />}
@@ -713,7 +715,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                           orientation: isVertical ? 'horizontal' : 'vertical',
                         })
                       }
-                      className="flex items-center gap-1 text-[10px] font-bold text-[#E85A3C] hover:underline"
+                      className="flex items-center gap-1 text-[10px] font-bold text-[#1F1F1D] dark:text-[#F2F1EC] hover:underline"
                     >
                       {isVertical ? <Rows3 className="w-3 h-3" /> : <Columns3 className="w-3 h-3" />}
                       {isVertical ? 'Fă Orizontală' : 'Fă Verticală'}
@@ -733,10 +735,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                         className={cn(
                           'py-1.5 rounded-lg text-[10px] font-bold transition-colors',
                           dockConfig.edge === pos.id
-                            ? 'bg-[#E85A3C] text-white'
+                            ? 'bg-[#1F1F1D] text-[#FAF9F6]'
                             : isDarkCanvas
-                            ? 'bg-white/8 hover:bg-white/15 text-[#D8DAD3]'
-                            : 'bg-[#ECECE4] hover:bg-[#D8DAD3] text-[#2F312E]'
+                            ? 'bg-white/8 hover:bg-white/15 text-[#D8D5CA]'
+                            : 'bg-[#F0EDE6] hover:bg-[#DFDDD5] text-[#1A1A18]'
                         )}
                       >
                         {pos.label}
@@ -763,7 +765,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
             isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2.5 py-1.5 rounded-full',
             dockConfig.compact ? 'gap-0.5' : 'gap-1',
             dockSurface,
-            isDragging && 'ring-2 ring-[#E85A3C]/65 shadow-2xl'
+            isDragging && 'ring-2 ring-[#1F1F1D]/40 shadow-2xl'
           )}
         >
           {/* Drag Handle + Lock Button */}
@@ -777,8 +779,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 dockConfig.locked
                   ? 'opacity-35 cursor-not-allowed'
                   : isDarkCanvas
-                  ? 'text-[#A4C2A5] hover:text-white hover:bg-white/10 cursor-grab active:cursor-grabbing'
-                  : 'text-[#878E88] hover:text-[#2F312E] hover:bg-[#ECECE4] cursor-grab active:cursor-grabbing'
+                  ? 'text-[#A8A59B] hover:text-white hover:bg-white/10 cursor-grab active:cursor-grabbing'
+                  : 'text-[#85827A] hover:text-[#1A1A18] hover:bg-[#ECE9E2] cursor-grab active:cursor-grabbing'
               )}
             >
               {isVertical ? <GripHorizontal className="w-4 h-4" /> : <GripVertical className="w-4 h-4" />}
@@ -790,10 +792,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               className={cn(
                 'flex items-center justify-center rounded-full transition-all duration-200 p-1.5',
                 dockConfig.locked
-                  ? 'bg-[#F7CB15]/25 text-[#B58900] hover:bg-[#F7CB15]/35'
+                  ? 'bg-[#1F1F1D] text-[#FAF9F6]'
                   : isDarkCanvas
-                  ? 'text-[#878E88] hover:text-[#F1F2EB] hover:bg-white/10'
-                  : 'text-[#878E88] hover:text-[#2F312E] hover:bg-[#ECECE4]'
+                  ? 'text-[#85827A] hover:text-[#F2F1EC] hover:bg-white/10'
+                  : 'text-[#85827A] hover:text-[#1A1A18] hover:bg-[#ECE9E2]'
               )}
             >
               {dockConfig.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -810,8 +812,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<Undo2 />}
               label="Undo"
               shortcut="Ctrl+Z"
-              colorClass="text-[#747A74] hover:text-[#2F312E] hover:bg-[#ECECE4]"
-              darkColorClass="text-[#A4A8A0] hover:text-[#F1F2EB] hover:bg-white/10"
+              colorClass="text-[#706E67] hover:text-[#1A1A18] hover:bg-[#F0EDE6]"
+              darkColorClass="text-[#9C9A91] hover:text-[#F2F1EC] hover:bg-white/10"
               activeClass=""
               isDark={isDarkCanvas}
               isVertical={isVertical}
@@ -824,8 +826,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<Redo2 />}
               label="Redo"
               shortcut="Ctrl+Y"
-              colorClass="text-[#747A74] hover:text-[#2F312E] hover:bg-[#ECECE4]"
-              darkColorClass="text-[#A4A8A0] hover:text-[#F1F2EB] hover:bg-white/10"
+              colorClass="text-[#706E67] hover:text-[#1A1A18] hover:bg-[#F0EDE6]"
+              darkColorClass="text-[#9C9A91] hover:text-[#F2F1EC] hover:bg-white/10"
               activeClass=""
               isDark={isDarkCanvas}
               isVertical={isVertical}
@@ -836,9 +838,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
 
           <div className={dividerClass} />
 
-          {/* Warm Studio Fusion Color-Coded Tools */}
+          {/* Studio Monochrome Tools — calm resting state, sharp obsidian active state */}
           <div className={cn('flex items-center', isVertical ? 'flex-col gap-1' : 'flex-row gap-1')}>
-            {/* Select — Warm Charcoal / Ink */}
+            {/* Select */}
             <ToolBtn
               active={currentTool === 'pointer'}
               onClick={() => {
@@ -848,16 +850,16 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<MousePointer2 />}
               label="Selectează"
               shortcut="V"
-              colorClass="text-[#2F312E] bg-[#ECECE4] hover:bg-[#DFE1D8]"
-              darkColorClass="text-[#F1F2EB] bg-white/8 hover:bg-white/15"
-              activeClass="bg-[#2F312E] text-[#FAF9F6] shadow-[0_6px_18px_-3px_rgba(47,49,46,0.45)] ring-1 ring-white/15"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-[#FAF9F6] shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
               compact={dockConfig.compact}
             />
 
-            {/* View / Pan Hand — Sage Olive */}
+            {/* View / Pan Hand */}
             <ToolBtn
               active={currentTool === 'hand'}
               onClick={() => {
@@ -867,32 +869,32 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<Hand />}
               label="Mod Vizualizare / Mută Tabla"
               shortcut="H / Space"
-              colorClass="text-[#566246] bg-[#E3EDE3] hover:bg-[#D3E3D3]"
-              darkColorClass="text-[#A4C2A5] bg-[#A4C2A5]/14 hover:bg-[#A4C2A5]/24"
-              activeClass="bg-[#566246] text-[#F1F2EB] shadow-[0_6px_18px_-3px_rgba(86,98,70,0.5)]"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-[#FAF9F6] shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
               compact={dockConfig.compact}
             />
 
-            {/* Text — Studio Sky Deep */}
+            {/* Text */}
             <ToolBtn
               active={currentTool === 'text'}
               onClick={handleAddText}
               icon={<Type />}
               label="Adaugă Text"
               shortcut="T"
-              colorClass="text-[#23748A] bg-[#E3F3F8] hover:bg-[#CDEAF3]"
-              darkColorClass="text-[#76BED0] bg-[#76BED0]/15 hover:bg-[#76BED0]/25"
-              activeClass="bg-[#2E8FA8] text-white shadow-[0_6px_18px_-3px_rgba(46,143,168,0.5)]"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-[#FAF9F6] shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
               compact={dockConfig.compact}
             />
 
-            {/* Draw — Signal Coral / Tomato */}
+            {/* Draw */}
             <ToolBtn
               active={['pencil', 'highlighter', 'eraser'].includes(currentTool)}
               onClick={() => {
@@ -904,9 +906,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<Pencil />}
               label="Desen & Marker"
               shortcut="P"
-              colorClass="text-[#E85A3C] bg-[#FDECE8] hover:bg-[#FAD9D1]"
-              darkColorClass="text-[#F55D3E] bg-[#F55D3E]/16 hover:bg-[#F55D3E]/26"
-              activeClass="bg-[#E85A3C] text-white shadow-[0_6px_18px_-3px_rgba(232,90,60,0.55)]"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-[#FAF9F6] shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -914,16 +916,16 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               hasSubmenu
             />
 
-            {/* Shapes — Olive Accent */}
+            {/* Shapes */}
             <ToolBtn
               active={currentTool.startsWith('shape-')}
               onClick={() => setActiveMenu(activeMenu === 'shapes' ? null : 'shapes')}
               icon={<Square />}
               label="Forme & Săgeți"
               shortcut="S"
-              colorClass="text-[#6D7A5E] bg-[#EAEFE6] hover:bg-[#DCE5D6]"
-              darkColorClass="text-[#B8CEB8] bg-[#A4C2A5]/14 hover:bg-[#A4C2A5]/22"
-              activeClass="bg-[#566246] text-white shadow-[0_6px_18px_-3px_rgba(86,98,70,0.45)]"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-[#FAF9F6] shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -931,16 +933,16 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               hasSubmenu
             />
 
-            {/* Sticky Note — Bright Amber */}
+            {/* Sticky Note */}
             <ToolBtn
               active={activeMenu === 'notes'}
               onClick={() => setActiveMenu(activeMenu === 'notes' ? null : 'notes')}
               icon={<StickyNote />}
               label="Notiță Adezivă"
               shortcut="N"
-              colorClass="text-[#9B7A07] bg-[#FEF6CE] hover:bg-[#FDEBA2]"
-              darkColorClass="text-[#F7CB15] bg-[#F7CB15]/16 hover:bg-[#F7CB15]/26"
-              activeClass="bg-[#F7CB15] text-[#2F312E] shadow-[0_6px_18px_-3px_rgba(247,203,21,0.55)]"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-[#FAF9F6] shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -948,7 +950,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               hasSubmenu
             />
 
-            {/* Chord Stamp — Sky Blue */}
+            {/* Chord Stamp */}
             <ToolBtn
               active={currentTool === 'chord-stamp'}
               onClick={() => {
@@ -958,9 +960,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<Music />}
               label={`Ștampilă Acord (${activeChordStamp})`}
               shortcut="C"
-              colorClass="text-[#2E8FA8] bg-[#E2F2F7] hover:bg-[#C9E7F0]"
-              darkColorClass="text-[#76BED0] bg-[#76BED0]/16 hover:bg-[#76BED0]/28"
-              activeClass="bg-[#2E8FA8] text-white shadow-[0_6px_18px_-3px_rgba(46,143,168,0.5)]"
+              colorClass="text-[#354659] bg-[#EFF1F4] hover:bg-[#E3E7ED]"
+              darkColorClass="text-[#9BB4CC] bg-[#22272D] hover:bg-[#2A3038]"
+              activeClass="bg-[#354659] text-white shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -981,9 +983,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               icon={<FileText />}
               label="Importă Versuri"
               shortcut="L"
-              colorClass="text-[#566246] bg-[#E6EEE6] hover:bg-[#D5E3D5]"
-              darkColorClass="text-[#A4C2A5] bg-[#A4C2A5]/14 hover:bg-[#A4C2A5]/24"
-              activeClass="bg-[#566246] text-white"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-white"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -997,9 +999,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               }}
               icon={<Mic />}
               label="Înregistrează / Încarcă Audio"
-              colorClass="text-[#E85A3C] bg-[#FDECE8] hover:bg-[#FAD9D1]"
-              darkColorClass="text-[#F55D3E] bg-[#F55D3E]/16 hover:bg-[#F55D3E]/26"
-              activeClass="bg-[#E85A3C] text-white"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-white"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -1014,9 +1016,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               }}
               icon={<Volume2 />}
               label="Sound Palette (Ascultă)"
-              colorClass="text-[#23748A] bg-[#E3F3F8] hover:bg-[#CDEAF3]"
-              darkColorClass="text-[#76BED0] bg-[#76BED0]/16 hover:bg-[#76BED0]/28"
-              activeClass="bg-[#2E8FA8] text-white"
+              colorClass="text-[#354659] bg-[#EFF1F4] hover:bg-[#E3E7ED]"
+              darkColorClass="text-[#9BB4CC] bg-[#22272D] hover:bg-[#2A3038]"
+              activeClass="bg-[#354659] text-white"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -1028,9 +1030,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               onClick={() => setActiveMenu(activeMenu === 'settings' ? null : 'settings')}
               icon={<Settings2 />}
               label="Temă & Personalizare Bară"
-              colorClass="text-[#4A4A48] bg-[#ECECE4] hover:bg-[#DFDFD6]"
-              darkColorClass="text-[#D8DAD3] bg-white/8 hover:bg-white/15"
-              activeClass="bg-[#E85A3C] text-white shadow-[0_6px_18px_-3px_rgba(232,90,60,0.5)]"
+              colorClass="text-[#4A4944] bg-[#F2F0EA] hover:bg-[#E7E4DC]"
+              darkColorClass="text-[#D8D5CA] bg-white/8 hover:bg-white/15"
+              activeClass="bg-[#1F1F1D] text-white shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}
@@ -1125,7 +1127,7 @@ function ToolBtn({
         >
           <span>{label}</span>
           {shortcut && (
-            <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-mono text-[#F7CB15]">
+            <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-mono text-[#D8D5CA]">
               {shortcut}
             </kbd>
           )}

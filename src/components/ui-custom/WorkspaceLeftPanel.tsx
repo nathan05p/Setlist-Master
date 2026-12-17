@@ -27,6 +27,7 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { SongEditorModal } from './SongEditorModal'
 import { CreateBoardModal } from './CreateBoardModal'
+import { buildBoardSongDropLayers } from '@/lib/smartChords'
 
 export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   const [searchQuery, setSearchQuery] = useState('')
@@ -81,57 +82,22 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
       .layers.filter((l) => l.song_id === activeBoardId)
 
     const baseX = -stagePosition.x / stageScale + 120 + (existingOnBoard.length > 0 ? 40 : 0)
-    let curY = -stagePosition.y / stageScale + 80
+    const curY = -stagePosition.y / stageScale + 80
 
-    const rawLyrics = (song.lyrics || '').trim()
-    const blocks = rawLyrics
-      ? rawLyrics
-          .split(/\n\n+/)
-          .map((b) => b.trim())
-          .filter(Boolean)
-      : ['(Fără versuri — dublu-click pentru a scrie)']
-
-    const created: any[] = [
+    const created = buildBoardSongDropLayers(
       {
-        id: `${Date.now()}-${generateId()}-title`,
-        song_id: activeBoardId,
-        type: 'TEXT',
-        content: {
-          text: `${song.title}${song.original_key ? `  (${song.original_key})` : ''}${song.tempo ? `  •  ${song.tempo} BPM` : ''}`,
-          fontSize: 24,
-          fill: '#2F312E',
-          fontFamily: 'Plus Jakarta Sans',
-          fontStyle: 'bold',
-        },
-        x: baseX,
-        y: curY,
-        rotation: 0,
-        z_index: existingOnBoard.length + 1,
-        is_locked: false,
+        title: song.title,
+        songKey: song.original_key,
+        bpm: song.tempo,
+        meter: song.time_signature,
+        lyrics: song.lyrics,
+        structure: song.structure,
       },
-    ]
-
-    curY += 48
-    blocks.forEach((block, idx) => {
-      created.push({
-        id: `${Date.now()}-${generateId()}-${idx}`,
-        song_id: activeBoardId,
-        type: 'TEXT',
-        content: {
-          text: block,
-          fontSize: 17,
-          fill: '#2F312E',
-          fontFamily: 'Plus Jakarta Sans',
-          lineHeight: 1.6,
-        },
-        x: baseX,
-        y: curY,
-        rotation: 0,
-        z_index: existingOnBoard.length + idx + 2,
-        is_locked: false,
-      })
-      curY += block.split('\n').length * 28 + 38
-    })
+      activeBoardId,
+      baseX,
+      curY,
+      existingOnBoard.length + 1
+    )
 
     addLayers(created)
     setCurrentSongId(song.id)
@@ -190,22 +156,22 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   }
 
   return (
-    <aside className="w-[276px] flex-shrink-0 bg-[#ECECE4] border-r border-[#D8DAD3] h-full flex flex-col text-[#2F312E] select-none transition-all duration-300">
+    <aside className="w-[276px] flex-shrink-0 bg-[#ECE9E2] border-r border-[#DFDDD5] h-full flex flex-col text-[#1A1A18] select-none transition-all duration-300">
       {/* Search Header */}
-      <div className="p-3.5 border-b border-[#D8DAD3]">
+      <div className="p-3.5 border-b border-[#DFDDD5]">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#878E88]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#85827A]" />
           <input
             type="text"
             placeholder="Caută piese, game, programe..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-9 pl-9 pr-8 text-xs font-medium bg-[#FAF9F6] border border-[#D8DAD3] text-[#2F312E] placeholder:text-[#878E88] focus:border-[#E85A3C] focus:ring-4 focus:ring-[#E85A3C]/12 rounded-xl transition-all outline-none shadow-xs"
+            className="w-full h-9 pl-9 pr-8 text-xs font-medium bg-[#FAF9F6] border border-[#DFDDD5] text-[#1A1A18] placeholder:text-[#85827A] focus:border-[#1F1F1D] focus:ring-2 focus:ring-[#1F1F1D]/10 rounded-xl transition-all outline-none shadow-xs"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-[#878E88] hover:text-[#2F312E] hover:bg-[#ECECE4]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-[#85827A] hover:text-[#1A1A18] hover:bg-[#ECE9E2]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -220,8 +186,8 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
             key={folder.id}
             name={folder.name}
             count={(folder.setlists || []).length}
-            icon={<Folder className="w-3.5 h-3.5 text-[#566246]" />}
-            iconBg="bg-[#DDE7DD]"
+            icon={<Folder className="w-3.5 h-3.5 text-[#4A4944]" />}
+            iconBg="bg-[#E2DFD7]"
             defaultOpen={fIdx === 0}
             query={searchQuery}
           >
@@ -255,9 +221,9 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
                 {!searchQuery && (
                   <button
                     onClick={() => openAddSongModal(sl.id)}
-                    className="w-full flex items-center gap-2 px-2.5 py-1.5 mt-1 text-xs font-semibold rounded-xl text-[#E85A3C] hover:bg-[#F55D3E]/10 transition-all active:scale-[0.99]"
+                    className="w-full flex items-center gap-2 px-2.5 py-1.5 mt-1 text-xs font-semibold rounded-xl text-[#4A4944] hover:text-[#1A1A18] hover:bg-[#FAF9F6] transition-all active:scale-[0.99]"
                   >
-                    <span className="w-5 h-5 rounded-lg bg-[#F55D3E]/15 flex items-center justify-center">
+                    <span className="w-5 h-5 rounded-lg bg-[#E2DFD7] flex items-center justify-center">
                       <Plus className="w-3 h-3" />
                     </span>
                     <span>Adaugă piesă în program</span>
@@ -269,7 +235,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
             {!searchQuery && (
               <button
                 onClick={() => openNewSetlistModal(folder.id)}
-                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-[#747A74] hover:text-[#566246] hover:bg-[#FAF9F6] rounded-xl transition-all mt-1"
+                className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-[#706E67] hover:text-[#1A1A18] hover:bg-[#FAF9F6] rounded-xl transition-all mt-1"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Program (Setlist) nou</span>
@@ -282,8 +248,8 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
         <TreeSection
           name="Toate Piesele"
           count={songs.length}
-          icon={<Disc3 className="w-3.5 h-3.5 text-[#9B7A07]" />}
-          iconBg="bg-[#FBF1C3]"
+          icon={<Disc3 className="w-3.5 h-3.5 text-[#4A4944]" />}
+          iconBg="bg-[#E2DFD7]"
           defaultOpen={true}
           query={searchQuery}
         >
@@ -308,8 +274,8 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
         <TreeSection
           name="Table (Boards)"
           count={boards.length}
-          icon={<LayoutGrid className="w-3.5 h-3.5 text-[#23748A]" />}
-          iconBg="bg-[#DFF1F6]"
+          icon={<LayoutGrid className="w-3.5 h-3.5 text-[#354659]" />}
+          iconBg="bg-[#E5E8EC]"
           defaultOpen={true}
           query={searchQuery}
         >
@@ -328,7 +294,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
           {!searchQuery && (
             <button
               onClick={() => setIsAddBoardOpen(true)}
-              className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-[#747A74] hover:text-[#2E8FA8] hover:bg-[#FAF9F6] rounded-xl transition-all mt-0.5"
+              className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-[#706E67] hover:text-[#1A1A18] hover:bg-[#FAF9F6] rounded-xl transition-all mt-0.5"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Creează Tablă nouă</span>
@@ -338,10 +304,10 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
       </div>
 
       {/* Bottom Primary Action */}
-      <div className="p-3 border-t border-[#D8DAD3] bg-[#F4F3EE]/80">
+      <div className="p-3 border-t border-[#DFDDD5] bg-[#F5F4F0]/85">
         <button
           onClick={() => openAddSongModal(currentSetlistId || undefined)}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-white bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] rounded-2xl transition-all shadow-glow-accent hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.98]"
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-[#FAF9F6] bg-[#1F1F1D] hover:bg-[#30302D] rounded-2xl transition-all shadow-glow-accent hover:-translate-y-0.5 active:scale-[0.98]"
         >
           <Plus className="w-4 h-4" strokeWidth={2.5} />
           Piesă Nouă
@@ -381,7 +347,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
               Anulează
             </Button>
             <Button
-              className="rounded-xl bg-[#E85A3C] hover:bg-[#D94D2F] text-white font-bold"
+              className="rounded-xl bg-[#1F1F1D] hover:bg-[#32322F] text-[#FAF9F6] font-bold"
               onClick={handleAddSetlist}
               disabled={!newSetlistName.trim()}
             >
@@ -422,8 +388,8 @@ function ContextMenuAction({
             className={cn(
               'p-1 rounded-lg transition-colors',
               isActive
-                ? 'hover:bg-white/20 text-[#F7CB15]'
-                : 'hover:bg-[#E6F3F7] text-[#2E8FA8]'
+                ? 'hover:bg-white/20 text-[#FAF9F6]'
+                : 'hover:bg-[#EFF1F4] text-[#354659]'
             )}
             title="Pune direct pe tablă"
           >
@@ -440,8 +406,8 @@ function ContextMenuAction({
             className={cn(
               'p-1 rounded-lg transition-colors',
               isActive
-                ? 'hover:bg-white/20 text-[#F1F2EB]'
-                : 'hover:bg-[#E2E3DA] text-[#566246]'
+                ? 'hover:bg-white/20 text-[#F2F1EC]'
+                : 'hover:bg-[#E2DFD7] text-[#4A4944]'
             )}
             title="Editează detalii piesă"
           >
@@ -460,8 +426,8 @@ function ContextMenuAction({
                 className={cn(
                   'p-1 rounded-lg transition-colors',
                   isActive
-                    ? 'hover:bg-[#E85A3C] text-white'
-                    : 'hover:bg-[#FDECE8] text-[#878E88] hover:text-[#E85A3C]'
+                    ? 'hover:bg-[#9E473E] text-white'
+                    : 'hover:bg-[#F5E8E6] text-[#85827A] hover:text-[#9E473E]'
                 )}
                 title="Șterge"
               />
@@ -491,7 +457,7 @@ function ContextMenuAction({
             Anulează
           </Button>
           <Button
-            className="rounded-xl font-bold bg-[#E85A3C] hover:bg-[#D94D2F] text-white"
+            className="rounded-xl font-bold bg-[#9E473E] hover:bg-[#873B33] text-white"
             onClick={(e) => {
               e.stopPropagation()
               setIsOpen(false)
@@ -537,18 +503,18 @@ function TreeSection({
           <span className={cn('w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0', iconBg)}>
             {icon}
           </span>
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#566246] group-hover:text-[#2F312E] truncate">
+          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54] group-hover:text-[#1A1A18] truncate">
             {name}
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          <span className="px-1.5 py-0.5 rounded-md bg-[#E0E2D9] text-[10px] font-bold text-[#566246]">
+          <span className="px-1.5 py-0.5 rounded-md bg-[#E2DFD7] text-[10px] font-bold text-[#5C5A54]">
             {count}
           </span>
           <ChevronRight
             className={cn(
-              'w-3.5 h-3.5 text-[#878E88] transition-transform duration-200',
-              (isOpen || forceOpen) && 'rotate-90 text-[#566246]'
+              'w-3.5 h-3.5 text-[#85827A] transition-transform duration-200',
+              (isOpen || forceOpen) && 'rotate-90 text-[#1F1F1D]'
             )}
           />
         </div>
@@ -598,13 +564,13 @@ function TreeSetlist({
         className={cn(
           'group w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold rounded-xl transition-all duration-150 cursor-pointer',
           isActive
-            ? 'bg-[#566246] text-[#F1F2EB] shadow-sm'
-            : 'text-[#2F312E] hover:bg-[#FAF9F6] hover:shadow-xs'
+            ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-sm'
+            : 'text-[#1A1A18] hover:bg-[#FAF9F6] hover:shadow-xs'
         )}
       >
         <div className="flex items-center gap-2 min-w-0">
           <CalendarDays
-            className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-[#F7CB15]' : 'text-[#566246]')}
+            className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-[#FAF9F6]' : 'text-[#4A4944]')}
           />
           <span className="truncate">{name}</span>
         </div>
@@ -613,7 +579,7 @@ function TreeSetlist({
           <span
             className={cn(
               'px-1.5 py-0.5 rounded-md text-[10px] font-bold group-hover:hidden',
-              isActive ? 'bg-white/15 text-[#F1F2EB]' : 'bg-[#E0E2D9] text-[#566246]'
+              isActive ? 'bg-white/15 text-[#FAF9F6]' : 'bg-[#E2DFD7] text-[#5C5A54]'
             )}
           >
             {songCount}
@@ -623,7 +589,7 @@ function TreeSetlist({
       </div>
 
       {(isOpen || forceOpen) && (
-        <div className="ml-3 pl-2.5 border-l-2 border-[#A4C2A5]/60 mt-1 space-y-0.5">
+        <div className="ml-3 pl-2.5 border-l-2 border-[#D5D2C9] mt-1 space-y-0.5">
           {children}
         </div>
       )}
@@ -666,13 +632,24 @@ function TreeSong({
       draggable
       onDragStart={(e) => {
         e.dataTransfer.setData('application/vnd.setlistmaster.song', songId)
+        useCanvasStore.getState().setDraggingSong({
+          source: 'library',
+          title: song.title,
+          songKey: song.original_key,
+          bpm: song.tempo,
+          meter: song.time_signature || '4/4',
+          lyrics: song.lyrics || undefined,
+          structure: song.structure,
+          librarySongId: song.id,
+        })
       }}
+      onDragEnd={() => useCanvasStore.getState().setDraggingSong(null)}
       onClick={onClick}
       className={cn(
         'group w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-xs rounded-xl transition-all duration-150 cursor-pointer',
         isActive
-          ? 'bg-[#2F312E] text-[#FAF9F6] font-semibold shadow-sm'
-          : 'text-[#2F312E] hover:bg-[#FAF9F6] hover:shadow-xs'
+          ? 'bg-[#1F1F1D] text-[#FAF9F6] font-semibold shadow-sm'
+          : 'text-[#1A1A18] hover:bg-[#FAF9F6] hover:shadow-xs'
       )}
     >
       <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -680,10 +657,10 @@ function TreeSong({
           className={cn(
             'w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors',
             isActive
-              ? 'bg-white/12 text-[#76BED0]'
+              ? 'bg-white/15 text-[#FAF9F6]'
               : song.has_track
-              ? 'bg-[#DDE7DD] text-[#566246]'
-              : 'bg-[#E6F3F7] text-[#2E8FA8]'
+              ? 'bg-[#E3E7E2] text-[#4A5548]'
+              : 'bg-[#EFF1F4] text-[#354659]'
           )}
         >
           {song.has_track ? (
@@ -701,8 +678,8 @@ function TreeSong({
                 className={cn(
                   'px-1.5 py-0 rounded text-[9px] font-mono font-bold',
                   isActive
-                    ? 'bg-[#76BED0]/25 text-[#76BED0]'
-                    : 'bg-[#E6F3F7] text-[#23748A]'
+                    ? 'bg-white/15 text-[#FAF9F6]'
+                    : 'bg-[#EFF1F4] text-[#354659]'
                 )}
               >
                 {song.original_key}
@@ -751,13 +728,13 @@ function TreeBoard({
       className={cn(
         'group w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs rounded-xl transition-all cursor-pointer',
         isActive
-          ? 'bg-[#2E8FA8] text-white font-bold shadow-sm'
-          : 'text-[#2F312E] hover:bg-[#FAF9F6] hover:shadow-xs font-medium'
+          ? 'bg-[#1F1F1D] text-[#FAF9F6] font-bold shadow-sm'
+          : 'text-[#1A1A18] hover:bg-[#FAF9F6] hover:shadow-xs font-medium'
       )}
     >
       <div className="flex items-center gap-2 truncate">
         <LayoutGrid
-          className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-[#FAF9F6]' : 'text-[#2E8FA8]')}
+          className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-[#FAF9F6]' : 'text-[#354659]')}
         />
         <span className="truncate">{name}</span>
       </div>
@@ -771,7 +748,7 @@ function TreeBoard({
             }}
             className={cn(
               'p-1 rounded-lg transition-colors',
-              isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-[#E2E3DA] text-[#566246]'
+              isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-[#E2DFD7] text-[#4A4944]'
             )}
             title="Copiază elementele în Setlist-ul curent"
           >

@@ -1,5 +1,6 @@
 import { Key, Note } from '@tonaljs/tonal'
 import type { CanvasLayer } from '@/types/canvas'
+import type { SongSection } from '@/types/database'
 import { formatSectionHeader } from './pcoChordPro'
 
 export interface ChordToken {
@@ -517,8 +518,8 @@ export function buildCanvasLayersFromSmartLines(
     type: 'TEXT',
     content: {
       text: `${title || 'Piesă'}${keyLabel ? `  (${keyLabel})` : ''}${bpm ? `  •  ${bpm} BPM` : ''}`,
-      fontSize: 25,
-      fill: '#2F312E',
+      fontSize: 24,
+      fill: '#1A1A18',
       fontFamily: 'Plus Jakarta Sans',
       fontStyle: 'bold',
     },
@@ -528,7 +529,7 @@ export function buildCanvasLayersFromSmartLines(
     z_index: z++,
     is_locked: false,
   })
-  curY += 54
+  curY += 50
 
   const lyricFontSize = 18
   const approxCharPx = lyricFontSize * 0.54
@@ -548,7 +549,7 @@ export function buildCanvasLayersFromSmartLines(
         content: {
           text: `[${line.text}]`,
           fontSize: 15,
-          fill: '#566246',
+          fill: '#4A5248',
           fontFamily: 'Plus Jakarta Sans',
           fontStyle: 'bold',
         },
@@ -570,7 +571,7 @@ export function buildCanvasLayersFromSmartLines(
         content: {
           text: `(${line.text})`,
           fontSize: 14,
-          fill: '#8F6E05',
+          fill: '#7E6A3A',
           fontFamily: 'Plus Jakarta Sans',
           fontStyle: 'italic',
         },
@@ -600,7 +601,7 @@ export function buildCanvasLayersFromSmartLines(
           content: {
             chord: tok.chord,
             fontSize: 16,
-            fill: '#2E8FA8',
+            fill: '#354659',
             fontFamily: 'JetBrains Mono',
             fontStyle: 'bold',
           },
@@ -624,7 +625,7 @@ export function buildCanvasLayersFromSmartLines(
         content: {
           text: plainLineText,
           fontSize: lyricFontSize,
-          fill: '#2F312E',
+          fill: '#1A1A18',
           fontFamily: 'Plus Jakarta Sans',
           lineHeight: 1.4,
         },
@@ -637,6 +638,287 @@ export function buildCanvasLayersFromSmartLines(
     }
 
     curY += 34
+  }
+
+  return created
+}
+
+export interface SongBoardDropInput {
+  title: string
+  songKey?: string | null
+  bpm?: number | null
+  meter?: string | null
+  lyrics?: string | null
+  chordChart?: string | null
+  structure?: SongSection[] | null
+  note?: string | null
+}
+
+/**
+ * Builds clean, complete Whiteboard layers (Title + Structure outline + Section headers +
+ * Progression chords + Lyrics with inline chords) when dropping a song onto the board.
+ */
+export function buildBoardSongDropLayers(
+  song: SongBoardDropInput,
+  boardId: string,
+  startX = 120,
+  startY = 95,
+  startZ = 10
+): CanvasLayer[] {
+  const gid = `drop-${Date.now()}-${uid()}`
+  const rawContent = (song.chordChart || song.lyrics || '').trim()
+  const structure = Array.isArray(song.structure) ? song.structure.filter((s) => s?.name?.trim()) : []
+
+  // Case 1: Rich lyrics/ChordPro present — parse into SmartLines & enrich with structure progressions
+  if (rawContent) {
+    const parsedLines = parseToSmartLines(rawContent)
+    const sectionOrderFromLyrics = parsedLines
+      .filter((l) => l.kind === 'section')
+      .map((l) => l.text.trim())
+
+    const layers = buildCanvasLayersFromSmartLines(
+      parsedLines,
+      boardId,
+      song.title,
+      song.songKey || undefined,
+      song.bpm ?? null,
+      startX,
+      startY,
+      startZ
+    )
+
+    let nextY = layers.reduce((max, l) => Math.max(max, l.y), startY) + 42
+    let nextZ = startZ + layers.length + 1
+
+    // Add a clean Structure Overview strip right under the Title if sections exist
+    const structureNames =
+      structure.length > 0
+        ? structure.map((s) => s.name.trim())
+        : sectionOrderFromLyrics
+
+    if (structureNames.length > 0) {
+      // Shift body layers down slightly by 26px to make room for the compact structure roadmap
+      for (let i = 1; i < layers.length; i++) {
+        layers[i] = { ...layers[i], y: layers[i].y + 26 }
+      }
+      nextY += 26
+      layers.splice(1, 0, {
+        id: `${gid}-roadmap`,
+        song_id: boardId,
+        type: 'TEXT',
+        content: {
+          text: `Structură: ${structureNames.join('  →  ')}`,
+          fontSize: 12.5,
+          fill: '#6F6D66',
+          fontFamily: 'Plus Jakarta Sans',
+          fontStyle: 'italic',
+        },
+        x: startX,
+        y: startY + 34,
+        rotation: 0,
+        z_index: startZ + 1,
+        is_locked: false,
+      })
+    }
+
+    // Append any extra structure sections that have progressions/lyrics not already in rawContent
+    const lowerLyricSections = new Set(sectionOrderFromLyrics.map((n) => n.toLowerCase()))
+    const missingSections = structure.filter(
+      (sec) => !lowerLyricSections.has(sec.name.trim().toLowerCase())
+    )
+
+    for (const sec of missingSections) {
+      layers.push({
+        id: `${gid}-msec-${uid()}`,
+        song_id: boardId,
+        type: 'TEXT',
+        content: {
+          text: `[${sec.name.trim()}]`,
+          fontSize: 15,
+          fill: '#4A5248',
+          fontFamily: 'Plus Jakarta Sans',
+          fontStyle: 'bold',
+        },
+        x: startX,
+        y: nextY,
+        rotation: 0,
+        z_index: nextZ++,
+        is_locked: false,
+      })
+      nextY += 30
+
+      if (sec.progression?.trim()) {
+        const chords = sec.progression.trim().split(/[\s,]+/).filter(Boolean)
+        chords.forEach((ch, idx) => {
+          layers.push({
+            id: `${gid}-mch-${uid()}`,
+            song_id: boardId,
+            type: 'CHORD',
+            content: {
+              chord: ch,
+              fontSize: 16,
+              fill: '#354659',
+              fontFamily: 'JetBrains Mono',
+              fontStyle: 'bold',
+            },
+            x: startX + idx * 72,
+            y: nextY,
+            rotation: 0,
+            z_index: nextZ++,
+            is_locked: false,
+          })
+        })
+        nextY += 34
+      }
+
+      if (sec.lyrics?.trim()) {
+        layers.push({
+          id: `${gid}-mlyr-${uid()}`,
+          song_id: boardId,
+          type: 'TEXT',
+          content: {
+            text: sec.lyrics.trim(),
+            fontSize: 17,
+            fill: '#1A1A18',
+            fontFamily: 'Plus Jakarta Sans',
+            lineHeight: 1.5,
+          },
+          x: startX,
+          y: nextY,
+          rotation: 0,
+          z_index: nextZ++,
+          is_locked: false,
+        })
+        nextY += sec.lyrics.trim().split('\n').length * 26 + 24
+      }
+    }
+
+    return layers
+  }
+
+  // Case 2: No full lyrics text, build cleanly from Song.structure (or provide an editable skeleton)
+  const created: CanvasLayer[] = []
+  let curY = startY
+  let z = startZ
+
+  const metaParts = [
+    song.songKey ? `(${song.songKey})` : '',
+    song.bpm ? `${song.bpm} BPM` : '',
+    song.meter || '',
+  ].filter(Boolean)
+
+  created.push({
+    id: `${gid}-title`,
+    song_id: boardId,
+    type: 'TEXT',
+    content: {
+      text: `${song.title || 'Piesă'}${metaParts.length ? `  •  ${metaParts.join(' • ')}` : ''}`,
+      fontSize: 24,
+      fill: '#1A1A18',
+      fontFamily: 'Plus Jakarta Sans',
+      fontStyle: 'bold',
+    },
+    x: startX,
+    y: curY,
+    rotation: 0,
+    z_index: z++,
+    is_locked: false,
+  })
+  curY += 38
+
+  const sectionsToRender: SongSection[] =
+    structure.length > 0
+      ? structure
+      : [
+          { id: 'def-1', name: 'Verse 1', progression: '', lyrics: 'Dublu-click pentru a adăuga versurile...' },
+          { id: 'def-2', name: 'Chorus', progression: '', lyrics: '' },
+        ]
+
+  created.push({
+    id: `${gid}-roadmap`,
+    song_id: boardId,
+    type: 'TEXT',
+    content: {
+      text: `Structură: ${sectionsToRender.map((s) => s.name.trim()).join('  →  ')}`,
+      fontSize: 12.5,
+      fill: '#6F6D66',
+      fontFamily: 'Plus Jakarta Sans',
+      fontStyle: 'italic',
+    },
+    x: startX,
+    y: curY,
+    rotation: 0,
+    z_index: z++,
+    is_locked: false,
+  })
+  curY += 36
+
+  for (const sec of sectionsToRender) {
+    created.push({
+      id: `${gid}-sec-${uid()}`,
+      song_id: boardId,
+      type: 'TEXT',
+      content: {
+        text: `[${sec.name.trim()}]`,
+        fontSize: 15,
+        fill: '#4A5248',
+        fontFamily: 'Plus Jakarta Sans',
+        fontStyle: 'bold',
+      },
+      x: startX,
+      y: curY,
+      rotation: 0,
+      z_index: z++,
+      is_locked: false,
+    })
+    curY += 28
+
+    if (sec.progression?.trim()) {
+      const chords = sec.progression.trim().split(/[\s,]+/).filter(Boolean)
+      chords.forEach((ch, idx) => {
+        created.push({
+          id: `${gid}-ch-${uid()}`,
+          song_id: boardId,
+          type: 'CHORD',
+          content: {
+            chord: ch,
+            fontSize: 16,
+            fill: '#354659',
+            fontFamily: 'JetBrains Mono',
+            fontStyle: 'bold',
+          },
+          x: startX + idx * 72,
+          y: curY,
+          rotation: 0,
+          z_index: z++,
+          is_locked: false,
+        })
+      })
+      curY += 32
+    }
+
+    if (sec.lyrics?.trim()) {
+      created.push({
+        id: `${gid}-lyr-${uid()}`,
+        song_id: boardId,
+        type: 'TEXT',
+        content: {
+          text: sec.lyrics.trim(),
+          fontSize: 17,
+          fill: '#1A1A18',
+          fontFamily: 'Plus Jakarta Sans',
+          lineHeight: 1.5,
+        },
+        x: startX,
+        y: curY,
+        rotation: 0,
+        z_index: z++,
+        is_locked: false,
+      })
+      curY += sec.lyrics.trim().split('\n').length * 26 + 24
+    } else {
+      curY += 16
+    }
   }
 
   return created

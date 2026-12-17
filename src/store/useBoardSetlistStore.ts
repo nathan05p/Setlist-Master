@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import type { SongSection } from '@/types/database'
 
 export interface BoardSetlistItem {
   id: string
@@ -8,6 +9,12 @@ export interface BoardSetlistItem {
   bpm: number | null
   meter: string
   note?: string
+  pcoSongId?: string
+  arrangementId?: string
+  librarySongId?: string
+  lyrics?: string
+  chordChart?: string
+  structure?: SongSection[] | null
 }
 
 export interface BoardSetlistWidgetState {

@@ -203,10 +203,10 @@ export function DawTransportDock({
       <div
         className={cn(
           'flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-2xl border backdrop-blur-2xl shadow-lg transition-shadow',
-          isDragging && 'shadow-2xl ring-2 ring-[#E85A3C]/40',
+          isDragging && 'shadow-2xl ring-2 ring-[#1F1F1D]/25',
           isDarkSurface
-            ? 'bg-[#262823]/92 border-[#3E4138] text-[#F1F2EB]'
-            : 'bg-[#FAF9F6]/94 border-[#D8DAD3] text-[#2F312E]'
+            ? 'bg-[#1C1C1A]/94 border-[#2E2E2B] text-[#F2F1EC]'
+            : 'bg-[#FDFCFA]/94 border-[#E2E0D8] text-[#1A1A18]'
         )}
       >
         {/* Drag Handle */}
@@ -238,16 +238,16 @@ export function DawTransportDock({
             className={cn(
               'flex items-center gap-1.5 h-8 px-3 rounded-xl font-extrabold text-xs transition-all active:scale-95',
               isPlaying
-                ? 'bg-[#E85A3C] text-white shadow-[0_0_16px_rgba(232,90,60,0.45)]'
+                ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-[0_0_14px_rgba(26,26,24,0.28)]'
                 : isDarkSurface
-                ? 'bg-[#353831] hover:bg-[#41453C] text-[#F1F2EB]'
-                : 'bg-[#ECECE4] hover:bg-[#E2E3DA] text-[#2F312E]'
+                ? 'bg-[#282825] hover:bg-[#32322E] text-[#F2F1EC]'
+                : 'bg-[#F0EDE6] hover:bg-[#E6E3DA] text-[#1A1A18]'
             )}
           >
             {isPlaying ? (
-              <Square className="w-3 h-3 fill-current" />
+              <Square className="w-3 h-3 fill-current text-[#C75D4B]" />
             ) : (
-              <Play className="w-3.5 h-3.5 fill-current text-[#E85A3C]" />
+              <Play className="w-3.5 h-3.5 fill-current text-[#1F1F1D] dark:text-[#F2F1EC]" />
             )}
             <span className="hidden sm:inline">{isPlaying ? 'Stop' : 'Click'}</span>
           </button>
@@ -264,11 +264,13 @@ export function DawTransportDock({
                     'w-2 h-2 rounded-full transition-all duration-75',
                     lit
                       ? isDownbeat
-                        ? 'bg-[#E85A3C] scale-125 shadow-[0_0_8px_#E85A3C]'
-                        : 'bg-[#F7CB15] scale-115 shadow-[0_0_6px_#F7CB15]'
+                        ? 'bg-[#B84A39] scale-125 shadow-[0_0_8px_rgba(184,74,57,0.55)]'
+                        : isDarkSurface
+                        ? 'bg-[#E6E5DF] scale-115 shadow-[0_0_6px_rgba(230,229,223,0.4)]'
+                        : 'bg-[#1F1F1D] scale-115 shadow-[0_0_6px_rgba(31,31,29,0.3)]'
                       : isDarkSurface
                       ? 'bg-white/15'
-                      : 'bg-[#2F312E]/15'
+                      : 'bg-[#1A1A18]/15'
                   )}
                 />
               )
@@ -281,8 +283,8 @@ export function DawTransportDock({
           className={cn(
             'flex items-center gap-0.5 px-1 py-0.5 rounded-xl border',
             isDarkSurface
-              ? 'bg-[#1D1F1B] border-[#383B33]'
-              : 'bg-[#F1F2EB] border-[#D8DAD3]'
+              ? 'bg-[#161615] border-[#2C2C29]'
+              : 'bg-[#F3F1EB] border-[#E2E0D8]'
           )}
         >
           <button
@@ -330,10 +332,10 @@ export function DawTransportDock({
           onClick={handleTapTempo}
           title="Apasă în ritm pentru Tap Tempo"
           className={cn(
-            'h-8 px-2 rounded-xl font-mono font-extrabold text-[10px] uppercase tracking-wider border transition-all active:scale-90',
+            'h-8 px-2.5 rounded-xl font-mono font-extrabold text-[10px] uppercase tracking-wider border transition-all active:scale-90',
             isDarkSurface
-              ? 'bg-[#2E312B] hover:bg-[#3A3E36] border-[#42463D] text-[#F7CB15]'
-              : 'bg-[#FEF7D6] hover:bg-[#FCEFA8] border-[#F7CB15]/60 text-[#8F6E05]'
+              ? 'bg-[#262623] hover:bg-[#30302C] border-[#363632] text-[#D8D5CA]'
+              : 'bg-[#F3F1EB] hover:bg-[#EAE7DF] border-[#DFDDD5] text-[#3A3832]'
           )}
         >
           TAP
@@ -346,12 +348,12 @@ export function DawTransportDock({
           className={cn(
             'h-8 px-1.5 rounded-xl font-mono font-extrabold text-[11px] border focus:outline-none cursor-pointer',
             isDarkSurface
-              ? 'bg-[#1D1F1B] border-[#383B33] text-[#F1F2EB]'
-              : 'bg-[#F1F2EB] border-[#D8DAD3] text-[#2F312E]'
+              ? 'bg-[#161615] border-[#2C2C29] text-[#F2F1EC]'
+              : 'bg-[#F3F1EB] border-[#E2E0D8] text-[#1A1A18]'
           )}
         >
           {METERS.map((m) => (
-            <option key={m} value={m} className="text-[#2F312E]">
+            <option key={m} value={m} className="text-[#1A1A18]">
               {m}
             </option>
           ))}
@@ -368,12 +370,12 @@ export function DawTransportDock({
             className={cn(
               'h-8 px-1.5 rounded-xl font-mono font-extrabold text-xs border focus:outline-none cursor-pointer',
               isDarkSurface
-                ? 'bg-[#1B2B30] border-[#2E4D57] text-[#8FD4E6]'
-                : 'bg-[#E6F3F7] border-[#76BED0]/50 text-[#23748A]'
+                ? 'bg-[#22272D] border-[#323A44] text-[#9BB4CC]'
+                : 'bg-[#EFF1F4] border-[#DCE1E8] text-[#354659]'
             )}
           >
             {ROOTS.map((r) => (
-              <option key={r} value={r} className="text-[#2F312E]">
+              <option key={r} value={r} className="text-[#1A1A18]">
                 {r}
               </option>
             ))}
@@ -386,8 +388,8 @@ export function DawTransportDock({
             className={cn(
               'h-8 px-2 rounded-xl font-mono font-bold text-[10px] border transition-colors',
               isDarkSurface
-                ? 'bg-[#2B2E28] border-[#3E4138] text-[#D8DAD3] hover:text-white'
-                : 'bg-[#ECECE4] border-[#D8DAD3] text-[#566246] hover:bg-[#E2E3DA]'
+                ? 'bg-[#242421] border-[#343430] text-[#C8C5BA] hover:text-white'
+                : 'bg-[#F3F1EB] border-[#DFDDD5] text-[#5C5A54] hover:bg-[#EAE7DF]'
             )}
           >
             {pitchMode === 'major' ? 'Maj' : pitchMode === 'minor' ? 'Min' : 'Notă'}
@@ -399,12 +401,12 @@ export function DawTransportDock({
             onDoubleClick={() => setSoundPaletteOpen(true)}
             title="Ascultă instant nota / acordul (dublu-click pentru Sound Palette complet)"
             className={cn(
-              'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1 transition-all active:scale-95',
+              'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1 border transition-all active:scale-95',
               isAuditioning
-                ? 'bg-[#2E8FA8] text-white shadow-[0_0_12px_rgba(46,143,168,0.5)]'
+                ? 'bg-[#354659] border-[#354659] text-white shadow-sm'
                 : isDarkSurface
-                ? 'bg-[#1D323A] hover:bg-[#26424C] text-[#8FD4E6]'
-                : 'bg-[#E6F3F7] hover:bg-[#D5EBF2] text-[#23748A]'
+                ? 'bg-[#22272D] hover:bg-[#2A3038] border-[#323A44] text-[#9BB4CC]'
+                : 'bg-[#EFF1F4] hover:bg-[#E4E8EE] border-[#DCE1E8] text-[#354659]'
             )}
           >
             <Volume2 className={cn('w-3.5 h-3.5', isAuditioning && 'animate-pulse')} />
@@ -425,10 +427,12 @@ export function DawTransportDock({
           className={cn(
             'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 border',
             boardSetlist.visible
-              ? 'bg-[#566246] border-[#A4C2A5]/50 text-[#FAF9F6] shadow-xs'
+              ? isDarkSurface
+                ? 'bg-[#F2F1EC] border-[#F2F1EC] text-[#1A1A18] shadow-xs'
+                : 'bg-[#1F1F1D] border-[#1F1F1D] text-[#FAF9F6] shadow-xs'
               : isDarkSurface
-              ? 'bg-[#2E312B] hover:bg-[#3A3E36] border-[#42463D] text-[#D8DAD3]'
-              : 'bg-[#ECECE4] hover:bg-[#E2E3DA] border-[#D8DAD3] text-[#2F312E]'
+              ? 'bg-[#262623] hover:bg-[#30302C] border-[#363632] text-[#D8D5CA]'
+              : 'bg-[#F0EDE6] hover:bg-[#E6E3DA] border-[#DDDAD0] text-[#1A1A18]'
           )}
         >
           <ListMusic className="w-3.5 h-3.5" />
@@ -438,8 +442,12 @@ export function DawTransportDock({
               className={cn(
                 'px-1.5 py-0 rounded-md font-mono text-[10px] font-extrabold',
                 boardSetlist.visible
-                  ? 'bg-white/20 text-white'
-                  : 'bg-[#566246]/15 text-[#566246]'
+                  ? isDarkSurface
+                    ? 'bg-[#1A1A18]/12 text-[#1A1A18]'
+                    : 'bg-white/15 text-white'
+                  : isDarkSurface
+                  ? 'bg-white/10 text-[#E6E5DF]'
+                  : 'bg-[#1F1F1D]/10 text-[#1F1F1D]'
               )}
             >
               {boardSetlist.items.length}

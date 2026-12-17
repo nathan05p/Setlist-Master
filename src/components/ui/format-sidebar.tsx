@@ -47,37 +47,37 @@ export function FormatSidebar() {
       case 'TEXT':
         return {
           icon: <Type className="w-3.5 h-3.5" />,
-          badge: 'bg-[#DDE7DD] text-[#566246]',
+          badge: 'bg-[#E6E8E5] text-[#3F473E]',
           label: (layer.content?.text || 'Text').split('\n')[0].slice(0, 28),
         }
       case 'CHORD':
         return {
           icon: <Music className="w-3.5 h-3.5" />,
-          badge: 'bg-[#E6F3F7] text-[#2E8FA8]',
+          badge: 'bg-[#EFF1F4] text-[#354659]',
           label: `Acord ${layer.content?.chord || ''}`,
         }
       case 'NOTE':
         return {
           icon: <StickyNote className="w-3.5 h-3.5" />,
-          badge: 'bg-[#FEF6CE] text-[#9B7A07]',
+          badge: 'bg-[#F4EFE0] text-[#7D6630]',
           label: (layer.content?.text || 'Notiță').split('\n')[0].slice(0, 26),
         }
       case 'DRAWING':
         return {
           icon: <Pencil className="w-3.5 h-3.5" />,
-          badge: 'bg-[#FDECE8] text-[#E85A3C]',
+          badge: 'bg-[#ECE9E2] text-[#1F1F1D]',
           label: layer.content?.isHighlighter ? 'Marker' : 'Desen',
         }
       case 'SHAPE':
         return {
           icon: <Square className="w-3.5 h-3.5" />,
-          badge: 'bg-[#E2E3DA] text-[#4A4A48]',
+          badge: 'bg-[#E2DFD7] text-[#4A4944]',
           label: `Formă (${layer.content?.shapeType || 'rect'})`,
         }
       case 'AUDIO':
         return {
           icon: <Volume2 className="w-3.5 h-3.5" />,
-          badge: 'bg-[#FDECE8] text-[#E85A3C]',
+          badge: 'bg-[#F0EDE6] text-[#1F1F1D]',
           label: layer.content?.name || 'Obiect Audio',
         }
       default:
@@ -90,21 +90,21 @@ export function FormatSidebar() {
   }
 
   return (
-    <aside className="w-[272px] bg-[#ECECE4] border-l border-[#D8DAD3] flex-shrink-0 h-full flex flex-col text-[#2F312E] select-none transition-all duration-200">
+    <aside className="w-[272px] bg-[#ECE9E2] border-l border-[#DFDDD5] flex-shrink-0 h-full flex flex-col text-[#1A1A18] select-none transition-all duration-200">
       {/* Segmented Tab Switcher */}
-      <div className="p-3 border-b border-[#D8DAD3] flex-shrink-0">
-        <div className="grid grid-cols-2 bg-[#E0E1D8] p-1 rounded-2xl gap-1">
+      <div className="p-3 border-b border-[#DFDDD5] flex-shrink-0">
+        <div className="grid grid-cols-2 bg-[#E2DFD7] p-1 rounded-2xl gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('organize')}
             className={cn(
               'flex items-center justify-center gap-1.5 py-1.5 text-xs font-bold rounded-xl transition-all duration-200',
               activeTab === 'organize'
-                ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                : 'text-[#747A74] hover:text-[#2F312E]'
+                ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                : 'text-[#706E67] hover:text-[#1A1A18]'
             )}
           >
-            <Sliders className="w-3.5 h-3.5 text-[#E85A3C]" />
+            <Sliders className="w-3.5 h-3.5 text-[#1F1F1D]" />
             <span>Organize</span>
           </button>
 

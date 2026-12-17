@@ -246,17 +246,17 @@ export function WorkspaceHeader() {
   }
 
   return (
-    <header className="flex flex-col w-full bg-[#FAF9F6]/95 backdrop-blur-xl border-b border-[#D8DAD3] z-30 flex-shrink-0">
+    <header className="flex flex-col w-full bg-[#FDFCFA]/95 backdrop-blur-xl border-b border-[#DFDDD5] z-30 flex-shrink-0">
       {/* Row 1: Utility & Breadcrumb Bar */}
-      <div className="flex items-center justify-between px-4 h-12 border-b border-[#E5E6DF]">
+      <div className="flex items-center justify-between px-4 h-12 border-b border-[#EAE8E1]">
         <div className="flex items-center gap-2.5 text-sm">
           <button
             onClick={toggleLeftPanel}
             className={cn(
               'p-2 rounded-xl transition-all active:scale-95',
               isLeftPanelOpen
-                ? 'bg-[#E6F3F7] text-[#2E8FA8]'
-                : 'text-[#747A74] hover:bg-[#ECECE4] hover:text-[#2F312E]'
+                ? 'bg-[#ECE9E2] text-[#1F1F1D]'
+                : 'text-[#706E67] hover:bg-[#F0EDE6] hover:text-[#1A1A18]'
             )}
             title="Arată/Ascunde panoul din stânga"
           >
@@ -266,29 +266,29 @@ export function WorkspaceHeader() {
           {/* Brand Emblem */}
           <button
             onClick={showWelcome}
-            className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-[#ECECE4] transition-colors group"
+            className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-[#F0EDE6] transition-colors group"
             title="Înapoi la ecranul de bun venit"
           >
-            <span className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#F55D3E] to-[#DF4A2B] text-white flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
+            <span className="w-6 h-6 rounded-lg bg-[#1F1F1D] text-[#FAF9F6] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
               <Music className="w-3.5 h-3.5" />
             </span>
-            <span className="font-extrabold text-xs tracking-tight text-[#2F312E] hidden md:inline">
+            <span className="font-extrabold text-xs tracking-tight text-[#1A1A18] hidden md:inline">
               SetlistMaster
             </span>
           </button>
 
-          <div className="h-4 w-px bg-[#D8DAD3] hidden sm:block" />
+          <div className="h-4 w-px bg-[#DFDDD5] hidden sm:block" />
 
           {/* Breadcrumb */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#747A74]">
-            <Folder className="w-3.5 h-3.5 text-[#566246]" />
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#706E67]">
+            <Folder className="w-3.5 h-3.5 text-[#5C5A54]" />
             <span>{parentFolderName}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-[#B4B7AE]" />
-            <span className="text-[#2F312E]">{parentSetlistName}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8]" />
+            <span className="text-[#1A1A18]">{parentSetlistName}</span>
             {currentSong && !currentBoard && (
               <>
-                <ChevronRight className="w-3.5 h-3.5 text-[#B4B7AE]" />
-                <span className="text-[#2E8FA8] font-bold truncate max-w-[200px]">
+                <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8]" />
+                <span className="text-[#354659] font-bold truncate max-w-[200px]">
                   {currentSong.title}
                 </span>
               </>
@@ -299,24 +299,24 @@ export function WorkspaceHeader() {
         {/* Right Utility Controls */}
         <div className="flex items-center gap-2.5">
           {/* Zoom Pill */}
-          <div className="flex items-center bg-[#ECECE4] rounded-xl p-0.5 border border-[#D8DAD3]">
+          <div className="flex items-center bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
             <button
               onClick={zoomOut}
-              className="p-1.5 hover:bg-[#FAF9F6] rounded-lg transition-colors text-[#747A74] hover:text-[#2F312E]"
+              className="p-1.5 hover:bg-white rounded-lg transition-colors text-[#706E67] hover:text-[#1A1A18]"
               title="Micșorează"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={resetView}
-              className="w-11 text-center font-mono font-bold text-[#2F312E] hover:text-[#E85A3C] text-[11px]"
+              className="w-11 text-center font-mono font-bold text-[#1A1A18] hover:text-[#354659] text-[11px]"
               title="Click pentru reset 100%"
             >
               {zoomPercent}%
             </button>
             <button
               onClick={zoomIn}
-              className="p-1.5 hover:bg-[#FAF9F6] rounded-lg transition-colors text-[#747A74] hover:text-[#2F312E]"
+              className="p-1.5 hover:bg-white rounded-lg transition-colors text-[#706E67] hover:text-[#1A1A18]"
               title="Mărește"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -324,7 +324,7 @@ export function WorkspaceHeader() {
           </div>
 
           {/* Undo / Redo */}
-          <div className="hidden md:flex items-center gap-0.5 bg-[#ECECE4] rounded-xl p-0.5 border border-[#D8DAD3]">
+          <div className="hidden md:flex items-center gap-0.5 bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
             <button
               onClick={undo}
               disabled={past.length === 0}
@@ -332,7 +332,7 @@ export function WorkspaceHeader() {
                 'p-1.5 rounded-lg transition-all',
                 past.length === 0
                   ? 'opacity-30 cursor-not-allowed'
-                  : 'hover:bg-[#FAF9F6] text-[#4A4A48] hover:text-[#2F312E] active:scale-95'
+                  : 'hover:bg-white text-[#4A4944] hover:text-[#1A1A18] active:scale-95'
               )}
               title="Undo (Ctrl+Z)"
             >
@@ -345,7 +345,7 @@ export function WorkspaceHeader() {
                 'p-1.5 rounded-lg transition-all',
                 future.length === 0
                   ? 'opacity-30 cursor-not-allowed'
-                  : 'hover:bg-[#FAF9F6] text-[#4A4A48] hover:text-[#2F312E] active:scale-95'
+                  : 'hover:bg-white text-[#4A4944] hover:text-[#1A1A18] active:scale-95'
               )}
               title="Redo (Ctrl+Y)"
             >
@@ -354,16 +354,16 @@ export function WorkspaceHeader() {
           </div>
 
           {/* Autosave status */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F1F2EB] border border-[#D8DAD3] text-[11px] font-semibold">
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F4F2EC] border border-[#DFDDD5] text-[11px] font-semibold">
             {autosaveStatus === 'saving' ? (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#F7CB15] animate-pulse" />
-                <span className="text-[#747A74]">Se salvează...</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#8E7334] animate-pulse" />
+                <span className="text-[#706E67]">Se salvează...</span>
               </>
             ) : (
               <>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#566246]" />
-                <span className="text-[#566246]">Salvat</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#556654]" />
+                <span className="text-[#5C5A54]">Salvat</span>
               </>
             )}
           </div>
@@ -372,11 +372,11 @@ export function WorkspaceHeader() {
           <button
             type="button"
             onClick={() => setIsProfileHubOpen(true)}
-            className="group relative rounded-full p-0.5 hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-[#E85A3C]/50"
+            className="group relative rounded-full p-0.5 hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-[#1F1F1D]/30"
             title={`${profileName || 'Profile'} (${ROLE_LABELS_EN[profileRole] || profileRole}) — Profile & Planning Center`}
           >
-            <MusicianAvatar size="sm" className="w-8 h-8 ring-2 ring-[#D8DAD3] group-hover:ring-[#E85A3C]" />
-            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#566246] border-[1.5px] border-[#FAF9F6]" />
+            <MusicianAvatar size="sm" className="w-8 h-8 ring-2 ring-[#DFDDD5] group-hover:ring-[#1F1F1D]" />
+            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#556654] border-[1.5px] border-[#FDFCFA]" />
           </button>
 
           {/* Toggle Right Panel */}
@@ -385,8 +385,8 @@ export function WorkspaceHeader() {
             className={cn(
               'p-2 rounded-xl transition-all active:scale-95',
               isRightPanelOpen
-                ? 'bg-[#E6F3F7] text-[#2E8FA8]'
-                : 'text-[#747A74] hover:bg-[#ECECE4] hover:text-[#2F312E]'
+                ? 'bg-[#ECE9E2] text-[#1F1F1D]'
+                : 'text-[#706E67] hover:bg-[#F0EDE6] hover:text-[#1A1A18]'
             )}
             title="Arată/Ascunde panoul din dreapta"
           >
@@ -415,21 +415,21 @@ export function WorkspaceHeader() {
                 label: 'Edit',
                 value: 'EDIT',
                 icon: <Pencil className="w-3.5 h-3.5" />,
-                activeClass: 'bg-[#FAF9F6] text-[#2F312E] shadow-sm ring-1 ring-[#2F312E]/10',
+                activeClass: 'bg-white text-[#1A1A18] shadow-sm ring-1 ring-[#1A1A18]/10',
               },
               {
                 label: 'Live',
                 value: 'LIVE',
-                icon: <Radio className="w-3.5 h-3.5 text-[#E85A3C]" />,
-                activeClass: 'bg-[#E85A3C] text-white shadow-sm',
+                icon: <Radio className="w-3.5 h-3.5 text-[#B84A39]" />,
+                activeClass: 'bg-[#1F1F1D] text-[#FAF9F6] shadow-sm',
               },
             ]}
             value={mode}
             onChange={(val) => setMode(val as 'EDIT' | 'LIVE')}
           />
 
-          {/* Studio Tools Bar: Ascultă, Click, Audio, AI */}
-          <div className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#ECECE4] border border-[#D8DAD3]">
+          {/* Studio Tools Bar: Ascultă, Click, Audio, AI, PCO */}
+          <div className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#F0EDE6] border border-[#DFDDD5]">
             <button
               type="button"
               onClick={() => setSoundPaletteOpen(!isSoundPaletteOpen)}
@@ -437,8 +437,8 @@ export function WorkspaceHeader() {
               className={cn(
                 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
                 isSoundPaletteOpen
-                  ? 'bg-[#2E8FA8] text-white shadow-xs'
-                  : 'text-[#23748A] hover:bg-[#FAF9F6]'
+                  ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
+                  : 'text-[#4A4944] hover:text-[#1A1A18] hover:bg-white'
               )}
             >
               <Volume2 className="w-3.5 h-3.5" />
@@ -449,7 +449,7 @@ export function WorkspaceHeader() {
               type="button"
               onClick={() => setSmartChordsOpen(true)}
               title="Smart Chord Studio — Pune acorduri rapid cu click pe cuvinte (PCO + Tablă)"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#2E8FA8] hover:bg-[#FAF9F6] transition-all active:scale-95"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#354659] hover:bg-white transition-all active:scale-95"
             >
               <Wand2 className="w-3.5 h-3.5" />
               <span>Acorduri</span>
@@ -459,7 +459,7 @@ export function WorkspaceHeader() {
               type="button"
               onClick={() => setClickModalOpen(true)}
               title="Generator de Click & Metronom (Live + Export WAV/MP4)"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#566246] hover:bg-[#FAF9F6] transition-all active:scale-95"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#4A4944] hover:text-[#1A1A18] hover:bg-white transition-all active:scale-95"
             >
               <Timer className="w-3.5 h-3.5" />
               <span>Click</span>
@@ -469,7 +469,7 @@ export function WorkspaceHeader() {
               type="button"
               onClick={() => openAudioStudio('record')}
               title="Înregistrează sau încarcă audio pe tablă"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#9B7A07] hover:bg-[#FAF9F6] transition-all active:scale-95"
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#4A4944] hover:text-[#1A1A18] hover:bg-white transition-all active:scale-95"
             >
               <Mic className="w-3.5 h-3.5" />
               <span>Audio</span>
@@ -478,12 +478,12 @@ export function WorkspaceHeader() {
             <button
               type="button"
               onClick={() => setAiStudioOpen(!isAiStudioOpen)}
-              title="NVIDIA AI Studio Co-Pilot (Acorduri, Tranziții & Ghid)"
+              title="AI Studio Co-Pilot (Acorduri, Tranziții & Ghid)"
               className={cn(
                 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
                 isAiStudioOpen
-                  ? 'bg-[#E85A3C] text-white shadow-xs'
-                  : 'text-[#E85A3C] hover:bg-[#FAF9F6]'
+                  ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
+                  : 'text-[#4A4944] hover:text-[#1A1A18] hover:bg-white'
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -497,14 +497,14 @@ export function WorkspaceHeader() {
               className={cn(
                 'relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
                 isPcoDashboardOpen
-                  ? 'bg-[#566246] text-white shadow-xs'
-                  : 'text-[#566246] hover:bg-[#FAF9F6]'
+                  ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
+                  : 'text-[#4A4944] hover:text-[#1A1A18] hover:bg-white'
               )}
             >
               <CalendarCheck2 className="w-3.5 h-3.5" />
               <span>PCO</span>
               {isPcoConnected && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#73B566]" />
+                <span className="w-1.5 h-1.5 rounded-full bg-[#556654]" />
               )}
             </button>
           </div>
@@ -563,11 +563,11 @@ export function WorkspaceHeader() {
                 render={
                   <Button
                     variant="secondary"
-                    className="h-9 rounded-xl px-4 font-bold text-xs bg-[#ECECE4] hover:bg-[#E0E1D8] text-[#2F312E] border border-[#D8DAD3]/80 transition-all active:scale-95 flex items-center gap-1.5"
+                    className="h-9 rounded-xl px-4 font-bold text-xs bg-[#F0EDE6] hover:bg-[#E5E2DA] text-[#1A1A18] border border-[#DFDDD5] transition-all active:scale-95 flex items-center gap-1.5"
                   />
                 }
               >
-                <Share2 className="w-3.5 h-3.5 text-[#566246]" />
+                <Share2 className="w-3.5 h-3.5 text-[#4A4944]" />
                 Partajează
               </DialogTrigger>
 
@@ -623,11 +623,11 @@ export function WorkspaceHeader() {
                 render={
                   <Button
                     variant="default"
-                    className="h-9 rounded-xl px-4 font-bold text-xs bg-[#2F312E] hover:bg-[#4A4A48] text-[#FAF9F6] shadow-sm hover:-translate-y-0.5 transition-all active:scale-95 flex items-center gap-1.5"
+                    className="h-9 rounded-xl px-4 font-bold text-xs bg-[#1F1F1D] hover:bg-[#32322F] text-[#FAF9F6] shadow-sm hover:-translate-y-0.5 transition-all active:scale-95 flex items-center gap-1.5"
                   />
                 }
               >
-                <Download className="w-3.5 h-3.5 text-[#F7CB15]" />
+                <Download className="w-3.5 h-3.5 text-[#FAF9F6]" />
                 Export PDF
               </DialogTrigger>
 
@@ -687,7 +687,7 @@ export function WorkspaceHeader() {
                         Versuri PCO (ChordPro)
                       </Button>
                       <Button
-                        className="rounded-xl bg-[#E85A3C] hover:bg-[#D94D2F] text-white font-bold px-6"
+                        className="rounded-xl bg-[#1F1F1D] hover:bg-[#32322F] text-[#FAF9F6] font-bold px-6"
                         onClick={handleExportPDF}
                         disabled={isExporting}
                       >
