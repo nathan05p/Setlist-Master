@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,29 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "SetlistMaster — Studio pentru Muzicieni & Music Directors",
   description: "Workspace vizual interactiv pentru setlist-uri, acorduri, versuri și mod Live pe scenă.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "SetlistMaster",
+  },
+  icons: {
+    apple: "/icons/apple-touch-icon.png",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+  },
+  formatDetection: {
+    telephone: false,
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 5,
+  viewportFit: "cover",
+  themeColor: "#1F1F1D",
 };
 
 export default function RootLayout({
@@ -40,7 +63,7 @@ export default function RootLayout({
     >
       <body className="antialiased overflow-hidden bg-background text-foreground selection:bg-brand-accent/20 selection:text-brand-accent">
         <TooltipProvider>
-          <div className="flex flex-col h-screen w-full bg-background overflow-hidden">
+          <div className="flex flex-col h-[100dvh] w-full bg-background overflow-hidden">
             <WorkspaceHeader />
             <WorkspaceLayoutContent>{children}</WorkspaceLayoutContent>
           </div>

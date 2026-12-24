@@ -93,10 +93,13 @@ export function PianoKeyboard({
                 {/* White Key */}
                 <button
                   type="button"
-                  onClick={() => onKeyPress?.(wk.note)}
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    onKeyPress?.(wk.note)
+                  }}
                   aria-label={`Notă ${wk.note}`}
                   className={cn(
-                    'w-full h-full rounded-b-xl border border-[#D8DAD3] flex flex-col items-center justify-end pb-2 transition-all duration-100 active:scale-[0.98]',
+                    'w-full h-full rounded-b-xl border border-[#D8DAD3] flex flex-col items-center justify-end pb-2 transition-all duration-100 active:scale-[0.98] touch-none',
                     isActive
                       ? 'bg-[#F55D3E] text-white border-[#E04D2F] shadow-[inset_0_-4px_12px_rgba(0,0,0,0.2)]'
                       : isSelected
@@ -122,14 +125,15 @@ export function PianoKeyboard({
                 {wk.black && (
                   <button
                     type="button"
-                    onClick={(e) => {
+                    onPointerDown={(e) => {
+                      e.preventDefault()
                       e.stopPropagation()
                       onKeyPress?.(wk.black!.note)
                     }}
                     aria-label={`Notă ${wk.black.note}`}
                     style={{ left: '66%' }}
                     className={cn(
-                      'absolute top-0 z-20 w-[68%] h-[60%] rounded-b-lg border flex flex-col items-center justify-end pb-1.5 transition-all duration-100 shadow-md active:scale-[0.97]',
+                      'absolute top-0 z-20 w-[68%] h-[60%] rounded-b-lg border flex flex-col items-center justify-end pb-1.5 transition-all duration-100 shadow-md active:scale-[0.97] touch-none',
                       isBlackActive
                         ? 'bg-[#F7CB15] text-[#2F312E] border-[#D4A20A]'
                         : isBlackSelected

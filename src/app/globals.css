@@ -82,10 +82,14 @@
   body {
     @apply bg-background text-foreground antialiased font-sans;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overscroll-behavior: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   html {
     @apply font-sans;
+    overscroll-behavior: none;
   }
 }
 
@@ -266,7 +270,367 @@
   .animate-character-idle,
   .animate-lofi-rain,
   .animate-drop-ripple,
-  .animate-drop-ghost {
+  .animate-drop-ghost,
+  .sl-hero-mask-line,
+  .sl-hero-fade,
+  .sl-card-rise,
+  .sl-row-stagger,
+  .sl-bpm-pulse,
+  .sl-wave-bar,
+  .sl-beat-dot,
+  .sl-reveal {
     animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    clip-path: none !important;
+  }
+}
+
+/* ================================================================
+   Landing Page System — Architectural Slate, Stage Teal & Glacial Blue
+   Palette: #2E3440 | #3A5A5E | #8FB3C8 | #E6EBEF | #2A2A2A
+   ================================================================ */
+.sl-landing {
+  --sl-slate: #2E3440;
+  --sl-teal: #3A5A5E;
+  --sl-teal-hover: #2F4B4E;
+  --sl-blue: #8FB3C8;
+  --sl-blue-soft: rgba(143, 179, 200, 0.22);
+  --sl-mist: #E6EBEF;
+  --sl-mist-light: #F2F5F7;
+  --sl-mist-border: #C9D3DC;
+  --sl-obsidian: #2A2A2A;
+  --sl-obsidian-soft: #333537;
+  --sl-ink-muted: #505B69;
+  color: var(--sl-slate);
+  background-color: var(--sl-mist);
+}
+
+.sl-landing ::selection {
+  background-color: #3A5A5E;
+  color: #E6EBEF;
+}
+
+.sl-landing::-webkit-scrollbar {
+  width: 8px;
+}
+.sl-landing::-webkit-scrollbar-track {
+  background: #DCE3E8;
+}
+.sl-landing::-webkit-scrollbar-thumb {
+  background: rgba(46, 52, 64, 0.32);
+  border-radius: 9999px;
+}
+.sl-landing::-webkit-scrollbar-thumb:hover {
+  background: rgba(58, 90, 94, 0.62);
+}
+
+/* Hero Masked Typography Reveal (exponential ease-out) */
+@keyframes sl-mask-up {
+  0% {
+    transform: translate3d(0, 108%, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes sl-fade-settle {
+  0% {
+    transform: translate3d(0, 18px, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes sl-card-enter {
+  0% {
+    transform: translate3d(0, 28px, 0) scale(0.97);
+    opacity: 0;
+    clip-path: inset(6% 0 0 0 round 22px);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    clip-path: inset(0 0 0 0 round 22px);
+  }
+}
+
+@keyframes sl-row-enter {
+  0% {
+    transform: translate3d(-10px, 0, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes sl-bpm-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  30% {
+    transform: scale(1.65);
+    opacity: 0.15;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+
+@keyframes sl-bpm-core {
+  0% {
+    transform: scale(1);
+  }
+  12% {
+    transform: scale(1.38);
+  }
+  45% {
+    transform: scale(1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes sl-wave-idle {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(0.92);
+  }
+}
+
+@keyframes sl-sheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.sl-hero-mask-line {
+  display: block;
+  opacity: 0;
+  animation: sl-mask-up 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-hero-fade {
+  opacity: 0;
+  animation: sl-fade-settle 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-card-rise {
+  opacity: 0;
+  animation: sl-card-enter 0.92s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-row-stagger {
+  opacity: 0;
+  animation: sl-row-enter 0.58s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-bpm-dot {
+  animation: sl-bpm-core 0.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.sl-bpm-pulse {
+  animation: sl-bpm-ring 0.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.sl-wave-bar {
+  transform-origin: center center;
+  animation: sl-wave-idle 1.4s ease-in-out infinite;
+}
+
+.sl-btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+.sl-btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(230, 235, 239, 0.24) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+.sl-btn-sheen:hover::after {
+  animation: sl-sheen 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Scroll-linked editorial reveal */
+.sl-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition: opacity 0.72s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.72s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sl-reveal.sl-in-view {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Architectural hairline grid texture (subtle) */
+.sl-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(46, 52, 64, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(46, 52, 64, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+/* ================================================================
+   Landing Entrance Curtain — "Opening Downbeat"
+   ================================================================ */
+@keyframes sl-intro-bar {
+  0% {
+    transform: scaleY(0.28);
+    opacity: 0.45;
+  }
+  30% {
+    transform: scaleY(1.12);
+    opacity: 1;
+  }
+  65% {
+    transform: scaleY(0.62);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scaleY(0.9);
+    opacity: 1;
+  }
+}
+
+@keyframes sl-intro-word {
+  0% {
+    transform: translate3d(0, 105%, 0);
+    opacity: 0;
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes sl-intro-line {
+  0% {
+    transform: scaleX(0);
+    opacity: 0.8;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes sl-intro-beat-pop {
+  0% {
+    transform: scale(0.6);
+    opacity: 0.25;
+  }
+  40% {
+    transform: scale(1.25);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+}
+
+@keyframes sl-intro-fadeout {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0);
+  }
+}
+
+@keyframes sl-curtain-lift {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -104%, 0);
+  }
+}
+
+@keyframes sl-nav-drop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -14px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sl-intro-bar {
+  transform-origin: center bottom;
+  animation: sl-intro-bar 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-intro-word {
+  opacity: 0;
+  animation: sl-intro-word 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+}
+
+.sl-intro-line {
+  transform-origin: left center;
+  animation: sl-intro-line 0.62s cubic-bezier(0.65, 0, 0.35, 1) 0.08s forwards;
+}
+
+.sl-intro-beat {
+  opacity: 0.25;
+  animation: sl-intro-beat-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-intro-content-exit {
+  animation: sl-intro-fadeout 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.sl-curtain-primary.sl-curtain-exit {
+  animation: sl-curtain-lift 0.72s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+.sl-curtain-secondary.sl-curtain-exit {
+  animation: sl-curtain-lift 0.76s cubic-bezier(0.76, 0, 0.24, 1) 0.08s forwards;
+}
+
+.sl-nav-drop {
+  opacity: 0;
+  animation: sl-nav-drop 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sl-intro-overlay {
+    display: none !important;
+  }
+  .sl-nav-drop {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
   }
 }

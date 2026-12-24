@@ -52,6 +52,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
     setSongPreviewOpen,
     currentBoardId,
     setCurrentBoardId,
+    setLeftPanelOpen,
   } = useWorkspaceStore()
 
   const { addLayers, stagePosition, stageScale, setCurrentTool } = useCanvasStore()
@@ -156,7 +157,13 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   }
 
   return (
-    <aside className="w-[276px] flex-shrink-0 bg-[#ECE9E2] border-r border-[#DFDDD5] h-full flex flex-col text-[#1A1A18] select-none transition-all duration-300">
+    <>
+      <div
+        className="lg:hidden absolute inset-0 z-30 bg-[#1A1A18]/20 backdrop-blur-[1px]"
+        onClick={() => setLeftPanelOpen(false)}
+        aria-hidden="true"
+      />
+      <aside className="absolute lg:static inset-y-0 left-0 z-40 w-[276px] max-w-[85vw] flex-shrink-0 bg-[#ECE9E2] border-r border-[#DFDDD5] h-full flex flex-col text-[#1A1A18] select-none shadow-2xl lg:shadow-none transition-all duration-300">
       {/* Search Header */}
       <div className="p-3.5 border-b border-[#DFDDD5]">
         <div className="relative">
@@ -360,6 +367,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
       {/* New Board Modal (with optional Planning Center Smart Setlist Auto-Import) */}
       <CreateBoardModal open={isAddBoardOpen} onOpenChange={setIsAddBoardOpen} />
     </aside>
+    </>
   )
 }
 

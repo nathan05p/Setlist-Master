@@ -323,9 +323,11 @@ export function SmartDock({ containerRef }: SmartDockProps) {
 
     window.addEventListener('pointermove', handlePointerMove)
     window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerUp)
     return () => {
       window.removeEventListener('pointermove', handlePointerMove)
       window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerUp)
     }
   }, [isDragging, livePos, dockConfig.orientation, setDockConfig])
 
@@ -762,7 +764,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
         <div
           className={cn(
             'flex items-center backdrop-blur-2xl border transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-            isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2.5 py-1.5 rounded-full',
+            isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2.5 py-1.5 rounded-full max-w-[calc(100vw-24px)] overflow-x-auto',
             dockConfig.compact ? 'gap-0.5' : 'gap-1',
             dockSurface,
             isDragging && 'ring-2 ring-[#1F1F1D]/40 shadow-2xl'
@@ -774,7 +776,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               onPointerDown={handleDragStart}
               title={dockConfig.locked ? 'Bara este blocată' : 'Trage pentru a muta bara oriunde'}
               className={cn(
-                'flex items-center justify-center rounded-full transition-all duration-200',
+                'flex items-center justify-center rounded-full transition-all duration-200 touch-none',
                 dockConfig.compact ? 'p-1.5' : 'p-2',
                 dockConfig.locked
                   ? 'opacity-35 cursor-not-allowed'

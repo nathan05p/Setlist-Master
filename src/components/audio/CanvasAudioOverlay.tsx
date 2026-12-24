@@ -300,10 +300,12 @@ function AudioCanvasCard({
       setIsDragging(false)
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
     }
 
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
   }
 
   // Horizontal resize handle
@@ -321,9 +323,11 @@ function AudioCanvasCard({
     const onPointerUp = () => {
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerup', onPointerUp)
+      window.removeEventListener('pointercancel', onPointerUp)
     }
     window.addEventListener('pointermove', onPointerMove)
     window.addEventListener('pointerup', onPointerUp)
+    window.addEventListener('pointercancel', onPointerUp)
   }
 
   // Reload missing file recovery
@@ -419,7 +423,7 @@ function AudioCanvasCard({
         className={cn(
           'flex items-center justify-between gap-2 px-3.5 py-2 border-b',
           isDark ? 'border-white/10' : 'border-[#E5E6DF]',
-          !isLive && !layer.is_locked && !isViewPan ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'
+          !isLive && !layer.is_locked && !isViewPan ? 'cursor-grab active:cursor-grabbing touch-none' : 'cursor-default'
         )}
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -654,7 +658,7 @@ function AudioCanvasCard({
         <div
           onPointerDown={handleResizeStart}
           title="Trage pentru a redimensiona"
-          className="absolute top-1/2 -right-1.5 -translate-y-1/2 w-3 h-10 rounded-full bg-[#D8DAD3] hover:bg-[#E85A3C] cursor-ew-resize opacity-0 hover:opacity-100 transition-all"
+          className="absolute top-1/2 -right-2 -translate-y-1/2 w-4 h-12 rounded-full bg-[#D8DAD3] hover:bg-[#E85A3C] cursor-ew-resize opacity-60 lg:opacity-0 lg:hover:opacity-100 transition-all touch-none"
         />
       )}
     </div>

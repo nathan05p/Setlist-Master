@@ -75,7 +75,7 @@ export default function InlineTextEditor({
     }
   }
 
-  const scaledFontSize = Math.max(11, fontSize * stageScale)
+  const scaledFontSize = Math.max(16, fontSize * stageScale)
 
   return (
     <div
@@ -86,6 +86,8 @@ export default function InlineTextEditor({
         zIndex: 60,
       }}
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+      onTouchStart={(e) => e.stopPropagation()}
     >
       <textarea
         ref={textareaRef}
@@ -116,7 +118,18 @@ export default function InlineTextEditor({
         )}
       />
       <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#2F312E]/95 text-[#FAF9F6] text-[10px] font-semibold shadow-md backdrop-blur-md">
-        <span>{isChord ? 'Enter' : 'Ctrl+Enter'} sau Esc pentru salvare</span>
+        <span className="hidden sm:inline">{isChord ? 'Enter' : 'Ctrl+Enter'} sau Esc pentru salvare</span>
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onBlur()
+          }}
+          className="px-2 py-0.5 rounded-full bg-[#FAF9F6] text-[#1F1F1D] font-bold active:scale-95"
+        >
+          Salvează
+        </button>
       </div>
     </div>
   )

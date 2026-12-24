@@ -44,9 +44,21 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
   const [dropRipple, setDropRipple] = useState<{ id: number; x: number; y: number; title?: string } | null>(null)
   const [isFetchingDropLyrics, setIsFetchingDropLyrics] = useState(false)
   const [screenCursor, setScreenCursor] = useState({ x: 0, y: 0 })
+  const [isTouchDevice, setIsTouchDevice] = useState(false)
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const mq = window.matchMedia('(pointer: coarse)')
+    const sync = () => setIsTouchDevice(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [])
 
   const isDrawing = useRef(false)
   const currentLineId = useRef<string | null>(null)
+  const lastPinchDist = useRef<number | null>(null)
+  const lastPinchCenter = useRef<{ x: number; y: number } | null>(null)
 
   const {
     layers: allLayers,
@@ -664,6 +676,77 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     }
   }
 
+  // Two-finger pinch-to-zoom & pan for iPad / Android tablets
+  const handleTouchStart = (e: any) => {
+    const touches = e.evt?.touches
+    if (touches && touches.length >= 2) {
+      const stage = e.target.getStage()
+      if (stage && stage.isDragging()) stage.stopDrag()
+      if (isDrawing.current) {
+        isDrawing.current = false
+        currentLineId.current = null
+      }
+      const p1 = touches[0]
+      const p2 = touches[1]
+      lastPinchDist.current = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY)
+      const rect = containerRef.current?.getBoundingClientRect()
+      lastPinchCenter.current = {
+        x: (p1.clientX + p2.clientX) / 2 - (rect?.left || 0),
+        y: (p1.clientY + p2.clientY) / 2 - (rect?.top || 0),
+      }
+      return
+    }
+    handleMouseDown(e)
+  }
+
+  const handleTouchMove = (e: any) => {
+    const touches = e.evt?.touches
+    if (touches && touches.length >= 2) {
+      e.evt.preventDefault()
+      const stage = e.target.getStage()
+      if (!stage) return
+      if (stage.isDragging()) stage.stopDrag()
+      const p1 = touches[0]
+      const p2 = touches[1]
+      const dist = Math.hypot(p2.clientX - p1.clientX, p2.clientY - p1.clientY)
+      const rect = containerRef.current?.getBoundingClientRect()
+      const center = {
+        x: (p1.clientX + p2.clientX) / 2 - (rect?.left || 0),
+        y: (p1.clientY + p2.clientY) / 2 - (rect?.top || 0),
+      }
+
+      if (lastPinchDist.current && lastPinchCenter.current && lastPinchDist.current > 0) {
+        const oldScale = stageScale
+        const newScale = Math.min(3, Math.max(0.25, oldScale * (dist / lastPinchDist.current)))
+        const pointTo = {
+          x: (lastPinchCenter.current.x - stagePosition.x) / oldScale,
+          y: (lastPinchCenter.current.y - stagePosition.y) / oldScale,
+        }
+        setStageConfig({
+          scale: newScale,
+          position: {
+            x: center.x - pointTo.x * newScale,
+            y: center.y - pointTo.y * newScale,
+          },
+        })
+      }
+
+      lastPinchDist.current = dist
+      lastPinchCenter.current = center
+      return
+    }
+    handleMouseMove(e)
+  }
+
+  const handleTouchEnd = (e: any) => {
+    const touches = e.evt?.touches
+    if (!touches || touches.length < 2) {
+      lastPinchDist.current = null
+      lastPinchCenter.current = null
+    }
+    handleMouseUp()
+  }
+
   // Inline Editor positioning — smartly sized for multiline lyrics, chords, and notes
   const editingLayer = editingLayerId ? layers.find((l) => l.id === editingLayerId) : null
   const editorRect = { x: 0, y: 0, width: 260, height: 48 }
@@ -705,7 +788,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
   return (
     <div
       className={cn(
-        'w-full h-full overflow-hidden relative bg-transparent transition-all duration-200',
+        'w-full h-full overflow-hidden relative bg-transparent touch-none transition-all duration-200',
         isDragOver &&
           (isDarkCanvas
             ? 'ring-2 ring-inset ring-white/20 bg-white/[0.02]'
@@ -1067,9 +1150,9 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onTouchStart={handleMouseDown}
-        onTouchMove={handleMouseMove}
-        onTouchEnd={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
         draggable={isViewPanMode || (currentTool === 'pointer' && !placingLyrics && !placingChords)}
         onDragStart={(e) => {
           if (e.target === e.target.getStage()) {
@@ -1117,6 +1200,12 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                       setEditingLayerId(layer.id)
                     }
                   }}
+                  onDblTap={(e) => {
+                    if (canInteract && !layer.is_locked) {
+                      e.cancelBubble = true
+                      setEditingLayerId(layer.id)
+                    }
+                  }}
                 />
               )
             }
@@ -1156,6 +1245,12 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                   onClick={(e) => handleSelectLayer(layer, e)}
                   onTap={(e) => handleSelectLayer(layer, e)}
                   onDblClick={(e) => {
+                    if (canInteract && !layer.is_locked) {
+                      e.cancelBubble = true
+                      setEditingLayerId(layer.id)
+                    }
+                  }}
+                  onDblTap={(e) => {
                     if (canInteract && !layer.is_locked) {
                       e.cancelBubble = true
                       setEditingLayerId(layer.id)
@@ -1294,6 +1389,12 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                       setEditingLayerId(layer.id)
                     }
                   }}
+                  onDblTap={(e) => {
+                    if (canInteract && !layer.is_locked) {
+                      e.cancelBubble = true
+                      setEditingLayerId(layer.id)
+                    }
+                  }}
                 >
                   <Rect
                     width={noteW}
@@ -1333,8 +1434,9 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
             borderStrokeWidth={1.5}
             anchorStroke={isDarkCanvas ? '#F2F1EC' : '#1F1F1D'}
             anchorFill="#FAF9F6"
-            anchorSize={8}
-            anchorCornerRadius={4}
+            anchorSize={isTouchDevice ? 18 : 8}
+            anchorCornerRadius={isTouchDevice ? 6 : 4}
+            padding={isTouchDevice ? 6 : 2}
             boundBoxFunc={(oldBox, newBox) => {
               if (newBox.width < 30 || newBox.height < 30) return oldBox
               return newBox

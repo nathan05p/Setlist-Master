@@ -1,120 +1,174 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { ROLE_LABELS_EN, useProfileStore } from '@/store/useProfileStore'
+import { usePcoStore } from '@/store/usePcoStore'
+import { checkPcoStatus, fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
+import {
+  LandingSetlistOption,
+  LandingSetlistSong,
+  buildLandingSetlistOptions,
+} from '@/lib/landingSetlist'
 import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
 import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
 import { CreateBoardModal } from '@/components/ui-custom/CreateBoardModal'
-import {
-  Music,
-  Music2,
-  Music3,
-  AudioWaveform,
-  Headphones,
-  Radio,
-  Sparkles,
-  ArrowRight,
-  Calendar,
-  LayoutGrid,
-  UserCheck,
-  Mic2,
-  Sliders,
-} from 'lucide-react'
+import { PlanningCenterDashboard } from '@/components/ui-custom/PlanningCenterDashboard'
+import { BrandMark, ScrollReveal } from '@/components/landing/LandingMotion'
+import { LandingIntro } from '@/components/landing/LandingIntro'
+import { HeroSetlistCard } from '@/components/landing/HeroSetlistCard'
+import { WorkflowShowcase } from '@/components/landing/WorkflowShowcase'
+import { ArrowRight, CalendarCheck2, FileDown, HardDriveDownload, Sliders } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-interface FloatingItem {
-  id: number
-  left: string
-  top: string
-  delay: string
-  duration: string
-  size: string
-  opacity: number
-  depth: number
-  kind: 'glyph' | 'chord' | 'icon'
-  content: string
-  iconIdx?: number
-  accent?: 'coral' | 'sky' | 'amber' | 'sage'
-}
-
-interface TrailParticle {
-  id: number
-  x: number
-  y: number
-  content: string
-  isChord: boolean
-  color: string
-  bgColor: string
-  driftX: number
-  rot: number
-  sizeClass: string
-}
-
-const FLOATING_ITEMS: FloatingItem[] = [
-  { id: 1, left: '7%', top: '14%', delay: '0s', duration: '14s', size: 'text-4xl', opacity: 0.2, depth: 18, kind: 'glyph', content: '𝄞', accent: 'sage' },
-  { id: 2, left: '18%', top: '72%', delay: '-3s', duration: '16s', size: 'text-2xl', opacity: 0.22, depth: 24, kind: 'glyph', content: '♫', accent: 'coral' },
-  { id: 3, left: '84%', top: '18%', delay: '-2s', duration: '13s', size: 'text-3xl', opacity: 0.2, depth: 20, kind: 'glyph', content: '♪', accent: 'sky' },
-  { id: 4, left: '88%', top: '68%', delay: '-5s', duration: '17s', size: 'text-4xl', opacity: 0.18, depth: 15, kind: 'glyph', content: '♯', accent: 'sage' },
-  { id: 5, left: '12%', top: '42%', delay: '-4s', duration: '15s', size: 'text-xs', opacity: 0.48, depth: 28, kind: 'chord', content: 'Cmaj7', accent: 'sky' },
-  { id: 6, left: '78%', top: '42%', delay: '-7s', duration: '18s', size: 'text-xs', opacity: 0.45, depth: 22, kind: 'chord', content: 'G / B', accent: 'coral' },
-  { id: 7, left: '26%', top: '16%', delay: '-6s', duration: '16s', size: 'text-xs', opacity: 0.44, depth: 14, kind: 'chord', content: 'Em7', accent: 'sage' },
-  { id: 8, left: '70%', top: '82%', delay: '-1s', duration: '14s', size: 'text-xs', opacity: 0.45, depth: 26, kind: 'chord', content: 'Dsus4', accent: 'amber' },
-  { id: 9, left: '34%', top: '84%', delay: '-8s', duration: '19s', size: 'text-2xl', opacity: 0.18, depth: 16, kind: 'glyph', content: '♭', accent: 'amber' },
-  { id: 10, left: '64%', top: '12%', delay: '-4.5s', duration: '15s', size: 'text-2xl', opacity: 0.18, depth: 20, kind: 'glyph', content: '♫', accent: 'coral' },
-  { id: 11, left: '9%', top: '86%', delay: '-2.5s', duration: '16s', size: 'w-5 h-5', opacity: 0.28, depth: 18, kind: 'icon', content: '', iconIdx: 0, accent: 'sage' },
-  { id: 12, left: '92%', top: '38%', delay: '-6.5s', duration: '14s', size: 'w-5 h-5', opacity: 0.28, depth: 24, kind: 'icon', content: '', iconIdx: 1, accent: 'sky' },
-  { id: 13, left: '46%', top: '9%', delay: '-3.2s', duration: '17s', size: 'w-5 h-5', opacity: 0.26, depth: 12, kind: 'icon', content: '', iconIdx: 2, accent: 'coral' },
-  { id: 14, left: '53%', top: '89%', delay: '-9s', duration: '15s', size: 'w-5 h-5', opacity: 0.26, depth: 20, kind: 'icon', content: '', iconIdx: 3, accent: 'amber' },
-  { id: 15, left: '22%', top: '56%', delay: '-5.5s', duration: '18s', size: 'w-4 h-4', opacity: 0.25, depth: 16, kind: 'icon', content: '', iconIdx: 4, accent: 'coral' },
-  { id: 16, left: '76%', top: '60%', delay: '-1.5s', duration: '13s', size: 'w-4 h-4', opacity: 0.25, depth: 22, kind: 'icon', content: '', iconIdx: 5, accent: 'sage' },
-]
-
-const AMBIENT_ICONS = [Music2, AudioWaveform, Headphones, Radio, Mic2, Sliders]
-
-const TRAIL_GLYPHS = ['♪', '♫', '♬', '𝄞', '♯', '♭', '♩']
-const TRAIL_CHORDS = ['Cmaj7', 'G/B', 'Em7', 'Dsus4', 'Am9', 'Fmaj7', 'Bm7']
-
-// Warm Studio Fusion dynamic harmonic palette linked to screen quadrants
-const HARMONIC_PALETTE = [
-  { color: '#E85A3C', bg: 'rgba(245, 93, 62, 0.14)', glow: 'rgba(245, 93, 62, 0.22)' },   // Coral
-  { color: '#C69600', bg: 'rgba(247, 203, 21, 0.2)', glow: 'rgba(247, 203, 21, 0.24)' },  // Amber
-  { color: '#23748A', bg: 'rgba(118, 190, 208, 0.22)', glow: 'rgba(118, 190, 208, 0.28)' }, // Sky
-  { color: '#566246', bg: 'rgba(164, 194, 165, 0.24)', glow: 'rgba(164, 194, 165, 0.28)' }, // Sage
-]
-
-const ACCENT_PILL: Record<string, string> = {
-  coral: 'bg-[#FFF3F0]/80 border-[#F55D3E]/25 text-[#D94D2F]',
-  sky: 'bg-[#EEF8FB]/80 border-[#76BED0]/45 text-[#23748A]',
-  amber: 'bg-[#FEF9E3]/85 border-[#F7CB15]/45 text-[#9B7A07]',
-  sage: 'bg-[#EEF4EE]/80 border-[#A4C2A5]/45 text-[#566246]',
-}
-
 export function WelcomeGate() {
-  const { hasEnteredStudio, enterStudio, setCurrentSetlistId, setCurrentBoardId } = useWorkspaceStore()
-  const { folders, addBoard } = useLibraryStore()
-  const { name: profileName, role: profileRole, hasCompletedSetup } = useProfileStore()
-  const [isLeaving, setIsLeaving] = useState(false)
-  const [mounted, setMounted] = useState(false)
-  const [isCreatorOpen, setIsCreatorOpen] = useState(false)
-  const [isCreateBoardOpen, setIsCreateBoardOpen] = useState(false)
-  const [mouseOffset, setMouseOffset] = useState({ x: 0, y: 0 })
-  const [cursorPx, setCursorPx] = useState<{ x: number; y: number } | null>(null)
-  const [activeHarmonyIdx, setActiveHarmonyIdx] = useState(0)
-  const [trail, setTrail] = useState<TrailParticle[]>([])
+  const {
+    hasEnteredStudio,
+    enterStudio,
+    setCurrentSetlistId,
+    setCurrentSongId,
+    setCurrentBoardId,
+    setMode,
+  } = useWorkspaceStore()
 
-  const lastSpawnPosRef = useRef<{ x: number; y: number }>({ x: -999, y: -999 })
-  const particleIdRef = useRef(0)
-  const stepCounterRef = useRef(0)
+  const { folders, songs, boards } = useLibraryStore()
+  const { byBoard } = useBoardSetlistStore()
+  const { name: profileName, role: profileRole, hasCompletedSetup } = useProfileStore()
+  const {
+    appId,
+    appSecret,
+    serverConnected,
+    orgName,
+    plans,
+    currentPlanId,
+    currentPlanItems,
+    setServerStatus,
+    setPlansData,
+    setCurrentPlan,
+    setCurrentPlanData,
+  } = usePcoStore()
+
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+  const [mounted, setMounted] = useState(false)
+  const [introLifting, setIntroLifting] = useState(false)
+  const [isLeaving, setIsLeaving] = useState(false)
+  const [scrollProgress, setScrollProgress] = useState(0)
+  const [scrolled, setScrolled] = useState(false)
+  const [selectedSetlistIdx, setSelectedSetlistIdx] = useState(0)
+  const [isSyncingPco, setIsSyncingPco] = useState(false)
+
+  const [isProfileOpen, setIsProfileOpen] = useState(false)
+  const [isCreateBoardOpen, setIsCreateBoardOpen] = useState(false)
+  const [isPcoOpen, setIsPcoOpen] = useState(false)
+
+  const isPcoConnected = serverConnected || !!(appId && appSecret)
+  const isCachedAccount = hasCompletedSetup || isPcoConnected
+
+  const syncUpcomingPcoPlan = useCallback(
+    async (force = false) => {
+      try {
+        setIsSyncingPco(true)
+        const status = await checkPcoStatus()
+        if (!status.configured) {
+          setServerStatus(false, null)
+          return
+        }
+        setServerStatus(true, status.orgName || null)
+
+        const shouldFetchPlans = force || plans.length === 0 || currentPlanItems.length === 0
+        if (!shouldFetchPlans) return
+
+        const data = await fetchPcoPlans()
+        setPlansData(data.serviceTypes, data.plans)
+
+        const upcoming = data.plans.find((p) => !p.isPast) || data.plans[0]
+        if (upcoming) {
+          setCurrentPlan(upcoming.id)
+          const details = await fetchPlanDetails(upcoming.serviceTypeId, upcoming.id)
+          setCurrentPlanData(details.items, details.teams, details.planNotes)
+        }
+      } catch {
+        // Silent background sync — cached state remains intact
+      } finally {
+        setIsSyncingPco(false)
+      }
+    },
+    [
+      plans.length,
+      currentPlanItems.length,
+      setServerStatus,
+      setPlansData,
+      setCurrentPlan,
+      setCurrentPlanData,
+    ]
+  )
 
   useEffect(() => {
     setMounted(true)
   }, [])
 
-  if (hasEnteredStudio && !isLeaving) return null
+  // Quietly verify & hydrate upcoming PCO setlist when connected or on initial mount
+  useEffect(() => {
+    if (!mounted || hasEnteredStudio) return
+    syncUpcomingPcoPlan(false)
+    // Run only once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mounted, hasEnteredStudio])
 
-  const allSetlists = folders.flatMap((f) => f.setlists || []).slice(0, 3)
+  const setlistOptions = useMemo(() => {
+    if (!mounted) return []
+    return buildLandingSetlistOptions({
+      folders,
+      songs,
+      byBoard,
+      boards,
+      pcoPlans: plans,
+      pcoCurrentPlanId: currentPlanId,
+      pcoCurrentPlanItems: currentPlanItems,
+      pcoOrgName: orgName,
+      hasCompletedSetup,
+      isPcoConnected,
+    })
+  }, [
+    mounted,
+    folders,
+    songs,
+    byBoard,
+    boards,
+    plans,
+    currentPlanId,
+    currentPlanItems,
+    orgName,
+    hasCompletedSetup,
+    isPcoConnected,
+  ])
+
+  useEffect(() => {
+    if (selectedSetlistIdx >= setlistOptions.length && setlistOptions.length > 0) {
+      setSelectedSetlistIdx(0)
+    }
+  }, [selectedSetlistIdx, setlistOptions.length])
+
+  const handleScroll = () => {
+    const el = scrollRef.current
+    if (!el) return
+    const max = Math.max(1, el.scrollHeight - el.clientHeight)
+    const ratio = Math.min(1, Math.max(0, el.scrollTop / max))
+    setScrollProgress(ratio)
+    setScrolled(el.scrollTop > 16)
+  }
+
+  const scrollToSection = (id: string) => {
+    const container = scrollRef.current
+    const target = container?.querySelector(`#${id}`) as HTMLElement | null
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
+
+  if (hasEnteredStudio && !isLeaving) return null
 
   const handleEnter = (action?: () => void) => {
     if (isLeaving) return
@@ -123,352 +177,463 @@ export function WelcomeGate() {
     setTimeout(() => {
       enterStudio()
       setIsLeaving(false)
-    }, 520)
+    }, 380)
   }
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    const w = window.innerWidth || 1
-    const h = window.innerHeight || 1
-    const nx = (e.clientX / w - 0.5) * 2
-    const ny = (e.clientY / h - 0.5) * 2
-    setMouseOffset({ x: nx, y: ny })
-    setCursorPx({ x: e.clientX, y: e.clientY })
-
-    // Map cursor quadrant to a harmonious studio accent color
-    const quad = (e.clientX > w / 2 ? 1 : 0) + (e.clientY > h / 2 ? 2 : 0)
-    setActiveHarmonyIdx(quad)
-
-    // Spawn musical trail particle when cursor moves >= 36px
-    const dx = e.clientX - lastSpawnPosRef.current.x
-    const dy = e.clientY - lastSpawnPosRef.current.y
-    const dist = Math.hypot(dx, dy)
-
-    if (dist >= 36) {
-      lastSpawnPosRef.current = { x: e.clientX, y: e.clientY }
-      stepCounterRef.current += 1
-
-      const isChord = stepCounterRef.current % 5 === 0
-      const content = isChord
-        ? TRAIL_CHORDS[stepCounterRef.current % TRAIL_CHORDS.length]
-        : TRAIL_GLYPHS[stepCounterRef.current % TRAIL_GLYPHS.length]
-
-      const themePick = HARMONIC_PALETTE[(quad + (stepCounterRef.current % 2)) % HARMONIC_PALETTE.length]
-      const id = ++particleIdRef.current
-
-      const particle: TrailParticle = {
-        id,
-        x: e.clientX + (Math.random() * 14 - 7),
-        y: e.clientY + (Math.random() * 14 - 7),
-        content,
-        isChord,
-        color: themePick.color,
-        bgColor: themePick.bg,
-        driftX: Math.round(Math.random() * 54 - 27),
-        rot: Math.round(Math.random() * 24 - 12),
-        sizeClass: isChord ? 'text-[11px]' : stepCounterRef.current % 2 === 0 ? 'text-2xl' : 'text-xl',
-      }
-
-      setTrail((prev) => [...prev.slice(-24), particle])
-
-      // Auto-prune after animation finishes
-      setTimeout(() => {
-        setTrail((prev) => prev.filter((p) => p.id !== id))
-      }, 1200)
+  const handleOpenOption = (option: LandingSetlistOption) => {
+    if (option.source === 'pco') {
+      setIsPcoOpen(true)
+      return
     }
+    handleEnter(() => {
+      setMode('EDIT')
+      if (option.boardId) {
+        setCurrentBoardId(option.boardId)
+      } else if (option.setlistId) {
+        setCurrentSetlistId(option.setlistId)
+      }
+    })
   }
 
-  const activeGlow = HARMONIC_PALETTE[activeHarmonyIdx]
+  const handleOpenSong = (song: LandingSetlistSong, option: LandingSetlistOption) => {
+    if (option.source === 'pco') {
+      setIsPcoOpen(true)
+      return
+    }
+    handleEnter(() => {
+      setMode('EDIT')
+      if (song.boardId) {
+        setCurrentBoardId(song.boardId)
+      } else if (song.setlistId || option.setlistId) {
+        setCurrentSetlistId(song.setlistId || option.setlistId || null)
+      }
+      if (song.librarySongId) {
+        setCurrentSongId(song.librarySongId)
+      }
+    })
+  }
+
+  const handleOpenLive = (option: LandingSetlistOption) => {
+    if (option.source === 'pco') {
+      setIsPcoOpen(true)
+      return
+    }
+    handleEnter(() => {
+      if (option.boardId) {
+        setCurrentBoardId(option.boardId)
+      } else if (option.setlistId) {
+        setCurrentSetlistId(option.setlistId)
+      }
+      setMode('LIVE')
+    })
+  }
+
+  const firstName = (profileName || '').trim().split(/\s+/)[0] || ''
+  const activeRoleLabel = ROLE_LABELS_EN[profileRole] || profileRole
+  const primaryOption = setlistOptions[selectedSetlistIdx] || setlistOptions[0]
 
   return (
     <div
-      onMouseMove={handleMouseMove}
+      ref={scrollRef}
+      onScroll={handleScroll}
       className={cn(
-        'fixed inset-0 z-[100] flex items-center justify-center overflow-hidden transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
+        'sl-landing fixed inset-0 z-[45] overflow-y-auto overflow-x-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
         isLeaving
-          ? 'opacity-0 scale-105 blur-md pointer-events-none'
-          : mounted
-          ? 'opacity-100 scale-100 blur-0'
-          : 'opacity-0 scale-95'
+          ? 'opacity-0 scale-[1.02] pointer-events-none'
+          : 'opacity-100 scale-100'
       )}
-      style={{
-        background:
-          'radial-gradient(ellipse 85% 75% at 50% 0%, #FAF9F6 0%, #F1F2EB 50%, #ECECE4 100%)',
-      }}
     >
-      {/* Dynamic Harmonic Aura Following Cursor */}
-      {cursorPx && (
-        <div
-          className="pointer-events-none fixed z-[2] w-[420px] h-[420px] rounded-full blur-[95px] transition-colors duration-700 ease-out"
-          style={{
-            left: `${cursorPx.x}px`,
-            top: `${cursorPx.y}px`,
-            transform: 'translate(-50%, -50%)',
-            background: `radial-gradient(circle, ${activeGlow.glow} 0%, transparent 70%)`,
-          }}
-        />
-      )}
+      {/* Opening Downbeat Entrance Curtain */}
+      <LandingIntro onLiftStart={() => setIntroLifting(true)} />
 
-      {/* Subtle Ambient Soundwave Rings */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden">
-        <div className="w-[540px] h-[540px] rounded-full border border-[#566246]/[0.09] animate-pulse-ring" />
+      {/* Subtle architectural top scroll progress line */}
+      <div
+        aria-hidden="true"
+        className="fixed top-0 left-0 right-0 h-[2px] z-[120] pointer-events-none bg-transparent"
+      >
         <div
-          className="absolute w-[780px] h-[780px] rounded-full border border-[#76BED0]/[0.14] animate-pulse-ring"
-          style={{ animationDelay: '-2.5s' }}
-        />
-        <div
-          className="absolute w-[1040px] h-[1040px] rounded-full border border-[#F55D3E]/[0.09] animate-pulse-ring"
-          style={{ animationDelay: '-4.5s' }}
+          className="h-full bg-[#3A5A5E] origin-left transition-transform duration-100 ease-out"
+          style={{ transform: `scaleX(${scrollProgress})` }}
         />
       </div>
 
-      {/* Warm Organic Ambient Orbs */}
-      <div
-        className="pointer-events-none absolute -top-28 -left-24 w-[480px] h-[480px] rounded-full bg-[#A4C2A5]/30 blur-[110px] transition-transform duration-700 ease-out"
-        style={{
-          transform: `translate3d(${mouseOffset.x * -22}px, ${mouseOffset.y * -22}px, 0)`,
-        }}
-      />
-      <div
-        className="pointer-events-none absolute -bottom-32 -right-24 w-[500px] h-[500px] rounded-full bg-[#76BED0]/28 blur-[120px] transition-transform duration-700 ease-out"
-        style={{
-          transform: `translate3d(${mouseOffset.x * 24}px, ${mouseOffset.y * 24}px, 0)`,
-        }}
-      />
-      <div
-        className="pointer-events-none absolute top-1/2 left-1/4 w-[320px] h-[320px] rounded-full bg-[#F7CB15]/20 blur-[105px] transition-transform duration-700 ease-out"
-        style={{
-          transform: `translate3d(${mouseOffset.x * -14}px, ${mouseOffset.y * 16}px, 0)`,
-        }}
-      />
-      <div
-        className="pointer-events-none absolute top-1/4 right-1/5 w-[300px] h-[300px] rounded-full bg-[#F55D3E]/15 blur-[105px] transition-transform duration-700 ease-out"
-        style={{
-          transform: `translate3d(${mouseOffset.x * 16}px, ${mouseOffset.y * -14}px, 0)`,
-        }}
-      />
-
-      {/* Interactive Cursor Musical Particle Trail */}
-      <div className="pointer-events-none fixed inset-0 z-[5] overflow-hidden select-none">
-        {trail.map((p) => (
-          <div
-            key={p.id}
-            className="absolute animate-music-trail"
-            style={
-              {
-                left: `${p.x}px`,
-                top: `${p.y}px`,
-                '--drift-x': `${p.driftX}px`,
-                '--rot': `${p.rot}deg`,
-              } as React.CSSProperties
-            }
+      {/* Sticky Minimal Header */}
+      <header
+        className={cn(
+          'sticky top-0 z-[110] w-full transition-all duration-300',
+          introLifting ? 'sl-nav-drop' : 'opacity-0',
+          scrolled
+            ? 'bg-[#E6EBEF]/90 backdrop-blur-md border-b border-[#C9D3DC]'
+            : 'bg-transparent border-b border-transparent'
+        )}
+        style={{ animationDelay: '180ms' }}
+      >
+        <div className="mx-auto w-full max-w-[1160px] px-6 sm:px-10 h-[72px] flex items-center justify-between gap-4">
+          {/* Brand */}
+          <button
+            type="button"
+            onClick={() => scrollRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+            className="flex items-center gap-2.5 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5A5E] rounded-lg"
           >
-            {p.isChord ? (
-              <span
-                className="px-2.5 py-0.5 rounded-full font-mono font-extrabold text-[11px] shadow-xs backdrop-blur-sm border"
-                style={{
-                  color: p.color,
-                  backgroundColor: p.bgColor,
-                  borderColor: `${p.color}40`,
-                }}
-              >
-                {p.content}
-              </span>
-            ) : (
-              <span
-                className={cn('font-serif font-bold drop-shadow-xs', p.sizeClass)}
-                style={{ color: p.color }}
-              >
-                {p.content}
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
+            <BrandMark className="transition-transform duration-300 group-hover:scale-105" />
+            <span className="text-[16px] font-extrabold tracking-[-0.025em] text-[#2E3440]">
+              SetlistMaster
+            </span>
+          </button>
 
-      {/* Subtle Floating Musical Elements in Background */}
-      <div className="pointer-events-none absolute inset-0 z-[3] overflow-hidden select-none">
-        {FLOATING_ITEMS.map((item) => {
-          const IconComp =
-            item.iconIdx !== undefined ? AMBIENT_ICONS[item.iconIdx % AMBIENT_ICONS.length] : null
-          const pillStyle = ACCENT_PILL[item.accent || 'sage']
-          return (
-            <div
-              key={item.id}
-              className="absolute transition-transform duration-700 ease-out"
-              style={{
-                left: item.left,
-                top: item.top,
-                transform: `translate3d(${mouseOffset.x * item.depth}px, ${mouseOffset.y * item.depth}px, 0)`,
-              }}
+          {/* Quiet Navigation */}
+          <nav className="hidden md:flex items-center gap-7 text-[13px] font-semibold text-[#505B69]">
+            <button
+              type="button"
+              onClick={() => scrollToSection('flux')}
+              className="hover:text-[#2E3440] transition-colors focus-visible:outline-none focus-visible:text-[#2E3440]"
             >
-              <div
-                className={item.id % 2 === 0 ? 'animate-float-slow' : 'animate-float-drift'}
-                style={{
-                  animationDelay: item.delay,
-                  animationDuration: item.duration,
-                  opacity: item.opacity,
-                }}
-              >
-                {item.kind === 'glyph' && (
-                  <span className={cn('font-serif text-[#566246] select-none', item.size)}>
-                    {item.content}
-                  </span>
-                )}
-                {item.kind === 'chord' && (
-                  <span
-                    className={cn(
-                      'px-3 py-1 rounded-full border font-mono font-bold text-xs shadow-xs backdrop-blur-sm',
-                      pillStyle
-                    )}
-                  >
-                    {item.content}
-                  </span>
-                )}
-                {item.kind === 'icon' && IconComp && (
-                  <div className={cn('p-2.5 rounded-2xl border shadow-xs backdrop-blur-sm', pillStyle)}>
-                    <IconComp className={item.size} />
-                  </div>
-                )}
-              </div>
-            </div>
-          )
-        })}
-      </div>
+              Flux de lucru
+            </button>
+            <button
+              type="button"
+              onClick={() => scrollToSection('sync')}
+              className="hover:text-[#2E3440] transition-colors focus-visible:outline-none focus-visible:text-[#2E3440]"
+            >
+              Sincronizare
+            </button>
+            <button
+              type="button"
+              onClick={() => setIsPcoOpen(true)}
+              className="inline-flex items-center gap-1.5 hover:text-[#2E3440] transition-colors focus-visible:outline-none focus-visible:text-[#2E3440]"
+            >
+              <span>Planning Center</span>
+              {isPcoConnected && <span className="w-1.5 h-1.5 rounded-full bg-[#3A5A5E]" />}
+            </button>
+          </nav>
 
-      {/* Main Centered Guest Entry Card */}
-      <div className="relative z-10 w-full max-w-[460px] mx-4">
-        <div className="apple-glass rounded-[32px] p-8 sm:p-10 shadow-apple-card border border-[#D8DAD3]/90">
-          <div className="flex flex-col items-center text-center">
+          {/* Account Pill + Primary Enter Action */}
+          <div className="flex items-center gap-2.5">
             {hasCompletedSetup ? (
-              <div className="relative mb-5">
-                <button
-                  type="button"
-                  onClick={() => setIsCreatorOpen(true)}
-                  className="group relative rounded-full transition-transform hover:scale-105 active:scale-95"
-                  title="Edit your profile"
-                >
-                  <MusicianAvatar
-                    size="xl"
-                    className="w-20 h-20 ring-4 ring-white shadow-xl group-hover:ring-[#E85A3C]"
-                  />
-                  <span className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#2F312E] text-white border-2 border-[#FAF9F6] flex items-center justify-center shadow-md group-hover:bg-[#E85A3C] transition-colors">
-                    <Sliders className="w-3.5 h-3.5" />
-                  </span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(true)}
+                title={`${profileName} (${activeRoleLabel}) — Editează profilul`}
+                className="hidden sm:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full bg-[#F2F5F7] border border-[#C9D3DC] hover:border-[#3A5A5E] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5A5E]"
+              >
+                <MusicianAvatar size="sm" className="w-6 h-6" />
+                <span className="text-[12px] font-semibold text-[#2E3440] max-w-[120px] truncate">
+                  {firstName || profileName}
+                </span>
+              </button>
             ) : (
-              <div className="relative mb-6">
-                <div className="w-16 h-16 rounded-[22px] bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] flex items-center justify-center shadow-glow-accent ring-4 ring-[#F55D3E]/15">
-                  <Music className="w-8 h-8 text-white" strokeWidth={2.2} />
-                </div>
-                <div className="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-[#F7CB15] border-2 border-[#FAF9F6] flex items-center justify-center shadow-sm">
-                  <Sparkles className="w-3 h-3 text-[#2F312E]" />
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(true)}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-[13px] font-semibold text-[#505B69] hover:text-[#2E3440] hover:bg-[#DCE3E8]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5A5E]"
+              >
+                <Sliders className="w-3.5 h-3.5" />
+                <span>Profil</span>
+              </button>
             )}
 
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#566246]/10 text-[#566246] border border-[#A4C2A5]/50 text-[11px] font-bold tracking-wide uppercase mb-3">
-              <Music3 className="w-3 h-3" />
-              {hasCompletedSetup ? ROLE_LABELS_EN[profileRole] || profileRole : 'Warm Studio Workspace'}
-            </div>
-
-            <h1 className="text-3xl font-extrabold tracking-tight text-[#2F312E]">
-              {hasCompletedSetup ? `Bine ai revenit, ${profileName}!` : 'SetlistMaster'}
-            </h1>
-            <p className="mt-2.5 text-sm text-[#6E746F] leading-relaxed max-w-[330px]">
-              Organizează programele, ascultă acorduri, înregistrează idei audio, generează click-uri și intră în modul Live cu un singur click.
-            </p>
-          </div>
-
-          {/* Primary Entry & Quick Profile Setup */}
-          <div className="mt-7 space-y-2.5">
             <button
               type="button"
               onClick={() => handleEnter()}
-              className="group w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-[#F55D3E] to-[#E04D2F] hover:from-[#F76B4E] hover:to-[#E85A3C] text-white font-bold text-[15px] shadow-glow-accent hover:shadow-lg hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-2.5"
+              className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#F2F5F7] hover:bg-white border border-[#C9D3DC] hover:border-[#2E3440]/40 text-[#2E3440] text-[13px] font-bold transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5A5E]"
             >
-              <UserCheck className="w-5 h-5 opacity-95" />
               <span>Intră în Studio</span>
-              <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
             </button>
-
-            {!hasCompletedSetup && (
-              <button
-                type="button"
-                onClick={() => setIsCreatorOpen(true)}
-                className="w-full py-2.5 px-5 rounded-2xl bg-[#ECECE4] hover:bg-[#E2E3DA] border border-[#D8DAD3] text-[#2F312E] font-bold text-xs transition-all active:scale-[0.99] flex items-center justify-center gap-2"
-              >
-                <Sliders className="w-3.5 h-3.5 text-[#566246]" />
-                <span>Configurează Profilul (Nume, Rol &amp; Poză)</span>
-              </button>
-            )}
-
-            {/* Quick Jump Options */}
-            <div className="pt-3">
-              <div className="flex items-center gap-2 mb-2.5">
-                <div className="h-px flex-1 bg-[#D8DAD3]" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-[#878E88]">
-                  Sau deschide direct
-                </span>
-                <div className="h-px flex-1 bg-[#D8DAD3]" />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                {allSetlists.slice(0, 2).map((sl) => (
-                  <button
-                    key={sl.id}
-                    onClick={() => handleEnter(() => setCurrentSetlistId(sl.id))}
-                    className="group flex items-center gap-2.5 p-2.5 rounded-2xl bg-white/85 hover:bg-white border border-[#D8DAD3] hover:border-[#76BED0] text-left transition-all duration-200 hover:shadow-sm active:scale-[0.98]"
-                  >
-                    <div className="w-8 h-8 rounded-xl bg-[#E6F3F7] text-[#2E8FA8] flex items-center justify-center flex-shrink-0 group-hover:bg-[#2E8FA8] group-hover:text-white transition-colors">
-                      <Calendar className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-[#2F312E] truncate">{sl.name}</p>
-                      <p className="text-[10px] text-[#878E88] font-medium">
-                        {(sl.songIds || []).length} piese
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <button
-                onClick={() => setIsCreateBoardOpen(true)}
-                className="mt-2 w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-[#ECECE4] hover:bg-[#E2E3DA] text-[#2F312E] font-semibold text-xs transition-all active:scale-[0.99]"
-              >
-                <LayoutGrid className="w-3.5 h-3.5 text-[#566246]" />
-                Creează o tablă nouă (simplă sau cu Setlist PCO)
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-6 pt-4 border-t border-[#D8DAD3]/80 flex items-center justify-between text-[11px] text-[#878E88] font-medium">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-[#566246] animate-pulse" />
-              {hasCompletedSetup ? 'Profil activ • Salvare locală' : 'Mod Guest • Salvare locală'}
-            </span>
-            <span>Mișcă cursorul pentru armonii ♪</span>
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Profile Setup Modal */}
+      {/* Hero Section */}
+      <section className="relative sl-grid-bg border-b border-[#C9D3DC]/70">
+        {/* Soft atmospheric radial depth */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background:
+              'radial-gradient(ellipse 68% 58% at 78% 42%, rgba(143, 179, 200, 0.24) 0%, rgba(230, 235, 239, 0) 70%), radial-gradient(ellipse 55% 45% at 15% 12%, rgba(242, 245, 247, 0.85) 0%, rgba(230, 235, 239, 0) 68%)',
+          }}
+        />
+
+        <div className="relative z-10 mx-auto w-full max-w-[1160px] px-6 sm:px-10 pt-10 sm:pt-14 pb-12 sm:pb-16">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-10 items-center">
+            {/* Left Editorial Column */}
+            <div className="lg:col-span-6">
+              <h1 className="text-[clamp(2rem,3.85vw,3.4rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-[#2E3440]">
+                <span className="overflow-hidden block pb-[0.04em]">
+                  <span
+                    className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
+                    style={{ animationDelay: '160ms' }}
+                  >
+                    {isCachedAccount && firstName ? 'Duminica ta,' : 'Duminica,'}
+                  </span>
+                </span>
+                <span className="overflow-hidden block pb-[0.04em]">
+                  <span
+                    className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
+                    style={{ animationDelay: '250ms' }}
+                  >
+                    {isCachedAccount && firstName ? 'gata de cântat.' : 'pregătită'}
+                  </span>
+                </span>
+                {!isCachedAccount && (
+                  <span className="overflow-hidden block pb-[0.06em]">
+                    <span
+                      className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
+                      style={{ animationDelay: '340ms' }}
+                    >
+                      dintr&#8209;un singur loc.
+                    </span>
+                  </span>
+                )}
+              </h1>
+
+              <p
+                className={cn(
+                  'mt-6 text-[17px] sm:text-[18px] leading-[1.58] text-[#505B69] max-w-[44ch]',
+                  introLifting ? 'sl-hero-fade' : 'opacity-0'
+                )}
+                style={{ animationDelay: '410ms' }}
+              >
+                {isCachedAccount && firstName
+                  ? `Salut, ${firstName}. Programul tău este păstrat local și pregătit pentru repetiție, acorduri și modul Live.`
+                  : 'Programe, acorduri, idei audio și click pentru echipa de închinare — fără tabele împrăștiate.'}
+              </p>
+
+              {/* Action Row */}
+              <div
+                className={cn(
+                  'mt-8 flex flex-wrap items-center gap-3',
+                  introLifting ? 'sl-hero-fade' : 'opacity-0'
+                )}
+                style={{ animationDelay: '480ms' }}
+              >
+                {isCachedAccount && primaryOption && primaryOption.source !== 'preview' ? (
+                  <button
+                    type="button"
+                    onClick={() => handleOpenOption(primaryOption)}
+                    className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-6 rounded-xl bg-[#3A5A5E] hover:bg-[#2F4B4E] text-[#E6EBEF] text-[15px] font-bold shadow-[0_12px_28px_-8px_rgba(46,52,64,0.38)] transition-all hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E3440] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E6EBEF]"
+                  >
+                    <span>Deschide programul următor</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setIsCreateBoardOpen(true)}
+                    className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-6 rounded-xl bg-[#3A5A5E] hover:bg-[#2F4B4E] text-[#E6EBEF] text-[15px] font-bold shadow-[0_12px_28px_-8px_rgba(46,52,64,0.38)] transition-all hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E3440] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E6EBEF]"
+                  >
+                    <span>Creează primul program</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    isCachedAccount ? setIsCreateBoardOpen(true) : handleEnter()
+                  }
+                  className="inline-flex items-center gap-2 h-12 px-5 rounded-xl bg-transparent hover:bg-[#DCE3E8]/75 border border-[#C9D3DC] text-[#2E3440] text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5A5E]"
+                >
+                  <span>{isCachedAccount ? 'Tablă nouă' : 'Explorează Studio'}</span>
+                </button>
+              </div>
+
+              {/* Quiet contextual status note */}
+              <div
+                className={cn(
+                  'mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[#505B69]',
+                  introLifting ? 'sl-hero-fade' : 'opacity-0'
+                )}
+                style={{ animationDelay: '550ms' }}
+              >
+                {isCachedAccount ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-[#3A5A5E]" />
+                    <span>
+                      Cont salvat local
+                      {isPcoConnected
+                        ? ` · Planning Center conectat${orgName ? ` (${orgName})` : ''}`
+                        : ` · ${activeRoleLabel}`}
+                    </span>
+                  </span>
+                ) : (
+                  <span>Poți începe ca invitat. Datele se salvează automat local.</span>
+                )}
+              </div>
+            </div>
+
+            {/* Right Interactive Upcoming Setlist Card */}
+            <div className="lg:col-span-6">
+              {mounted && setlistOptions.length > 0 && (
+                <HeroSetlistCard
+                  options={setlistOptions}
+                  selectedIdx={selectedSetlistIdx}
+                  onSelectIdx={setSelectedSetlistIdx}
+                  onOpenSetlist={handleOpenOption}
+                  onOpenSong={handleOpenSong}
+                  onOpenLive={handleOpenLive}
+                  isSyncingPco={isSyncingPco}
+                  onRefreshPco={
+                    isPcoConnected ? () => syncUpcomingPcoPlan(true) : undefined
+                  }
+                  isCachedAccount={isCachedAccount}
+                  animateIn={introLifting}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive 3-Step Workflow Showcase (Pregătești / Prinzi ideile / Cânți) */}
+      <WorkflowShowcase rootRef={scrollRef} />
+
+      {/* Architectural Dark Band — Sync, Offline Cache & Export */}
+      <section id="sync" className="bg-[#2E3440] text-[#E6EBEF] border-y border-[#3A5A5E]/35">
+        <div className="mx-auto w-full max-w-[1160px] px-6 sm:px-10 py-16 sm:py-20">
+          <ScrollReveal rootRef={scrollRef}>
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12">
+              <h2 className="text-[clamp(1.75rem,3.4vw,2.6rem)] font-extrabold tracking-[-0.03em] leading-[1.1] max-w-[20ch] text-balance">
+                Construit pentru repetiție și scenă.
+              </h2>
+              <p className="text-[15px] leading-[1.6] text-[#B8C7D1] max-w-[42ch]">
+                Tot ce ai nevoie înainte de program rămâne rapid, coerent și disponibil inclusiv fără conexiune.
+              </p>
+            </div>
+          </ScrollReveal>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
+            <ScrollReveal rootRef={scrollRef} delayMs={0}>
+              <div className="h-full border-t border-[#8FB3C8]/30 pt-6 flex flex-col">
+                <CalendarCheck2 className="w-5 h-5 text-[#8FB3C8] mb-4" strokeWidth={1.8} />
+                <h3 className="text-[18px] font-bold tracking-[-0.015em] text-[#E6EBEF]">
+                  Planning Center
+                </h3>
+                <p className="mt-2 text-[14px] leading-[1.6] text-[#B8C7D1] flex-1">
+                  Importă planurile următoare, echipa și fișierele ChordPro direct în programul de duminică.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setIsPcoOpen(true)}
+                  className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#8FB3C8] hover:text-[#E6EBEF] transition-colors self-start focus-visible:outline-none focus-visible:underline"
+                >
+                  <span>{isPcoConnected ? 'Deschide planurile PCO' : 'Conectează Planning Center'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </ScrollReveal>
+
+            <ScrollReveal rootRef={scrollRef} delayMs={80}>
+              <div className="h-full border-t border-[#8FB3C8]/30 pt-6 flex flex-col">
+                <HardDriveDownload className="w-5 h-5 text-[#8FB3C8] mb-4" strokeWidth={1.8} />
+                <h3 className="text-[18px] font-bold tracking-[-0.015em] text-[#E6EBEF]">
+                  Cache inteligent local
+                </h3>
+                <p className="mt-2 text-[14px] leading-[1.6] text-[#B8C7D1] flex-1">
+                  Setlist-ul următor, tonalitățile și modificările tale se păstrează în browser pentru acces instant.
+                </p>
+                <span className="mt-5 text-[13px] font-medium text-[#B8C7D1]/80">
+                  {setlistOptions.length}{' '}
+                  {setlistOptions.length === 1 ? 'program disponibil' : 'programe disponibile'} acum
+                </span>
+              </div>
+            </ScrollReveal>
+
+            <ScrollReveal rootRef={scrollRef} delayMs={160}>
+              <div className="h-full border-t border-[#8FB3C8]/30 pt-6 flex flex-col">
+                <FileDown className="w-5 h-5 text-[#8FB3C8] mb-4" strokeWidth={1.8} />
+                <h3 className="text-[18px] font-bold tracking-[-0.015em] text-[#E6EBEF]">
+                  Export complet
+                </h3>
+                <p className="mt-2 text-[14px] leading-[1.6] text-[#B8C7D1] flex-1">
+                  Generează PDF pentru tablă, încarcă acorduri în PCO și exportă click track-ul WAV sau MP4.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => handleEnter()}
+                  className="mt-5 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#8FB3C8] hover:text-[#E6EBEF] transition-colors self-start focus-visible:outline-none focus-visible:underline"
+                >
+                  <span>Intră în Studio</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </ScrollReveal>
+          </div>
+        </div>
+      </section>
+
+      {/* Bold Closing CTA Row */}
+      <section className="bg-[#E6EBEF]">
+        <div className="mx-auto w-full max-w-[1160px] px-6 sm:px-10 py-14 sm:py-20">
+          <ScrollReveal rootRef={scrollRef}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-8 pb-12 border-b border-[#C9D3DC]">
+              <h2 className="text-[clamp(1.9rem,4vw,3rem)] font-extrabold tracking-[-0.032em] text-[#2E3440] leading-[1.08]">
+                Următorul program începe aici.
+              </h2>
+
+              <div className="flex flex-wrap items-center gap-3 shrink-0">
+                {!hasCompletedSetup && (
+                  <button
+                    type="button"
+                    onClick={() => setIsProfileOpen(true)}
+                    className="inline-flex items-center gap-2 h-12 px-5 rounded-xl bg-[#F2F5F7] hover:bg-white border border-[#C9D3DC] text-[#2E3440] text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3A5A5E]"
+                  >
+                    Configurează profilul
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setIsCreateBoardOpen(true)}
+                  className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-7 rounded-xl bg-[#3A5A5E] hover:bg-[#2F4B4E] text-[#E6EBEF] text-[15px] font-bold shadow-[0_12px_28px_-8px_rgba(46,52,64,0.34)] transition-all hover:-translate-y-0.5 active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2E3440] focus-visible:ring-offset-2 focus-visible:ring-offset-[#E6EBEF]"
+                >
+                  <span>Creează primul program</span>
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                </button>
+              </div>
+            </div>
+          </ScrollReveal>
+
+          <footer className="pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[12px] text-[#505B69]">
+            <div className="flex items-center gap-2">
+              <BrandMark className="w-5 h-5" />
+              <span className="font-semibold text-[#2E3440]">SetlistMaster</span>
+              <span>· Workspace pentru echipe de închinare</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-[#3A5A5E]" />
+              <span>
+                {isCachedAccount
+                  ? 'Sesiune salvată local'
+                  : 'Mod invitat · Salvare locală automată'}
+              </span>
+            </div>
+          </footer>
+        </div>
+      </section>
+
+      {/* Modals wired to real workspace state */}
       <ProfileHubModal
-        open={isCreatorOpen}
-        onOpenChange={setIsCreatorOpen}
-        onSaved={() => {
-          if (!hasCompletedSetup) {
-            handleEnter()
-          }
-        }}
+        open={isProfileOpen}
+        onOpenChange={setIsProfileOpen}
+        onOpenPcoDashboard={() => setIsPcoOpen(true)}
       />
 
-      {/* New Board Modal with optional Planning Center Setlist Auto-Import */}
       <CreateBoardModal
         open={isCreateBoardOpen}
         onOpenChange={setIsCreateBoardOpen}
         onCreated={() => handleEnter()}
+      />
+
+      <PlanningCenterDashboard
+        open={isPcoOpen}
+        onOpenChange={(open) => {
+          setIsPcoOpen(open)
+          if (!open && isPcoConnected) {
+            syncUpcomingPcoPlan(false)
+          }
+        }}
       />
     </div>
   )

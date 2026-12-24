@@ -115,9 +115,11 @@ export function DawTransportDock({
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
   }, [isDragging, containerRef])
 
@@ -195,14 +197,14 @@ export function DawTransportDock({
 
   return (
     <div
-      className="absolute top-3.5 left-1/2 z-30 pointer-events-auto select-none"
+      className="absolute top-3.5 left-1/2 z-30 pointer-events-auto select-none max-w-[calc(100%-16px)]"
       style={{
         transform: `translate3d(calc(-50% + ${offset.x}px), ${offset.y}px, 0)`,
       }}
     >
       <div
         className={cn(
-          'flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-2xl border backdrop-blur-2xl shadow-lg transition-shadow',
+          'flex items-center gap-1.5 sm:gap-2 px-2 py-1.5 rounded-2xl border backdrop-blur-2xl shadow-lg transition-shadow overflow-x-auto',
           isDragging && 'shadow-2xl ring-2 ring-[#1F1F1D]/25',
           isDarkSurface
             ? 'bg-[#1C1C1A]/94 border-[#2E2E2B] text-[#F2F1EC]'
@@ -224,7 +226,7 @@ export function DawTransportDock({
           }}
           onDoubleClick={() => setOffset({ x: 0, y: 0 })}
           title="Trage bara DAW oriunde pe tablă (dublu-click pentru recentrare)"
-          className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-grab active:cursor-grabbing"
+          className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-grab active:cursor-grabbing touch-none"
         >
           <GripVertical className="w-3.5 h-3.5" />
         </button>

@@ -736,7 +736,10 @@ export default function CanvasWrapper() {
           <SmartDock containerRef={wrapperRef} />
 
           {/* Bottom-Right Compact View / Shortcut Helper Pill */}
-          <div className="absolute bottom-6 right-5 z-30 flex items-center gap-1.5 pointer-events-auto">
+          <div
+            className="absolute right-5 z-30 flex items-center gap-1.5 pointer-events-auto"
+            style={{ bottom: 'calc(1.5rem + env(safe-area-inset-bottom, 0px))' }}
+          >
             {showShortcuts && (
               <div
                 className={cn(

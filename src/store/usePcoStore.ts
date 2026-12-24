@@ -135,7 +135,30 @@ export const usePcoStore = create<PcoState>()(
     }),
     {
       name: 'setlist-master-pco-storage',
-      partialize: (state) => ({ appId: state.appId, appSecret: state.appSecret }),
+      partialize: (state) => ({
+        appId: state.appId,
+        appSecret: state.appSecret,
+        serverConnected: state.serverConnected,
+        orgName: state.orgName,
+        serviceTypes: state.serviceTypes,
+        plans: state.plans.slice(0, 12),
+        currentPlanId: state.currentPlanId,
+        currentPlanItems: state.currentPlanItems.slice(0, 40).map((it) => ({
+          id: it.id,
+          songId: it.songId,
+          arrangementId: it.arrangementId,
+          title: it.title,
+          itemType: it.itemType,
+          length: it.length,
+          lengthSeconds: it.lengthSeconds,
+          sequence: it.sequence,
+          songKey: it.songKey,
+          bpm: it.bpm,
+          meter: it.meter,
+          author: it.author,
+          arrangementName: it.arrangementName,
+        })),
+      }),
     }
   )
 )

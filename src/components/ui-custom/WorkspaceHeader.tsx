@@ -59,6 +59,7 @@ import { uploadToPco } from '@/lib/pcoApi'
 
 export function WorkspaceHeader() {
   const {
+    hasEnteredStudio,
     mode,
     setMode,
     isLeftPanelOpen,
@@ -99,7 +100,7 @@ export function WorkspaceHeader() {
   const isPcoConnected = serverConnected || !!(appId && appSecret)
   const { name: profileName, role: profileRole } = useProfileStore()
 
-  if (mode === 'LIVE') {
+  if (mode === 'LIVE' || !hasEnteredStudio) {
     return null
   }
 
@@ -246,14 +247,17 @@ export function WorkspaceHeader() {
   }
 
   return (
-    <header className="flex flex-col w-full bg-[#FDFCFA]/95 backdrop-blur-xl border-b border-[#DFDDD5] z-30 flex-shrink-0">
+    <header
+      className="flex flex-col w-full bg-[#FDFCFA]/95 backdrop-blur-xl border-b border-[#DFDDD5] z-30 flex-shrink-0"
+      style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
+    >
       {/* Row 1: Utility & Breadcrumb Bar */}
-      <div className="flex items-center justify-between px-4 h-12 border-b border-[#EAE8E1]">
-        <div className="flex items-center gap-2.5 text-sm">
+      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 h-12 border-b border-[#EAE8E1] overflow-hidden">
+        <div className="flex items-center gap-2 text-sm min-w-0 flex-1 overflow-hidden">
           <button
             onClick={toggleLeftPanel}
             className={cn(
-              'p-2 rounded-xl transition-all active:scale-95',
+              'p-2 rounded-xl transition-all active:scale-95 flex-shrink-0',
               isLeftPanelOpen
                 ? 'bg-[#ECE9E2] text-[#1F1F1D]'
                 : 'text-[#706E67] hover:bg-[#F0EDE6] hover:text-[#1A1A18]'
@@ -266,29 +270,29 @@ export function WorkspaceHeader() {
           {/* Brand Emblem */}
           <button
             onClick={showWelcome}
-            className="flex items-center gap-2 px-2 py-1 rounded-xl hover:bg-[#F0EDE6] transition-colors group"
+            className="flex items-center gap-2 px-1.5 sm:px-2 py-1 rounded-xl hover:bg-[#F0EDE6] transition-colors group flex-shrink-0"
             title="Înapoi la ecranul de bun venit"
           >
             <span className="w-6 h-6 rounded-lg bg-[#1F1F1D] text-[#FAF9F6] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
               <Music className="w-3.5 h-3.5" />
             </span>
-            <span className="font-extrabold text-xs tracking-tight text-[#1A1A18] hidden md:inline">
+            <span className="font-extrabold text-xs tracking-tight text-[#1A1A18] hidden lg:inline">
               SetlistMaster
             </span>
           </button>
 
-          <div className="h-4 w-px bg-[#DFDDD5] hidden sm:block" />
+          <div className="h-4 w-px bg-[#DFDDD5] hidden sm:block flex-shrink-0" />
 
           {/* Breadcrumb */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#706E67]">
-            <Folder className="w-3.5 h-3.5 text-[#5C5A54]" />
-            <span>{parentFolderName}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8]" />
-            <span className="text-[#1A1A18]">{parentSetlistName}</span>
+          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#706E67] min-w-0 overflow-hidden whitespace-nowrap">
+            <Folder className="w-3.5 h-3.5 text-[#5C5A54] hidden md:block flex-shrink-0" />
+            <span className="hidden md:inline flex-shrink-0">{parentFolderName}</span>
+            <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8] hidden md:block flex-shrink-0" />
+            <span className="text-[#1A1A18] truncate max-w-[140px] lg:max-w-none">{parentSetlistName}</span>
             {currentSong && !currentBoard && (
               <>
-                <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8]" />
-                <span className="text-[#354659] font-bold truncate max-w-[200px]">
+                <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8] hidden lg:block flex-shrink-0" />
+                <span className="hidden lg:inline text-[#354659] font-bold truncate max-w-[200px]">
                   {currentSong.title}
                 </span>
               </>
@@ -297,7 +301,7 @@ export function WorkspaceHeader() {
         </div>
 
         {/* Right Utility Controls */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
           {/* Zoom Pill */}
           <div className="flex items-center bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
             <button
@@ -324,7 +328,7 @@ export function WorkspaceHeader() {
           </div>
 
           {/* Undo / Redo */}
-          <div className="hidden md:flex items-center gap-0.5 bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
+          <div className="hidden lg:flex items-center gap-0.5 bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
             <button
               onClick={undo}
               disabled={past.length === 0}
@@ -354,16 +358,19 @@ export function WorkspaceHeader() {
           </div>
 
           {/* Autosave status */}
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F4F2EC] border border-[#DFDDD5] text-[11px] font-semibold">
+          <div
+            className="hidden sm:flex items-center gap-1.5 px-2 lg:px-2.5 py-1 rounded-full bg-[#F4F2EC] border border-[#DFDDD5] text-[11px] font-semibold"
+            title={autosaveStatus === 'saving' ? 'Se salvează...' : 'Salvat'}
+          >
             {autosaveStatus === 'saving' ? (
               <>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#8E7334] animate-pulse" />
-                <span className="text-[#706E67]">Se salvează...</span>
+                <span className="hidden lg:inline text-[#706E67]">Se salvează...</span>
               </>
             ) : (
               <>
                 <span className="w-1.5 h-1.5 rounded-full bg-[#556654]" />
-                <span className="text-[#5C5A54]">Salvat</span>
+                <span className="hidden lg:inline text-[#5C5A54]">Salvat</span>
               </>
             )}
           </div>
@@ -407,7 +414,7 @@ export function WorkspaceHeader() {
       />
 
       {/* Row 2: Mode, Active Board Title & Primary Export Actions */}
-      <div className="flex items-center px-4 h-16 gap-3">
+      <div className="flex items-center px-3 sm:px-4 h-16 gap-2 sm:gap-3 overflow-hidden">
         <div className="flex-1 flex items-center gap-2">
           <SegmentedControl
             options={[
@@ -511,8 +518,8 @@ export function WorkspaceHeader() {
         </div>
 
         {/* Center Title & Editable Subtitle */}
-        <div className="flex flex-col items-center justify-center min-w-0">
-          <h1 className="text-lg sm:text-xl font-extrabold font-heading text-[#2F312E] tracking-tight truncate max-w-[340px]">
+        <div className="flex flex-col items-center justify-center min-w-0 shrink">
+          <h1 className="text-base sm:text-lg lg:text-xl font-extrabold font-heading text-[#2F312E] tracking-tight truncate max-w-[200px] sm:max-w-[260px] lg:max-w-[340px]">
             {currentBoard
               ? currentBoard.name
               : currentSetlist
@@ -737,7 +744,7 @@ export function WorkspaceHeader() {
             </Dialog>
           </div>
 
-          <div className="sm:hidden">
+          <div className="lg:hidden">
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -784,13 +791,13 @@ export function WorkspaceHeader() {
                   <CalendarCheck2 className="w-4 h-4 mr-2" /> Planning Center (PCO)
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="h-10 font-semibold text-xs rounded-xl"
+                  className="sm:hidden h-10 font-semibold text-xs rounded-xl"
                   onSelect={() => setIsShareOpen(true)}
                 >
                   <Share2 className="w-4 h-4 mr-2" /> Partajează
                 </DropdownMenuItem>
                 <DropdownMenuItem
-                  className="h-10 font-semibold text-xs rounded-xl text-[#E85A3C]"
+                  className="sm:hidden h-10 font-semibold text-xs rounded-xl text-[#E85A3C]"
                   onSelect={() => setIsExportOpen(true)}
                 >
                   <Download className="w-4 h-4 mr-2" /> Export PDF

@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 
 export function FormatSidebar() {
-  const { mode, isRightPanelOpen, currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
+  const { mode, isRightPanelOpen, setRightPanelOpen, currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
   const {
     layers: allLayers,
     selectedLayerIds,
@@ -90,7 +90,13 @@ export function FormatSidebar() {
   }
 
   return (
-    <aside className="w-[272px] bg-[#ECE9E2] border-l border-[#DFDDD5] flex-shrink-0 h-full flex flex-col text-[#1A1A18] select-none transition-all duration-200">
+    <>
+      <div
+        className="lg:hidden absolute inset-0 z-30 bg-[#1A1A18]/20 backdrop-blur-[1px]"
+        onClick={() => setRightPanelOpen(false)}
+        aria-hidden="true"
+      />
+      <aside className="absolute lg:static inset-y-0 right-0 z-40 w-[272px] max-w-[85vw] bg-[#ECE9E2] border-l border-[#DFDDD5] flex-shrink-0 h-full flex flex-col text-[#1A1A18] select-none shadow-2xl lg:shadow-none transition-all duration-200">
       {/* Segmented Tab Switcher */}
       <div className="p-3 border-b border-[#DFDDD5] flex-shrink-0">
         <div className="grid grid-cols-2 bg-[#E2DFD7] p-1 rounded-2xl gap-1">
@@ -257,5 +263,6 @@ export function FormatSidebar() {
         )}
       </div>
     </aside>
+    </>
   )
 }

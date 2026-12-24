@@ -110,9 +110,11 @@ export function CanvasSetlistWidget({
     }
     window.addEventListener('pointermove', onMove)
     window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
     return () => {
       window.removeEventListener('pointermove', onMove)
       window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
     }
   }, [isDraggingCard, boardId, containerRef, setPosition])
 
@@ -349,7 +351,7 @@ export function CanvasSetlistWidget({
 
   return (
     <div
-      className="absolute z-30 pointer-events-auto select-none"
+      className="absolute z-30 pointer-events-auto select-none max-w-[calc(100%-24px)]"
       style={{
         left: `${widget.position.x}px`,
         top: `${widget.position.y}px`,
@@ -381,7 +383,7 @@ export function CanvasSetlistWidget({
           }}
           className={cn(
             'flex items-center justify-between gap-2 px-3 py-2.5 border-b',
-            !widget.locked && 'cursor-grab active:cursor-grabbing',
+            !widget.locked && 'cursor-grab active:cursor-grabbing touch-none',
             isDarkSurface
               ? 'bg-[#242421]/95 border-[#2E2E2B]'
               : 'bg-[#F4F2EC]/95 border-[#E5E3DC]'
