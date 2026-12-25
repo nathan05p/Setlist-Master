@@ -288,42 +288,228 @@
 }
 
 /* ================================================================
-   Landing Page System — Architectural Slate, Stage Teal & Glacial Blue
-   Palette: #2E3440 | #3A5A5E | #8FB3C8 | #E6EBEF | #2A2A2A
+   Landing Page System — Studio Monochrome & Warm Stone
+   Unified with Canvas Board: Alabaster | Obsidian | Slate | Brass | Olive
    ================================================================ */
 .sl-landing {
-  --sl-slate: #2E3440;
-  --sl-teal: #3A5A5E;
-  --sl-teal-hover: #2F4B4E;
-  --sl-blue: #8FB3C8;
-  --sl-blue-soft: rgba(143, 179, 200, 0.22);
-  --sl-mist: #E6EBEF;
-  --sl-mist-light: #F2F5F7;
-  --sl-mist-border: #C9D3DC;
-  --sl-obsidian: #2A2A2A;
-  --sl-obsidian-soft: #333537;
-  --sl-ink-muted: #505B69;
-  color: var(--sl-slate);
-  background-color: var(--sl-mist);
+  /* Core Studio Board Surfaces */
+  --sl-obsidian: #1F1F1D;
+  --sl-ink: #1A1A18;
+  --sl-ink-dark: #141413;
+  --sl-alabaster: #F5F4F0;
+  --sl-card: #FAF9F6;
+  --sl-stone: #ECE9E2;
+  --sl-border: #DFDDD5;
+  --sl-muted: #6C6961;
+
+  /* Cohesive Muted Accents from Canvas Board */
+  --sl-slate: #354659;
+  --sl-slate-soft: #8BA5BE;
+  --sl-slate-ice: #EFF1F4;
+  --sl-brass: #8E7334;
+  --sl-brass-soft: #D9CCA8;
+  --sl-olive: #3E463D;
+  --sl-sage: #8A9688;
+
+  /* Semantic aliases */
+  --sl-paper: var(--sl-alabaster);
+  --sl-deep-teal: var(--sl-obsidian);
+  --sl-teal: var(--sl-slate);
+  --sl-mint: var(--sl-stone);
+
+  color: var(--sl-ink);
+  background-color: var(--sl-alabaster);
+  font-family: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 .sl-landing ::selection {
-  background-color: #3A5A5E;
-  color: #E6EBEF;
+  background-color: #354659;
+  color: #FAF9F6;
 }
 
 .sl-landing::-webkit-scrollbar {
-  width: 8px;
+  width: 6px;
 }
 .sl-landing::-webkit-scrollbar-track {
-  background: #DCE3E8;
+  background: transparent;
 }
 .sl-landing::-webkit-scrollbar-thumb {
-  background: rgba(46, 52, 64, 0.32);
+  background: rgba(31, 31, 29, 0.24);
   border-radius: 9999px;
 }
 .sl-landing::-webkit-scrollbar-thumb:hover {
-  background: rgba(58, 90, 94, 0.62);
+  background: #354659;
+}
+
+/* Crisp Bold Minimalist Typography Helpers */
+.sl-font-editorial {
+  font-family: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.03;
+}
+
+.sl-font-italic {
+  font-family: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 800;
+  font-style: normal;
+}
+
+.sl-font-tech {
+  font-family: var(--font-jakarta), var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+/* Adaptive Glass Pill Nav — Obsidian Dark & Alabaster Light */
+.sl-pill-nav-dark {
+  background: rgba(250, 249, 246, 0.08);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(250, 249, 246, 0.14);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.45);
+}
+
+.sl-pill-nav-light {
+  background: rgba(250, 249, 246, 0.88);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid #DFDDD5;
+  box-shadow: 0 10px 28px -14px rgba(26, 26, 24, 0.16);
+}
+
+/* Minimal Slate-Brass Underline Hover */
+.sl-thermal-link {
+  position: relative;
+}
+.sl-thermal-link::after {
+  content: "";
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 4px;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.65;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.sl-thermal-link:hover::after,
+.sl-thermal-link[data-active="true"]::after {
+  transform: scaleX(1);
+}
+
+.sl-thermal-underline-static {
+  position: relative;
+  display: inline-block;
+}
+.sl-thermal-underline-static::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -2px;
+  height: 2px;
+  background: #8BA5BE;
+}
+
+/* Polpharma Organic Refracting Glass Orb (Hero) */
+@keyframes sl-orb-breathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-12px, 14px, 0) scale(1.06);
+  }
+}
+
+@keyframes sl-orb-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+.sl-glass-orb {
+  animation: sl-orb-breathe 14s ease-in-out infinite;
+}
+
+.sl-glass-orb-ring {
+  animation: sl-orb-spin 36s linear infinite;
+}
+
+/* Truus Floating Sticker Gently Bob */
+@keyframes sl-sticker-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--sl-rot, -3deg));
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) rotate(calc(var(--sl-rot, -3deg) + 1.8deg));
+  }
+}
+
+.sl-sticker {
+  animation: sl-sticker-float 5.8s ease-in-out infinite;
+  transition: transform 0.38s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.28s ease;
+}
+.sl-sticker:hover {
+  animation-play-state: paused;
+  transform: translate3d(0, -8px, 0) scale(1.07) rotate(0deg);
+}
+
+/* Truus Elastic Fanned Cards */
+.sl-fan-card {
+  transition: transform 0.55s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.35s ease,
+    z-index 0s;
+}
+
+/* Truus 2-Column Vertical Infinite Marquee */
+@keyframes sl-marquee-up {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+@keyframes sl-marquee-down {
+  0% {
+    transform: translate3d(0, -50%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.sl-marquee-up {
+  animation: sl-marquee-up 24s linear infinite;
+}
+.sl-marquee-down {
+  animation: sl-marquee-down 28s linear infinite;
+}
+.sl-marquee-wrap:hover .sl-marquee-up,
+.sl-marquee-wrap:hover .sl-marquee-down {
+  animation-play-state: paused;
+}
+
+/* Hand-drawn SVG Swoosh reveal */
+@keyframes sl-draw-swoosh {
+  from {
+    stroke-dashoffset: 340;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.sl-swoosh-path {
+  stroke-dasharray: 340;
+  stroke-dashoffset: 340;
+  animation: sl-draw-swoosh 0.95s cubic-bezier(0.16, 1, 0.3, 1) 0.55s forwards;
 }
 
 /* Hero Masked Typography Reveal (exponential ease-out) */
@@ -353,12 +539,10 @@
   0% {
     transform: translate3d(0, 28px, 0) scale(0.97);
     opacity: 0;
-    clip-path: inset(6% 0 0 0 round 22px);
   }
   100% {
     transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
-    clip-path: inset(0 0 0 0 round 22px);
   }
 }
 
@@ -379,7 +563,7 @@
     opacity: 0.9;
   }
   30% {
-    transform: scale(1.65);
+    transform: scale(1.75);
     opacity: 0.15;
   }
   100% {
@@ -467,7 +651,7 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(230, 235, 239, 0.24) 50%,
+    rgba(255, 255, 255, 0.28) 50%,
     transparent 100%
   );
   transform: translateX(-140%) skewX(-18deg);
@@ -480,7 +664,7 @@
 /* Scroll-linked editorial reveal */
 .sl-reveal {
   opacity: 0;
-  transform: translate3d(0, 22px, 0);
+  transform: translate3d(0, 24px, 0);
   transition: opacity 0.72s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.72s cubic-bezier(0.16, 1, 0.3, 1);
 }
@@ -492,94 +676,188 @@
 /* Architectural hairline grid texture (subtle) */
 .sl-grid-bg {
   background-image:
-    linear-gradient(to right, rgba(46, 52, 64, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(46, 52, 64, 0.045) 1px, transparent 1px);
-  background-size: 56px 56px;
+    linear-gradient(to right, rgba(198, 236, 235, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(198, 236, 235, 0.055) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.sl-grid-paper {
+  background-image:
+    linear-gradient(to right, rgba(17, 13, 25, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 13, 25, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
 }
 
 /* ================================================================
-   Landing Entrance Curtain — "Opening Downbeat"
+   Landing Entrance — "Stem Bounce -> Master Print"
    ================================================================ */
-@keyframes sl-intro-bar {
+@keyframes sl-studio-glow-in {
   0% {
-    transform: scaleY(0.28);
-    opacity: 0.45;
-  }
-  30% {
-    transform: scaleY(1.12);
-    opacity: 1;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.84);
   }
   65% {
-    transform: scaleY(0.62);
-    opacity: 0.85;
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.03);
   }
   100% {
-    transform: scaleY(0.9);
-    opacity: 1;
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(1.06);
   }
 }
 
-@keyframes sl-intro-word {
+@keyframes sl-brackets-in {
   0% {
-    transform: translate3d(0, 105%, 0);
     opacity: 0;
+    transform: scale(1.018);
   }
   100% {
-    transform: translate3d(0, 0, 0);
     opacity: 1;
+    transform: scale(1);
   }
 }
 
-@keyframes sl-intro-line {
+/* Audio stem lanes converge vertically from separated lanes onto the center bus */
+@keyframes sl-stem-converge {
   0% {
-    transform: scaleX(0);
-    opacity: 0.8;
+    opacity: 0;
+    transform: translate3d(0, var(--stem-y, 0px), 0) scaleY(1.25);
+  }
+  28% {
+    opacity: 0.9;
+    transform: translate3d(0, var(--stem-y, 0px), 0) scaleY(1);
+  }
+  84% {
+    opacity: 0.55;
+    transform: translate3d(0, 0, 0) scaleY(0.32);
   }
   100% {
-    transform: scaleX(1);
-    opacity: 1;
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scaleY(0.1);
   }
 }
 
-@keyframes sl-intro-beat-pop {
+/* Ghost typographic stem planes pull together into one locked master wordmark */
+@keyframes sl-wordmark-stem-sum {
   0% {
-    transform: scale(0.6);
+    opacity: 0;
+    transform: translate3d(0, var(--stem-y, 0px), 0) scale(var(--stem-scale, 1.02));
+    filter: blur(4px);
+    letter-spacing: 0.04em;
+  }
+  28% {
+    opacity: 0.85;
+    transform: translate3d(0, var(--stem-y, 0px), 0) scale(var(--stem-scale, 1.02));
+    filter: blur(1.5px);
+    letter-spacing: 0.02em;
+  }
+  88% {
+    opacity: 0.45;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+    letter-spacing: -0.042em;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+    letter-spacing: -0.042em;
+  }
+}
+
+/* Solid master wordmark crystallizes smoothly from soft blur & open tracking */
+@keyframes sl-wordmark-master-in {
+  0% {
+    opacity: 0;
+    transform: scale(1.045);
+    filter: blur(10px);
+    letter-spacing: 0.055em;
+  }
+  42% {
+    opacity: 0.5;
+    transform: scale(1.018);
+    filter: blur(3px);
+    letter-spacing: -0.015em;
+  }
+  78% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+    letter-spacing: -0.042em;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+    letter-spacing: -0.042em;
+  }
+}
+
+@keyframes sl-bus-lock {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0.18);
+  }
+  38% {
+    opacity: 0.95;
+    transform: translateY(-50%) scaleX(0.92);
+  }
+  100% {
     opacity: 0.25;
+    transform: translateY(-50%) scaleX(1);
+  }
+}
+
+@keyframes sl-studio-center-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(1.022);
+    filter: blur(3px);
+  }
+}
+
+@keyframes sl-seam-pulse {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scaleX(0.35);
   }
   40% {
-    transform: scale(1.25);
     opacity: 1;
-  }
-  100% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-}
-
-@keyframes sl-intro-fadeout {
-  0% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: translateY(-50%) scaleX(1);
   }
   100% {
     opacity: 0;
-    transform: translate3d(0, -18px, 0);
+    transform: translateY(-50%) scaleX(1.05);
   }
 }
 
-@keyframes sl-curtain-lift {
+@keyframes sl-gate-up {
   0% {
     transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translate3d(0, -104%, 0);
+    transform: translate3d(0, -102%, 0);
+  }
+}
+
+@keyframes sl-gate-down {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 102%, 0);
   }
 }
 
 @keyframes sl-nav-drop {
   0% {
     opacity: 0;
-    transform: translate3d(0, -14px, 0);
+    transform: translate3d(0, -12px, 0);
   }
   100% {
     opacity: 1;
@@ -587,36 +865,55 @@
   }
 }
 
-.sl-intro-bar {
-  transform-origin: center bottom;
-  animation: sl-intro-bar 0.56s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.sl-intro-word {
+.sl-studio-glow {
   opacity: 0;
-  animation: sl-intro-word 0.58s cubic-bezier(0.16, 1, 0.3, 1) 0.12s forwards;
+  animation: sl-studio-glow-in 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.sl-intro-line {
-  transform-origin: left center;
-  animation: sl-intro-line 0.62s cubic-bezier(0.65, 0, 0.35, 1) 0.08s forwards;
+.sl-brackets {
+  opacity: 0;
+  animation: sl-brackets-in 0.75s cubic-bezier(0.16, 1, 0.3, 1) 0.04s forwards;
 }
 
-.sl-intro-beat {
-  opacity: 0.25;
-  animation: sl-intro-beat-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+.sl-stem-lane {
+  opacity: 0;
+  animation: sl-stem-converge 0.98s cubic-bezier(0.62, 0, 0.2, 1) forwards;
 }
 
-.sl-intro-content-exit {
-  animation: sl-intro-fadeout 0.26s cubic-bezier(0.4, 0, 1, 1) forwards;
+.sl-wordmark-stem {
+  opacity: 0;
+  animation: sl-wordmark-stem-sum 0.96s cubic-bezier(0.62, 0, 0.2, 1) forwards;
 }
 
-.sl-curtain-primary.sl-curtain-exit {
-  animation: sl-curtain-lift 0.72s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+.sl-wordmark-master {
+  opacity: 0;
+  animation: sl-wordmark-master-in 1.18s cubic-bezier(0.22, 1, 0.36, 1) 0.14s forwards;
 }
 
-.sl-curtain-secondary.sl-curtain-exit {
-  animation: sl-curtain-lift 0.76s cubic-bezier(0.76, 0, 0.24, 1) 0.08s forwards;
+.sl-wordmark-master-locked {
+  opacity: 1;
+  filter: blur(0px);
+  letter-spacing: -0.042em;
+}
+
+.sl-bus-lock-flash {
+  animation: sl-bus-lock 0.48s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-studio-center-exit {
+  animation: sl-studio-center-out 0.38s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.sl-seam-flash {
+  animation: sl-seam-pulse 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sl-gate-top-exit {
+  animation: sl-gate-up 0.72s cubic-bezier(0.76, 0, 0.24, 1) 0.14s forwards;
+}
+
+.sl-gate-bottom-exit {
+  animation: sl-gate-down 0.72s cubic-bezier(0.76, 0, 0.24, 1) 0.14s forwards;
 }
 
 .sl-nav-drop {
@@ -628,9 +925,16 @@
   .sl-intro-overlay {
     display: none !important;
   }
-  .sl-nav-drop {
+  .sl-nav-drop,
+  .sl-glass-orb,
+  .sl-glass-orb-ring,
+  .sl-sticker,
+  .sl-marquee-up,
+  .sl-marquee-down,
+  .sl-swoosh-path {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
+    stroke-dashoffset: 0 !important;
   }
 }

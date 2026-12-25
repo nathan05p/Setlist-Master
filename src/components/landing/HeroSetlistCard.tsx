@@ -97,8 +97,8 @@ export function HeroSetlistCard({
     const px = (e.clientX - rect.left) / rect.width
     const py = (e.clientY - rect.top) / rect.height
     setTilt({
-      rx: (0.5 - py) * 5.2,
-      ry: (px - 0.5) * 6.2,
+      rx: (0.5 - py) * 4.5,
+      ry: (px - 0.5) * 5.5,
       gx: px * 100,
       gy: py * 100,
       hovering: true,
@@ -116,25 +116,36 @@ export function HeroSetlistCard({
   return (
     <div
       className={cn(
-        'relative w-full max-w-[500px] lg:ml-auto',
+        'relative w-full max-w-[520px] lg:ml-auto',
         animateIn ? 'sl-card-rise' : 'opacity-0'
       )}
       style={{
-        animationDelay: '260ms',
-        perspective: '1100px',
+        animationDelay: '240ms',
+        perspective: '1200px',
       }}
     >
       {/* Subtle architectural offset backing frame */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -bottom-3 -right-3 inset-x-3 top-3 rounded-[24px] border border-[#3A5A5E]/25 bg-[#3A5A5E]/[0.06]"
+        className="pointer-events-none absolute -bottom-3 -right-3 inset-x-3 top-3 rounded-[26px] border border-[#FAF9F6]/12 bg-[#354659]/20"
       />
 
+      {/* Minimal Floating Sticker Tag */}
+      <div
+        aria-hidden="true"
+        className="sl-sticker hidden sm:inline-flex items-center gap-1.5 absolute -top-3.5 right-6 z-20 px-3 py-1 rounded-full bg-[#FAF9F6] text-[#1F1F1D] text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#DFDDD5] shadow-md"
+        style={{ ['--sl-rot' as string]: '3deg' }}
+      >
+        <span className="w-1.5 h-1.5 rounded-full bg-[#8E7334]" />
+        Live Ready
+      </div>
+
+      {/* Main Card: Dark Studio Canvas Aesthetic */}
       <div
         ref={cardRef}
         onMouseMove={handleMouseMove}
         onMouseLeave={handleMouseLeave}
-        className="relative rounded-[22px] bg-[#2A2A2A] text-[#E6EBEF] border border-[#8FB3C8]/18 overflow-hidden shadow-[0_28px_64px_-18px_rgba(46,52,64,0.42),0_8px_24px_-8px_rgba(46,52,64,0.28)]"
+        className="relative rounded-[24px] bg-[#1A1A18] text-[#FAF9F6] border border-[#FAF9F6]/14 overflow-hidden shadow-[0_30px_70px_-18px_rgba(0,0,0,0.65)]"
         style={{
           transform: tilt.hovering
             ? `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`
@@ -145,26 +156,26 @@ export function HeroSetlistCard({
           transformStyle: 'preserve-3d',
         }}
       >
-        {/* Specular light tracking cursor */}
+        {/* Subtle cursor-tracking specular sheen */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 transition-opacity duration-500"
           style={{
             opacity: tilt.hovering ? 1 : 0,
-            background: `radial-gradient(380px circle at ${tilt.gx}% ${tilt.gy}%, rgba(143, 179, 200, 0.14), transparent 62%)`,
+            background: `radial-gradient(360px circle at ${tilt.gx}% ${tilt.gy}%, rgba(139, 165, 190, 0.14), transparent 62%)`,
           }}
         />
 
         {/* Card Header */}
-        <div className="relative z-10 px-6 sm:px-7 pt-6 pb-4 border-b border-[#8FB3C8]/16">
-          <div className="flex items-center justify-between gap-3 mb-2.5">
-            <span className="inline-flex items-center gap-2 text-[11px] font-semibold text-[#8FB3C8]">
+        <div className="relative z-10 px-6 sm:px-7 pt-6 pb-4 border-b border-white/[0.09]">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#8BA5BE]">
               <span
                 className={cn(
-                  'w-2 h-2 rounded-full',
+                  'w-1.5 h-1.5 rounded-full',
                   activeOption.source === 'pco' || isCachedAccount
-                    ? 'bg-[#8FB3C8]'
-                    : 'bg-[#8FB3C8]/65'
+                    ? 'bg-[#9BB099]'
+                    : 'bg-[#D9CCA8]'
                 )}
               />
               {activeOption.sourceBadge}
@@ -177,23 +188,23 @@ export function HeroSetlistCard({
                   onClick={onRefreshPco}
                   disabled={isSyncingPco}
                   title="Sincronizează cu Planning Center"
-                  className="p-1.5 rounded-lg text-[#B5C6D1] hover:text-[#E6EBEF] hover:bg-[#3A5A5E]/50 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB3C8]"
+                  className="p-1.5 rounded-full text-[#C8C5BA] hover:text-[#FAF9F6] hover:bg-white/10 transition-colors"
                 >
                   <RefreshCw className={cn('w-3.5 h-3.5', isSyncingPco && 'animate-spin')} />
                 </button>
               )}
-              <span className="text-[11px] font-mono tabular-nums text-[#B5C6D1]">
-                {activeOption.songs.length} {activeOption.songs.length === 1 ? 'piesă' : 'piese'}
+              <span className="text-[11px] font-mono tabular-nums text-[#A5A29A]">
+                {activeOption.songs.length}{' '}
+                {activeOption.songs.length === 1 ? 'piesă' : 'piese'}
               </span>
             </div>
           </div>
 
-          <h2 className="text-[22px] sm:text-[24px] font-bold tracking-[-0.02em] text-[#E6EBEF] leading-tight">
+          <h2 className="text-[22px] sm:text-[24px] font-extrabold tracking-[-0.025em] text-[#FAF9F6] leading-tight">
             {activeOption.label}
           </h2>
-          <p className="text-[13px] text-[#B5C6D1] mt-1">{activeOption.subtitle}</p>
+          <p className="text-[12.5px] text-[#A5A29A] mt-1">{activeOption.subtitle}</p>
 
-          {/* Switcher if user has multiple cached setlists */}
           {hasMultiple && (
             <div className="flex items-center gap-1.5 mt-4 overflow-x-auto pb-0.5">
               {options.map((opt, idx) => {
@@ -204,10 +215,10 @@ export function HeroSetlistCard({
                     type="button"
                     onClick={() => onSelectIdx(idx)}
                     className={cn(
-                      'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB3C8]',
+                      'shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all',
                       active
-                        ? 'bg-[#3A5A5E] text-[#E6EBEF]'
-                        : 'bg-white/[0.06] text-[#B5C6D1] hover:bg-white/[0.11] hover:text-[#E6EBEF]'
+                        ? 'bg-[#FAF9F6] text-[#1F1F1D]'
+                        : 'bg-white/[0.07] text-[#C8C5BA] hover:bg-white/[0.14] hover:text-[#FAF9F6]'
                     )}
                   >
                     {opt.label}
@@ -221,7 +232,7 @@ export function HeroSetlistCard({
         {/* Song Rows */}
         <ul
           key={activeOption.id}
-          className="relative z-10 divide-y divide-[#8FB3C8]/12"
+          className="relative z-10 divide-y divide-white/[0.07]"
           aria-label="Ordinea pieselor din program"
         >
           {activeOption.songs.map((song, idx) => {
@@ -234,7 +245,7 @@ export function HeroSetlistCard({
               <li
                 key={song.id}
                 className={animateIn ? 'sl-row-stagger' : 'opacity-0'}
-                style={{ animationDelay: `${380 + idx * 75}ms` }}
+                style={{ animationDelay: `${340 + idx * 70}ms` }}
               >
                 <div
                   role="button"
@@ -247,20 +258,20 @@ export function HeroSetlistCard({
                     }
                   }}
                   className={cn(
-                    'w-full px-5 sm:px-7 py-4 flex items-center justify-between gap-2.5 sm:gap-4 text-left transition-colors cursor-pointer group focus-visible:outline-none focus-visible:bg-[#3A5A5E]/30',
-                    isExpanded ? 'bg-[#3A5A5E]/22' : 'hover:bg-white/[0.04]'
+                    'w-full px-5 sm:px-7 py-4 flex items-center justify-between gap-3 text-left transition-colors cursor-pointer group',
+                    isExpanded ? 'bg-[#354659]/25' : 'hover:bg-white/[0.035]'
                   )}
                 >
-                  <div className="flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
-                    <span className="font-mono text-[11px] tabular-nums text-[#8FB3C8]/75 w-4 shrink-0 mt-0.5 sm:mt-0">
-                      {idx + 1}
+                  <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
+                    <span className="font-mono text-[11px] tabular-nums text-[#8A9688] w-5 shrink-0 mt-0.5 sm:mt-0">
+                      0{idx + 1}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[14px] sm:text-[15px] font-semibold text-[#E6EBEF] leading-snug sm:truncate group-hover:text-white transition-colors">
+                      <p className="text-[14.5px] font-bold text-[#FAF9F6] leading-snug sm:truncate group-hover:text-white transition-colors">
                         {song.title}
                       </p>
                       {(song.note || song.meter) && (
-                        <p className="text-[11px] text-[#B5C6D1] mt-0.5 truncate">
+                        <p className="text-[11px] text-[#A5A29A] mt-0.5 truncate">
                           {song.note ? `${song.note} · ` : ''}
                           {song.meter}
                         </p>
@@ -270,7 +281,7 @@ export function HeroSetlistCard({
 
                   <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                     {/* Prominent Musical Key */}
-                    <span className="font-mono text-[20px] sm:text-[22px] font-bold leading-none text-[#8FB3C8] min-w-[1.6ch] sm:min-w-[2.2ch] text-right tabular-nums">
+                    <span className="font-mono text-[20px] sm:text-[22px] font-bold leading-none text-[#8BA5BE] min-w-[1.6ch] sm:min-w-[2.1ch] text-right tabular-nums">
                       {song.key}
                     </span>
 
@@ -287,17 +298,17 @@ export function HeroSetlistCard({
                           : 'Tempo nesetat'
                       }
                       className={cn(
-                        'flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1.5 rounded-lg border transition-all min-w-[68px] sm:min-w-[82px] justify-between focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB3C8]',
+                        'flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 rounded-full border transition-all min-w-[68px] sm:min-w-[82px] justify-between',
                         isPlaying
-                          ? 'bg-[#3A5A5E] border-[#8FB3C8]/55 text-[#E6EBEF]'
-                          : 'bg-white/[0.04] border-white/[0.08] text-[#B5C6D1] hover:border-[#8FB3C8]/45 hover:text-[#E6EBEF]'
+                          ? 'bg-[#8E7334] border-[#8E7334] text-[#FAF9F6]'
+                          : 'bg-white/[0.04] border-white/[0.12] text-[#C8C5BA] hover:border-[#8BA5BE]/60 hover:text-[#FAF9F6]'
                       )}
                     >
-                      <span className="font-mono text-[11px] font-semibold tabular-nums">
+                      <span className="font-mono text-[11px] font-bold tabular-nums">
                         {song.bpm ? (
                           <>
                             {song.bpm}
-                            <span className="hidden sm:inline"> BPM</span>
+                            <span className="hidden sm:inline opacity-70"> BPM</span>
                           </>
                         ) : (
                           '—'
@@ -305,15 +316,15 @@ export function HeroSetlistCard({
                       </span>
                       {song.bpm ? (
                         isPlaying ? (
-                          <Volume2 className="w-3 h-3 text-[#8FB3C8] shrink-0" />
+                          <Volume2 className="w-3 h-3 shrink-0" />
                         ) : (
                           <span className="relative flex w-2 h-2 shrink-0">
                             <span
-                              className="sl-bpm-pulse absolute inset-0 rounded-full bg-[#8FB3C8]/70"
+                              className="sl-bpm-pulse absolute inset-0 rounded-full bg-[#8BA5BE]/70"
                               style={{ animationDuration: pulseDuration }}
                             />
                             <span
-                              className="sl-bpm-dot relative w-2 h-2 rounded-full bg-[#8FB3C8]"
+                              className="sl-bpm-dot relative w-2 h-2 rounded-full bg-[#8BA5BE]"
                               style={{ animationDuration: pulseDuration }}
                             />
                           </span>
@@ -325,14 +336,14 @@ export function HeroSetlistCard({
 
                     <ChevronDown
                       className={cn(
-                        'w-3.5 h-3.5 text-[#8FB3C8]/70 transition-transform duration-300',
-                        isExpanded && 'rotate-180 text-[#E6EBEF]'
+                        'w-3.5 h-3.5 text-[#A5A29A] transition-transform duration-300',
+                        isExpanded && 'rotate-180 text-[#FAF9F6]'
                       )}
                     />
                   </div>
                 </div>
 
-                {/* Smoothly Expanded Inline Preview */}
+                {/* Inline Preview Drawer */}
                 <div
                   className={cn(
                     'grid transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
@@ -340,14 +351,14 @@ export function HeroSetlistCard({
                   )}
                 >
                   <div className="overflow-hidden">
-                    <div className="px-6 sm:px-7 pb-4 pt-1 flex flex-wrap items-center justify-between gap-3 bg-[#3A5A5E]/16">
+                    <div className="px-6 sm:px-7 pb-4 pt-2 flex flex-wrap items-center justify-between gap-3 bg-[#354659]/18 border-t border-white/[0.06]">
                       <div className="flex flex-col gap-1.5 min-w-0">
                         {song.progression ? (
-                          <span className="font-mono text-[12px] text-[#E6EBEF]/90 tracking-wide">
+                          <span className="font-mono text-[12px] text-[#E6EBF0] tracking-wide">
                             {song.progression}
                           </span>
                         ) : (
-                          <span className="text-[12px] text-[#B5C6D1]">
+                          <span className="text-[12px] text-[#A5A29A]">
                             Acorduri și structură disponibile în Studio
                           </span>
                         )}
@@ -362,8 +373,8 @@ export function HeroSetlistCard({
                                     'w-5 h-1.5 rounded-full transition-all duration-100',
                                     active
                                       ? b === 0
-                                        ? 'bg-[#E6EBEF]'
-                                        : 'bg-[#8FB3C8]'
+                                        ? 'bg-[#FAF9F6]'
+                                        : 'bg-[#8E7334]'
                                       : 'bg-white/15'
                                   )}
                                 />
@@ -380,7 +391,7 @@ export function HeroSetlistCard({
                           stopClick()
                           onOpenSong(song, activeOption)
                         }}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3A5A5E] hover:bg-[#497075] text-[#E6EBEF] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB3C8]"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D] text-[12px] font-bold transition-colors"
                       >
                         Deschide piesa
                         <ArrowUpRight className="w-3.5 h-3.5" />
@@ -394,14 +405,14 @@ export function HeroSetlistCard({
         </ul>
 
         {/* Card Footer Quick Actions */}
-        <div className="relative z-10 px-6 sm:px-7 py-3.5 bg-[#232425] border-t border-[#8FB3C8]/14 flex items-center justify-between gap-3">
+        <div className="relative z-10 px-6 sm:px-7 py-3.5 bg-[#141413] border-t border-white/[0.08] flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={() => {
               stopClick()
               onOpenSetlist(activeOption)
             }}
-            className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#E6EBEF] hover:text-[#8FB3C8] transition-colors focus-visible:outline-none focus-visible:underline"
+            className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#FAF9F6] hover:text-[#8BA5BE] transition-colors"
           >
             Deschide în Studio
             <ArrowUpRight className="w-3.5 h-3.5" />
@@ -413,9 +424,9 @@ export function HeroSetlistCard({
               stopClick()
               onOpenLive(activeOption)
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.08] hover:bg-[#3A5A5E] text-[#E6EBEF] text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8FB3C8]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#354659] hover:bg-[#43586F] text-[#FAF9F6] text-[12px] font-bold transition-colors"
           >
-            <Radio className="w-3.5 h-3.5 text-[#8FB3C8]" />
+            <Radio className="w-3.5 h-3.5 text-[#8BA5BE]" />
             Mod Live
           </button>
         </div>

@@ -1,11 +1,36 @@
 import { create } from 'zustand'
 
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+export type AppView = 'landing' | 'hub' | 'canvas'
+export type HubTab =
+  | 'boards'
+  | 'documents'
+  | 'audio'
+  | 'scores'
+  | 'lyrics'
+  | 'messages'
+  | 'daw'
 
 interface WorkspaceState {
+  currentView: AppView
+  hubTab: HubTab
+  setHubTab: (tab: HubTab) => void
+  openHub: (tab?: HubTab) => void
+  openCanvas: () => void
+  openLanding: () => void
+
+  // Kept for backward compatibility across existing components
   hasEnteredStudio: boolean
   enterStudio: () => void
   showWelcome: () => void
+
+  isAuthModalOpen: boolean
+  authModalInitialTab: 'accounts' | 'signin' | 'signup'
+  openAuthModal: (tab?: 'accounts' | 'signin' | 'signup') => void
+  closeAuthModal: () => void
+
+  forceDesktopCanvas: boolean
+  setForceDesktopCanvas: (force: boolean) => void
 
   mode: 'EDIT' | 'LIVE'
   setMode: (mode: 'EDIT' | 'LIVE') => void
@@ -57,9 +82,38 @@ interface WorkspaceState {
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
+  currentView: 'landing',
+  hubTab: 'boards',
+  setHubTab: (hubTab) => set({ hubTab }),
+  openHub: (tab) =>
+    set((state) => ({
+      currentView: 'hub',
+      hasEnteredStudio: true,
+      hubTab: tab || state.hubTab,
+    })),
+  openCanvas: () =>
+    set({
+      currentView: 'canvas',
+      hasEnteredStudio: true,
+    }),
+  openLanding: () =>
+    set({
+      currentView: 'landing',
+      hasEnteredStudio: false,
+    }),
+
   hasEnteredStudio: false,
-  enterStudio: () => set({ hasEnteredStudio: true }),
-  showWelcome: () => set({ hasEnteredStudio: false }),
+  enterStudio: () => set({ currentView: 'canvas', hasEnteredStudio: true }),
+  showWelcome: () => set({ currentView: 'hub', hasEnteredStudio: true }),
+
+  isAuthModalOpen: false,
+  authModalInitialTab: 'accounts',
+  openAuthModal: (tab = 'accounts') =>
+    set({ isAuthModalOpen: true, authModalInitialTab: tab }),
+  closeAuthModal: () => set({ isAuthModalOpen: false }),
+
+  forceDesktopCanvas: false,
+  setForceDesktopCanvas: (forceDesktopCanvas) => set({ forceDesktopCanvas }),
 
   mode: 'EDIT',
   setMode: (mode) => {

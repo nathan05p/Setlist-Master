@@ -56,10 +56,12 @@ import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
 import { ROLE_LABELS_EN, useProfileStore } from '@/store/useProfileStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { uploadToPco } from '@/lib/pcoApi'
+import { useIsMobile } from '@/hooks/use-mobile'
 
 export function WorkspaceHeader() {
   const {
     hasEnteredStudio,
+    forceDesktopCanvas,
     mode,
     setMode,
     isLeftPanelOpen,
@@ -99,8 +101,9 @@ export function WorkspaceHeader() {
   const { currentPlanId, serverConnected, appId, appSecret } = usePcoStore()
   const isPcoConnected = serverConnected || !!(appId && appSecret)
   const { name: profileName, role: profileRole } = useProfileStore()
+  const isMobile = useIsMobile()
 
-  if (mode === 'LIVE' || !hasEnteredStudio) {
+  if (mode === 'LIVE' || !hasEnteredStudio || (isMobile && !forceDesktopCanvas)) {
     return null
   }
 
