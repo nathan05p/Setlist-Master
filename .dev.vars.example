@@ -1,0 +1,16 @@
+# Local environment variables for `npm run preview` (copy to `.dev.vars`, never commit secrets).
+# In Cloudflare Dashboard, set NEXT_PUBLIC_* in Build variables AND Runtime variables,
+# and set NVIDIA_* / PCO_* as Runtime Secrets.
+
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+
+# NVIDIA AI API keys for /api/ai (at least NVIDIA_API_KEY or model-specific keys)
+NVIDIA_API_KEY=
+NVIDIA_API_KEY_FAST=
+NVIDIA_API_KEY_LLAMA=
+NVIDIA_API_KEY_MISTRAL=
+
+# Optional server-side Planning Center credentials for /api/pco
+PCO_APP_ID=
+PCO_APP_SECRET=

@@ -1053,7 +1053,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
 interface ToolBtnProps {
   active?: boolean
   onClick: () => void
-  icon: React.ReactElement
+  icon: React.ReactElement<{ className?: string; strokeWidth?: number }>
   label: string
   shortcut?: string
   disabled?: boolean
