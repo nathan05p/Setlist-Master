@@ -12,6 +12,7 @@ import {
   Copy,
   CalendarDays,
   ChevronRight,
+  ChevronLeft,
   Disc3,
   AudioWaveform,
   ArrowRightToLine,
@@ -69,8 +70,6 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
 
   const [isAddBoardOpen, setIsAddBoardOpen] = useState(false)
   const [newBoardName, setNewBoardName] = useState('')
-
-  if (!isOpen) return null
 
   const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
 
@@ -157,13 +156,38 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   }
 
   return (
-    <>
-      <div
-        className="lg:hidden absolute inset-0 z-30 bg-[#1A1A18]/20 backdrop-blur-[1px]"
-        onClick={() => setLeftPanelOpen(false)}
-        aria-hidden="true"
-      />
-      <aside className="absolute lg:static inset-y-0 left-0 z-40 w-[276px] max-w-[85vw] flex-shrink-0 bg-[#ECE9E2] border-r border-[#DFDDD5] h-full flex flex-col text-[#1A1A18] select-none shadow-2xl lg:shadow-none transition-all duration-300">
+    <div className="relative h-full flex-shrink-0 z-30">
+      {/* Edge-Docked Directional Toggle Handle (Left Side) */}
+      <button
+        type="button"
+        onClick={() => setLeftPanelOpen(!isOpen)}
+        aria-label={isOpen ? 'Restrânge panoul Piese și Setlist' : 'Deschide panoul Piese și Setlist'}
+        title={isOpen ? 'Ascunde Piese & Setlist' : 'Deschide Piese & Setlist'}
+        className="absolute top-1/2 -translate-y-1/2 -right-6 z-50 w-6 h-16 rounded-r-xl border border-l-0 border-[#DFDDD5] bg-[#FAF9F6]/95 hover:bg-[#1F1F1D] text-[#5C5A54] hover:text-[#FAF9F6] shadow-[0_8px_20px_-6px_rgba(26,26,24,0.2)] flex items-center justify-center transition-all duration-300"
+      >
+        {isOpen ? (
+          <ChevronLeft className="w-3.5 h-3.5" />
+        ) : (
+          <ChevronRight className="w-3.5 h-3.5" />
+        )}
+      </button>
+
+      {isOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-30 bg-[#1A1A18]/20 backdrop-blur-[1px]"
+          onClick={() => setLeftPanelOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={cn(
+          'absolute lg:static inset-y-0 left-0 z-40 h-full bg-[#ECE9E2] border-r border-[#DFDDD5] flex flex-col text-[#1A1A18] select-none overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          isOpen
+            ? 'w-[276px] max-w-[85vw] opacity-100 shadow-2xl lg:shadow-none'
+            : 'w-0 border-r-0 opacity-0 pointer-events-none'
+        )}
+      >
       {/* Search Header */}
       <div className="p-3.5 border-b border-[#DFDDD5]">
         <div className="relative">
@@ -367,7 +391,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
       {/* New Board Modal (with optional Planning Center Smart Setlist Auto-Import) */}
       <CreateBoardModal open={isAddBoardOpen} onOpenChange={setIsAddBoardOpen} />
     </aside>
-    </>
+    </div>
   )
 }
 

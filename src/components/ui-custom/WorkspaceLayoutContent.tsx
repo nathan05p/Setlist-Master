@@ -44,7 +44,7 @@ export function WorkspaceLayoutContent({}: { children: React.ReactNode }) {
     }
   }, [setLeftPanelOpen, setRightPanelOpen])
 
-  const showLeftPanel = mode === 'EDIT' && isLeftPanelOpen
+  const showLeftPanel = mode === 'EDIT'
   const useMobileShell = currentView === 'canvas' && isMobile && !forceDesktopCanvas
 
   return (
@@ -57,17 +57,21 @@ export function WorkspaceLayoutContent({}: { children: React.ReactNode }) {
       ) : (
         currentView === 'canvas' && (
           <main className="flex flex-1 w-full overflow-hidden relative">
-            <WorkspaceLeftPanel isOpen={showLeftPanel} />
+            {showLeftPanel && <WorkspaceLeftPanel isOpen={isLeftPanelOpen} />}
             <div className="flex-1 w-full h-full relative overflow-hidden">
               <SongPreviewDrawer />
               <CanvasWrapper />
 
-              {/* Quick Return to Studio Hub Pill */}
+              {/* Quick Return to Studio Hub Pill — shifts smoothly when left drawer opens */}
               <button
                 type="button"
                 onClick={() => openHub('boards')}
                 title="Înapoi la Studio Hub"
-                className="fixed bottom-4 left-4 z-40 h-9 px-3.5 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[11.5px] font-bold shadow-lg border border-white/15 inline-flex items-center gap-1.5 transition-colors"
+                className={
+                  isLeftPanelOpen
+                    ? 'fixed bottom-4 left-4 lg:left-[292px] z-40 h-9 px-3.5 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[11.5px] font-bold shadow-lg border border-white/15 inline-flex items-center gap-1.5 transition-all duration-300'
+                    : 'fixed bottom-4 left-4 z-40 h-9 px-3.5 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[11.5px] font-bold shadow-lg border border-white/15 inline-flex items-center gap-1.5 transition-all duration-300'
+                }
               >
                 <LayoutGrid className="w-3.5 h-3.5 text-[#8BA5BE]" />
                 <span>Hub</span>

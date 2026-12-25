@@ -20,6 +20,8 @@ import {
   ArrowUp,
   ArrowDown,
   Volume2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 
 export function FormatSidebar() {
@@ -37,7 +39,7 @@ export function FormatSidebar() {
 
   const [activeTab, setActiveTab] = useState<'organize' | 'straturi'>('organize')
 
-  if (mode === 'LIVE' || !isRightPanelOpen) return null
+  if (mode === 'LIVE') return null
 
   const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
   const boardLayers = allLayers.filter((l) => l.song_id === activeBoardId)
@@ -90,13 +92,38 @@ export function FormatSidebar() {
   }
 
   return (
-    <>
-      <div
-        className="lg:hidden absolute inset-0 z-30 bg-[#1A1A18]/20 backdrop-blur-[1px]"
-        onClick={() => setRightPanelOpen(false)}
-        aria-hidden="true"
-      />
-      <aside className="absolute lg:static inset-y-0 right-0 z-40 w-[272px] max-w-[85vw] bg-[#ECE9E2] border-l border-[#DFDDD5] flex-shrink-0 h-full flex flex-col text-[#1A1A18] select-none shadow-2xl lg:shadow-none transition-all duration-200">
+    <div className="relative h-full flex-shrink-0 z-30">
+      {/* Edge-Docked Directional Toggle Handle (Right Side) */}
+      <button
+        type="button"
+        onClick={() => setRightPanelOpen(!isRightPanelOpen)}
+        aria-label={isRightPanelOpen ? 'Restrânge panoul din dreapta' : 'Deschide panoul Organize și Straturi'}
+        title={isRightPanelOpen ? 'Ascunde panoul din dreapta' : 'Deschide Organize & Straturi'}
+        className="absolute top-1/2 -translate-y-1/2 -left-6 z-50 w-6 h-16 rounded-l-xl border border-r-0 border-[#DFDDD5] bg-[#FAF9F6]/95 hover:bg-[#1F1F1D] text-[#5C5A54] hover:text-[#FAF9F6] shadow-[0_8px_20px_-6px_rgba(26,26,24,0.2)] flex items-center justify-center transition-all duration-300"
+      >
+        {isRightPanelOpen ? (
+          <ChevronRight className="w-3.5 h-3.5" />
+        ) : (
+          <ChevronLeft className="w-3.5 h-3.5" />
+        )}
+      </button>
+
+      {isRightPanelOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-30 bg-[#1A1A18]/20 backdrop-blur-[1px]"
+          onClick={() => setRightPanelOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={cn(
+          'absolute lg:static inset-y-0 right-0 z-40 h-full bg-[#ECE9E2] border-l border-[#DFDDD5] flex flex-col text-[#1A1A18] select-none overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          isRightPanelOpen
+            ? 'w-[272px] max-w-[85vw] opacity-100 shadow-2xl lg:shadow-none'
+            : 'w-0 border-l-0 opacity-0 pointer-events-none'
+        )}
+      >
       {/* Segmented Tab Switcher */}
       <div className="p-3 border-b border-[#DFDDD5] flex-shrink-0">
         <div className="grid grid-cols-2 bg-[#E2DFD7] p-1 rounded-2xl gap-1">
@@ -263,6 +290,6 @@ export function FormatSidebar() {
         )}
       </div>
     </aside>
-    </>
+    </div>
   )
 }

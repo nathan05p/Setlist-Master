@@ -127,11 +127,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     })
   },
 
-  isLeftPanelOpen: true,
+  isLeftPanelOpen: false,
   setLeftPanelOpen: (isOpen) => set({ isLeftPanelOpen: isOpen }),
   toggleLeftPanel: () => set((state) => ({ isLeftPanelOpen: !state.isLeftPanelOpen })),
 
-  isRightPanelOpen: true,
+  isRightPanelOpen: false,
   setRightPanelOpen: (isOpen) => set({ isRightPanelOpen: isOpen }),
   toggleRightPanel: () => set((state) => ({ isRightPanelOpen: !state.isRightPanelOpen })),
 
