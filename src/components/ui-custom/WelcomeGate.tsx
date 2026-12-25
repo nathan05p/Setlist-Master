@@ -75,7 +75,6 @@ export function WelcomeGate() {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const [mounted, setMounted] = useState(false)
   const [introLifting, setIntroLifting] = useState(false)
-  const [isLeaving, setIsLeaving] = useState(false)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [navTheme, setNavTheme] = useState<'dark' | 'light'>('dark')
   const [selectedSetlistIdx, setSelectedSetlistIdx] = useState(0)
@@ -211,7 +210,7 @@ export function WelcomeGate() {
     }
   }
 
-  if (hasEnteredStudio && !isLeaving) return null
+  if (hasEnteredStudio) return null
 
   const requireAuthThen = (action: () => void, tab: 'accounts' | 'signin' | 'signup' = 'signup') => {
     if (!isAuthenticated) {
@@ -226,21 +225,12 @@ export function WelcomeGate() {
       openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signup')
       return
     }
-    if (isLeaving) return
     if (action) {
       action()
-      setIsLeaving(true)
-      setTimeout(() => {
-        openCanvas()
-        setIsLeaving(false)
-      }, 280)
+      openCanvas()
       return
     }
-    setIsLeaving(true)
-    setTimeout(() => {
-      openHub('boards')
-      setIsLeaving(false)
-    }, 280)
+    openHub('boards')
   }
 
   const handleOpenOption = (option: LandingSetlistOption) => {
@@ -303,7 +293,8 @@ export function WelcomeGate() {
     })
   }
 
-  const firstName = ((currentAccount?.name || profileName) || '').trim().split(/\s+/)[0] || ''
+  const rawDisplayName = (currentAccount?.name || (profileName !== 'Music Director' ? profileName : '') || '').trim()
+  const firstName = rawDisplayName.split(/\s+/)[0] || ''
   const activeRoleLabel = ROLE_LABELS_EN[profileRole] || profileRole
   const isNavLight = navTheme === 'light'
 
@@ -311,10 +302,7 @@ export function WelcomeGate() {
     <div
       ref={scrollRef}
       onScroll={handleScroll}
-      className={cn(
-        'sl-landing fixed inset-0 z-[45] overflow-y-auto overflow-x-hidden transition-opacity duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]',
-        isLeaving ? 'opacity-0 pointer-events-none' : 'opacity-100'
-      )}
+      className="sl-landing fixed inset-0 z-[45] overflow-y-auto overflow-x-hidden"
     >
       {/* Opening Downbeat Entrance Curtain */}
       <LandingIntro onLiftStart={() => setIntroLifting(true)} />

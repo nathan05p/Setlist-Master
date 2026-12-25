@@ -11,6 +11,7 @@ import { WelcomeGate } from './WelcomeGate'
 import { StudioHub } from '@/components/hub/StudioHub'
 import { AuthModal } from '@/components/auth/AuthModal'
 import { MobileStudioShell } from '@/components/mobile/MobileStudioShell'
+import { StudioTransitionOverlay } from './StudioTransitionOverlay'
 import { LayoutGrid, Smartphone } from 'lucide-react'
 
 const CanvasWrapper = dynamic(() => import('@/components/canvas/CanvasWrapper'), { ssr: false })
@@ -53,10 +54,12 @@ export function WorkspaceLayoutContent({}: { children: React.ReactNode }) {
       {currentView === 'hub' && <StudioHub />}
 
       {useMobileShell ? (
-        <MobileStudioShell onSwitchToCanvas={() => setForceDesktopCanvas(true)} />
+        <div className="sl-studio-reveal flex flex-1 w-full h-full">
+          <MobileStudioShell onSwitchToCanvas={() => setForceDesktopCanvas(true)} />
+        </div>
       ) : (
         currentView === 'canvas' && (
-          <main className="flex flex-1 w-full overflow-hidden relative">
+          <main className="sl-studio-reveal flex flex-1 w-full overflow-hidden relative">
             {showLeftPanel && <WorkspaceLeftPanel isOpen={isLeftPanelOpen} />}
             <div className="flex-1 w-full h-full relative overflow-hidden">
               <SongPreviewDrawer />
@@ -103,6 +106,9 @@ export function WorkspaceLayoutContent({}: { children: React.ReactNode }) {
           openHub('boards')
         }}
       />
+
+      {/* Cinematic Console Gatefold Transition Overlay */}
+      <StudioTransitionOverlay />
 
       {/* Keep reference clear if unused */}
       <span className="hidden" data-user={currentAccount?.id || 'guest'} />

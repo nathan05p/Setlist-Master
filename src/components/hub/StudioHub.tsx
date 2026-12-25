@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useWorkspaceStore, type HubTab } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -97,13 +97,14 @@ export function StudioHub() {
   const [selectedLyricSongId, setSelectedLyricSongId] = useState<string>(songs[0]?.id || '')
   const [lyricFontSize, setLyricFontSize] = useState<'md' | 'lg'>('md')
   const [savedLyricToast, setSavedLyricToast] = useState(false)
+  const savedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const allSetlists = useMemo(
     () => folders.flatMap((f) => (f.setlists || []).map((sl) => ({ ...sl, folderName: f.name }))),
     [folders]
   )
 
-  const stopAudioPreview = () => {
+  const stopAudioPreview = useCallback(() => {
     if (audioElRef.current) {
       audioElRef.current.pause()
       audioElRef.current = null
@@ -113,7 +114,17 @@ export function StudioHub() {
       clickTimerRef.current = null
     }
     setPlayingAudioId(null)
-  }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      stopAudioPreview()
+      if (savedToastTimerRef.current) {
+        clearTimeout(savedToastTimerRef.current)
+        savedToastTimerRef.current = null
+      }
+    }
+  }, [stopAudioPreview])
 
   const toggleAudioPreview = (id: string, dataUrl?: string, bpm = 96) => {
     if (playingAudioId === id) {
@@ -208,7 +219,7 @@ export function StudioHub() {
   }, [songs, searchQuery])
 
   return (
-    <div className="fixed inset-0 z-[48] bg-[#F5F4F0] text-[#1A1A18] flex flex-col lg:flex-row overflow-hidden">
+    <div className="sl-studio-reveal fixed inset-0 z-[48] bg-[#F5F4F0] text-[#1A1A18] flex flex-col lg:flex-row overflow-hidden">
       {/* Left Studio Navigation Rail */}
       <aside className="lg:w-[252px] shrink-0 bg-[#1F1F1D] text-[#FAF9F6] flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10">
         <div>
@@ -714,7 +725,13 @@ export function StudioHub() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => removeAudioAsset(asset.id)}
+                            onClick={() => {
+                              if (playingAudioId === asset.id) stopAudioPreview()
+                              if (asset.dataUrl?.startsWith('blob:')) {
+                                URL.revokeObjectURL(asset.dataUrl)
+                              }
+                              removeAudioAsset(asset.id)
+                            }}
                             className="p-2 rounded-full text-[#A5A29A] hover:text-[#9E473E]"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -915,7 +932,12 @@ export function StudioHub() {
                           onChange={(e) => {
                             updateSong(activeSong.id, { lyrics: e.target.value })
                             setSavedLyricToast(true)
-                            setTimeout(() => setSavedLyricToast(false), 1200)
+                            if (savedToastTimerRef.current) {
+                              clearTimeout(savedToastTimerRef.current)
+                            }
+                            savedToastTimerRef.current = setTimeout(() => {
+                              setSavedLyricToast(false)
+                            }, 1200)
                           }}
                           className={cn(
                             'flex-1 mt-5 w-full resize-none bg-transparent focus:outline-none leading-[1.85] text-[#1A1A18]',

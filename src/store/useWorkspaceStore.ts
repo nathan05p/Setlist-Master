@@ -11,6 +11,15 @@ export type HubTab =
   | 'messages'
   | 'daw'
 
+export interface StudioTransitionRequest {
+  id: number
+  target: 'hub' | 'canvas'
+  label: string
+  sublabel: string
+  accent: 'slate' | 'brass'
+  onMidpoint: () => void
+}
+
 interface WorkspaceState {
   currentView: AppView
   hubTab: HubTab
@@ -18,6 +27,9 @@ interface WorkspaceState {
   openHub: (tab?: HubTab) => void
   openCanvas: () => void
   openLanding: () => void
+
+  studioTransition: StudioTransitionRequest | null
+  clearStudioTransition: (id: number) => void
 
   // Kept for backward compatibility across existing components
   hasEnteredStudio: boolean
@@ -81,30 +93,83 @@ interface WorkspaceState {
   setLiveScrollSpeed: (speed: number) => void
 }
 
+let transitionSeq = 0
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   currentView: 'landing',
   hubTab: 'boards',
+  studioTransition: null,
+  clearStudioTransition: (id) =>
+    set((state) => (state.studioTransition?.id === id ? { studioTransition: null } : state)),
+
   setHubTab: (hubTab) => set({ hubTab }),
-  openHub: (tab) =>
-    set((state) => ({
-      currentView: 'hub',
-      hasEnteredStudio: true,
-      hubTab: tab || state.hubTab,
-    })),
-  openCanvas: () =>
-    set({
-      currentView: 'canvas',
-      hasEnteredStudio: true,
-    }),
+  openHub: (tab) => {
+    const commit = () =>
+      set((state) => ({
+        currentView: 'hub',
+        hasEnteredStudio: true,
+        hubTab: tab || state.hubTab,
+      }))
+
+    if (get().currentView === 'landing' && !prefersReducedMotion()) {
+      transitionSeq += 1
+      set({
+        studioTransition: {
+          id: transitionSeq,
+          target: 'hub',
+          label: 'Studio Hub',
+          sublabel: '48kHz · WORKSPACE PREGĂTIT',
+          accent: 'slate',
+          onMidpoint: commit,
+        },
+      })
+      return
+    }
+    commit()
+  },
+  openCanvas: () => {
+    const commit = () =>
+      set({
+        currentView: 'canvas',
+        hasEnteredStudio: true,
+      })
+
+    if (get().currentView !== 'canvas' && !prefersReducedMotion()) {
+      const isLive = get().mode === 'LIVE'
+      transitionSeq += 1
+      set({
+        studioTransition: {
+          id: transitionSeq,
+          target: 'canvas',
+          label: isLive ? 'Mod Live · Scenă' : 'Studio Canvas',
+          sublabel: isLive
+            ? 'CONTRAST RIDICAT · GATA DE CÂNTAT'
+            : 'TABLĂ INTERACTIVĂ · SYNC LIVE',
+          accent: isLive ? 'brass' : 'slate',
+          onMidpoint: commit,
+        },
+      })
+      return
+    }
+    commit()
+  },
   openLanding: () =>
     set({
       currentView: 'landing',
       hasEnteredStudio: false,
+      studioTransition: null,
     }),
 
   hasEnteredStudio: false,
-  enterStudio: () => set({ currentView: 'canvas', hasEnteredStudio: true }),
-  showWelcome: () => set({ currentView: 'hub', hasEnteredStudio: true }),
+  enterStudio: () => get().openCanvas(),
+  showWelcome: () => get().openHub('boards'),
 
   isAuthModalOpen: false,
   authModalInitialTab: 'accounts',

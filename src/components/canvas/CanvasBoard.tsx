@@ -1140,8 +1140,8 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       <Stage
         style={{ cursor: getCursorStyle() }}
         ref={stageRef}
-        width={size.width}
-        height={size.height}
+        width={Math.max(1, size.width)}
+        height={Math.max(1, size.height)}
         scaleX={stageScale}
         scaleY={stageScale}
         x={stagePosition.x}

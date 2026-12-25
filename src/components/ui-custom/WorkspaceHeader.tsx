@@ -60,6 +60,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 
 export function WorkspaceHeader() {
   const {
+    currentView,
     hasEnteredStudio,
     forceDesktopCanvas,
     mode,
@@ -103,7 +104,7 @@ export function WorkspaceHeader() {
   const { name: profileName, role: profileRole } = useProfileStore()
   const isMobile = useIsMobile()
 
-  if (mode === 'LIVE' || !hasEnteredStudio || (isMobile && !forceDesktopCanvas)) {
+  if (currentView !== 'canvas' || mode === 'LIVE' || !hasEnteredStudio || (isMobile && !forceDesktopCanvas)) {
     return null
   }
 

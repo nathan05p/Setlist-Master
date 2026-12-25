@@ -283,6 +283,8 @@ export function StudioDaw() {
 
   const audioCtxRef = useRef<AudioContext | null>(null)
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set())
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const stepRef = useRef(0)
   const mediaRecRef = useRef<MediaRecorder | null>(null)
   const recChunksRef = useRef<Blob[]>([])
@@ -297,7 +299,10 @@ export function StudioDaw() {
 
   const notify = useCallback((msg: string) => {
     setStatusNotice(msg)
-    setTimeout(() => setStatusNotice((cur) => (cur === msg ? null : cur)), 2800)
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current)
+    noticeTimerRef.current = setTimeout(() => {
+      setStatusNotice((cur) => (cur === msg ? null : cur))
+    }, 2800)
   }, [])
 
   const commitTracks = useCallback((updater: (prev: DawTrack[]) => DawTrack[]) => {
@@ -310,26 +315,22 @@ export function StudioDaw() {
   }, [])
 
   const undo = useCallback(() => {
-    setHistoryPast((past) => {
-      if (past.length === 0) return past
-      const previous = past[past.length - 1]
-      setHistoryFuture((f) => [tracks, ...f.slice(0, 19)])
-      setTracks(previous)
-      notify('Undo aplicat')
-      return past.slice(0, -1)
-    })
-  }, [tracks, notify])
+    if (historyPast.length === 0) return
+    const previous = historyPast[historyPast.length - 1]
+    setHistoryPast((past) => past.slice(0, -1))
+    setHistoryFuture((f) => [tracks, ...f.slice(0, 19)])
+    setTracks(previous)
+    notify('Undo aplicat')
+  }, [historyPast, tracks, notify])
 
   const redo = useCallback(() => {
-    setHistoryFuture((future) => {
-      if (future.length === 0) return future
-      const next = future[0]
-      setHistoryPast((p) => [...p.slice(-19), tracks])
-      setTracks(next)
-      notify('Redo aplicat')
-      return future.slice(1)
-    })
-  }, [tracks, notify])
+    if (historyFuture.length === 0) return
+    const next = historyFuture[0]
+    setHistoryFuture((future) => future.slice(1))
+    setHistoryPast((p) => [...p.slice(-19), tracks])
+    setTracks(next)
+    notify('Redo aplicat')
+  }, [historyFuture, tracks, notify])
 
   // Periodic autosave timestamp (inspired by OpenDaw autosave)
   useEffect(() => {
@@ -345,7 +346,7 @@ export function StudioDaw() {
   }, [])
 
   const ensureCtx = () => {
-    if (!audioCtxRef.current) {
+    if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
       const Ctx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
@@ -362,6 +363,15 @@ export function StudioDaw() {
       clearInterval(stepTimerRef.current)
       stepTimerRef.current = null
     }
+    activeSourcesRef.current.forEach((src) => {
+      try {
+        src.stop()
+        src.disconnect()
+      } catch {
+        // Source already stopped
+      }
+    })
+    activeSourcesRef.current.clear()
     setIsPlaying(false)
   }, [])
 
@@ -458,6 +468,16 @@ export function StudioDaw() {
               g.gain.value = clip.gain * liveVol
               src.connect(g)
               g.connect(panNode)
+              activeSourcesRef.current.add(src)
+              src.onended = () => {
+                activeSourcesRef.current.delete(src)
+                try {
+                  src.disconnect()
+                  g.disconnect()
+                } catch {
+                  // Already disconnected
+                }
+              }
               src.start(now)
             }
           }
@@ -486,7 +506,24 @@ export function StudioDaw() {
   }, [isPlaying, bpm, stopTransport])
 
   useEffect(() => {
-    return () => stopTransport()
+    return () => {
+      stopTransport()
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current)
+        noticeTimerRef.current = null
+      }
+      if (mediaRecRef.current && mediaRecRef.current.state !== 'inactive') {
+        try {
+          mediaRecRef.current.stop()
+        } catch {
+          // Ignore recorder stop error on unmount
+        }
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        audioCtxRef.current.close().catch(() => {})
+        audioCtxRef.current = null
+      }
+    }
   }, [stopTransport])
 
   const selectedTrack = tracks.find((t) => t.id === selectedTrackId) || tracks[0]

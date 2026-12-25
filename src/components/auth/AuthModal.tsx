@@ -44,6 +44,7 @@ export function AuthModal({
     signUp,
     signIn,
     switchAccount,
+    continueAsGuest,
     removeSavedAccount,
   } = useAuthStore()
   const { updateProfile, completeSetup } = useProfileStore()
@@ -74,6 +75,12 @@ export function AuthModal({
     completeSetup()
     onOpenChange(false)
     onAuthenticated?.()
+  }
+
+  const handleGuestContinue = () => {
+    setError(null)
+    const guest = continueAsGuest()
+    finalizeEnter(guest.name, guest.role)
   }
 
   const handleSelectAccount = (id: string) => {
@@ -132,7 +139,10 @@ export function AuthModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[460px] p-0 overflow-hidden rounded-[26px] border border-[#DFDDD5] bg-[#FAF9F6] text-[#1A1A18] shadow-[0_32px_80px_-20px_rgba(26,26,24,0.45)]">
+      <DialogContent
+        closeButtonClassName="top-4 right-4 text-[#FAF9F6]/80 hover:text-white hover:bg-white/12"
+        className="sm:max-w-[460px] p-0 overflow-hidden rounded-[26px] border border-[#DFDDD5] bg-[#FAF9F6] text-[#1A1A18] shadow-[0_32px_80px_-20px_rgba(26,26,24,0.45)]"
+      >
         {/* Top Obsidian Header Strip */}
         <div className="bg-[#1F1F1D] text-[#FAF9F6] px-6 pt-6 pb-5 border-b border-white/10">
           <DialogHeader>
@@ -482,6 +492,21 @@ export function AuthModal({
               </button>
             </form>
           )}
+
+          {/* Instant Guest Access Bar */}
+          <div className="mt-5 pt-4 border-t border-[#DFDDD5]/90 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handleGuestContinue}
+              className="w-full h-10 rounded-full border border-[#DFDDD5] bg-[#F5F4F0] hover:bg-[#ECE9E2] hover:border-[#354659]/40 text-[#1A1A18] text-[12.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors"
+            >
+              <span>Continuă ca invitat · Acces instant local</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#354659]" />
+            </button>
+            <p className="text-center text-[10.5px] text-[#706E67]">
+              Salvare locală automată — poți crea cont oricând mai târziu.
+            </p>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
