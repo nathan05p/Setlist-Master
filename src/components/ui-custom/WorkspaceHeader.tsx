@@ -24,8 +24,10 @@ import {
   Sparkles,
   CalendarCheck2,
   Wand2,
+  PlaySquare,
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useYouTubeStore } from '@/store/useYouTubeStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { SegmentedControl } from '@/components/ui-custom/SegmentedControl'
@@ -102,6 +104,8 @@ export function WorkspaceHeader() {
   const { currentPlanId, serverConnected, appId, appSecret } = usePcoStore()
   const isPcoConnected = serverConnected || !!(appId && appSecret)
   const { name: profileName, role: profileRole } = useProfileStore()
+  const { isOpen: isYouTubeOpen, activeVideo: activeYouTubeVideo, togglePlayer: toggleYouTubePlayer } =
+    useYouTubeStore()
   const isMobile = useIsMobile()
 
   if (currentView !== 'canvas' || mode === 'LIVE' || !hasEnteredStudio || (isMobile && !forceDesktopCanvas)) {
@@ -439,51 +443,69 @@ export function WorkspaceHeader() {
             onChange={(val) => setMode(val as 'EDIT' | 'LIVE')}
           />
 
-          {/* Studio Tools Bar: Ascultă, Click, Audio, AI, PCO */}
-          <div className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#F0EDE6] border border-[#DFDDD5]">
+          {/* Studio Tools Bar: Ascultă, Acorduri, Click, Audio, YouTube, AI, PCO */}
+          <div className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#F0EDE6] border border-[#DFDDD5] shrink-0">
             <button
               type="button"
               onClick={() => setSoundPaletteOpen(!isSoundPaletteOpen)}
               title="Sound Palette — Ascultă note, game și acorduri"
               className={cn(
-                'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
+                'flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
                 isSoundPaletteOpen
                   ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
                   : 'text-[#4A4944] hover:text-[#1A1A18] hover:bg-white'
               )}
             >
               <Volume2 className="w-3.5 h-3.5" />
-              <span>Ascultă</span>
+              <span className="hidden xl:inline">Ascultă</span>
             </button>
 
             <button
               type="button"
               onClick={() => setSmartChordsOpen(true)}
               title="Smart Chord Studio — Pune acorduri rapid cu click pe cuvinte (PCO + Tablă)"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#354659] hover:bg-white transition-all active:scale-95"
+              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#354659] hover:bg-white transition-all active:scale-95"
             >
               <Wand2 className="w-3.5 h-3.5" />
-              <span>Acorduri</span>
+              <span className="hidden xl:inline">Acorduri</span>
             </button>
 
             <button
               type="button"
               onClick={() => setClickModalOpen(true)}
               title="Generator de Click & Metronom (Live + Export WAV/MP4)"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#4A4944] hover:text-[#1A1A18] hover:bg-white transition-all active:scale-95"
+              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#4A4944] hover:text-[#1A1A18] hover:bg-white transition-all active:scale-95"
             >
               <Timer className="w-3.5 h-3.5" />
-              <span>Click</span>
+              <span className="hidden xl:inline">Click</span>
             </button>
 
             <button
               type="button"
               onClick={() => openAudioStudio('record')}
               title="Înregistrează sau încarcă audio pe tablă"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#4A4944] hover:text-[#1A1A18] hover:bg-white transition-all active:scale-95"
+              className="flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold text-[#4A4944] hover:text-[#1A1A18] hover:bg-white transition-all active:scale-95"
             >
               <Mic className="w-3.5 h-3.5" />
-              <span>Audio</span>
+              <span className="hidden xl:inline">Audio</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={toggleYouTubePlayer}
+              title="YouTube Player — Caută și ascultă clipuri video direct pe tabletă"
+              className={cn(
+                'relative flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
+                isYouTubeOpen
+                  ? 'bg-[#9E473E] text-white shadow-xs'
+                  : 'text-[#4A4944] hover:text-[#9E473E] hover:bg-white'
+              )}
+            >
+              <PlaySquare className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">YouTube</span>
+              {activeYouTubeVideo && !isYouTubeOpen && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#9E473E]" />
+              )}
             </button>
 
             <button
@@ -491,14 +513,14 @@ export function WorkspaceHeader() {
               onClick={() => setAiStudioOpen(!isAiStudioOpen)}
               title="AI Studio Co-Pilot (Acorduri, Tranziții & Ghid)"
               className={cn(
-                'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
+                'flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
                 isAiStudioOpen
                   ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
                   : 'text-[#4A4944] hover:text-[#1A1A18] hover:bg-white'
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>AI</span>
+              <span className="hidden xl:inline">AI</span>
             </button>
 
             <button
@@ -506,14 +528,14 @@ export function WorkspaceHeader() {
               onClick={() => setIsPcoDashboardOpen(true)}
               title="Deschide Planning Center Services (Planuri, Echipă & Import)"
               className={cn(
-                'relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
+                'relative flex items-center gap-1.5 px-2 xl:px-2.5 py-1.5 rounded-xl text-xs font-bold transition-all active:scale-95',
                 isPcoDashboardOpen
                   ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
                   : 'text-[#4A4944] hover:text-[#1A1A18] hover:bg-white'
               )}
             >
               <CalendarCheck2 className="w-3.5 h-3.5" />
-              <span>PCO</span>
+              <span className="hidden xl:inline">PCO</span>
               {isPcoConnected && (
                 <span className="w-1.5 h-1.5 rounded-full bg-[#556654]" />
               )}
@@ -781,6 +803,12 @@ export function WorkspaceHeader() {
                   onSelect={() => openAudioStudio('record')}
                 >
                   <Mic className="w-4 h-4 mr-2" /> Audio pe Tablă
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="h-10 font-semibold text-xs rounded-xl text-[#9E473E]"
+                  onSelect={() => toggleYouTubePlayer()}
+                >
+                  <PlaySquare className="w-4 h-4 mr-2" /> YouTube Player
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   className="h-10 font-semibold text-xs rounded-xl text-[#E85A3C]"

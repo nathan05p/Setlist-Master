@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { useCanvasStore, BackgroundStyle } from '@/store/useCanvasStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useYouTubeStore } from '@/store/useYouTubeStore'
 import {
   MousePointer2,
   Hand,
@@ -34,6 +35,7 @@ import {
   Minimize2,
   Mic,
   Volume2,
+  PlaySquare,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { LyricBlockModal } from './LyricBlockModal'
@@ -99,6 +101,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
     isSoundPaletteOpen,
     setSoundPaletteOpen,
   } = useWorkspaceStore()
+  const { isOpen: isYouTubeOpen, activeVideo: activeYouTubeVideo, togglePlayer: toggleYouTubePlayer } =
+    useYouTubeStore()
   const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
 
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null)
@@ -764,8 +768,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
         <div
           className={cn(
             'flex items-center backdrop-blur-2xl border transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-            isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2.5 py-1.5 rounded-full max-w-[calc(100vw-24px)] overflow-x-auto',
-            dockConfig.compact ? 'gap-0.5' : 'gap-1',
+            isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2 py-1.5 rounded-full max-w-[calc(100vw-24px)] overflow-x-auto',
+            dockConfig.compact ? 'gap-0.5' : 'gap-0.5 xl:gap-1',
             dockSurface,
             isDragging && 'ring-2 ring-[#1F1F1D]/40 shadow-2xl'
           )}
@@ -1021,6 +1025,27 @@ export function SmartDock({ containerRef }: SmartDockProps) {
               colorClass="text-[#354659] bg-[#EFF1F4] hover:bg-[#E3E7ED]"
               darkColorClass="text-[#9BB4CC] bg-[#22272D] hover:bg-[#2A3038]"
               activeClass="bg-[#354659] text-white"
+              isDark={isDarkCanvas}
+              isVertical={isVertical}
+              popoverSide={popoverSide}
+              compact={dockConfig.compact}
+            />
+
+            <ToolBtn
+              active={isYouTubeOpen}
+              onClick={() => {
+                setActiveMenu(null)
+                toggleYouTubePlayer()
+              }}
+              icon={<PlaySquare />}
+              label={
+                activeYouTubeVideo
+                  ? `YouTube: ${activeYouTubeVideo.title.slice(0, 26)}`
+                  : 'YouTube Search & Player'
+              }
+              colorClass="text-[#9E473E] bg-[#F6ECEA] hover:bg-[#EEDCD8]"
+              darkColorClass="text-[#E6A39B] bg-[#2A1F1D] hover:bg-[#362623]"
+              activeClass="bg-[#9E473E] text-white shadow-glow-accent"
               isDark={isDarkCanvas}
               isVertical={isVertical}
               popoverSide={popoverSide}

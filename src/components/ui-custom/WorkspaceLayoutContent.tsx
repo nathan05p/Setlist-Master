@@ -12,6 +12,7 @@ import { StudioHub } from '@/components/hub/StudioHub'
 import { AuthModal } from '@/components/auth/AuthModal'
 import { MobileStudioShell } from '@/components/mobile/MobileStudioShell'
 import { StudioTransitionOverlay } from './StudioTransitionOverlay'
+import { YouTubePlayerPanel } from '@/components/youtube/YouTubePlayerPanel'
 import { LayoutGrid, Smartphone } from 'lucide-react'
 
 const CanvasWrapper = dynamic(() => import('@/components/canvas/CanvasWrapper'), { ssr: false })
@@ -106,6 +107,9 @@ export function WorkspaceLayoutContent({}: { children: React.ReactNode }) {
           openHub('boards')
         }}
       />
+
+      {/* Global YouTube Search & Inline Tablet Player (persists across Edit/Live/Hub/Mobile) */}
+      {currentView !== 'landing' && <YouTubePlayerPanel />}
 
       {/* Cinematic Console Gatefold Transition Overlay */}
       <StudioTransitionOverlay />

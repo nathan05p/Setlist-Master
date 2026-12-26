@@ -26,8 +26,10 @@ import {
   X,
   Check,
   User,
+  PlaySquare,
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useYouTubeStore } from '@/store/useYouTubeStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { useProfileStore } from '@/store/useProfileStore'
@@ -82,6 +84,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
   const { songs, folders, addSong, addSongToSetlist } = useLibraryStore()
   const { orgName, serverConnected, appId, appSecret, plans, currentPlanItems } = usePcoStore()
   const { name: profileName } = useProfileStore()
+  const { isOpen: isYouTubeOpen, activeVideo: activeYouTubeVideo, togglePlayer: toggleYouTubePlayer } =
+    useYouTubeStore()
   const isPcoConnected = serverConnected || !!(appId && appSecret)
 
   const [activeTab, setActiveTab] = useState<MobileTab>('setlist')
@@ -289,6 +293,27 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
         </button>
 
         <div className="flex items-center gap-1.5 shrink-0">
+          {activeTab === 'play' && (
+            <button
+              type="button"
+              onClick={toggleYouTubePlayer}
+              aria-label="YouTube Player"
+              className={cn(
+                'relative w-9 h-9 rounded-xl flex items-center justify-center border transition-colors',
+                isYouTubeOpen
+                  ? 'bg-[#9E473E] border-[#9E473E] text-white'
+                  : isDarkStage
+                  ? 'bg-white/[0.08] border-white/[0.1] text-[#E6A39B]'
+                  : 'bg-white border-[#C9D3DC] text-[#9E473E]'
+              )}
+            >
+              <PlaySquare className="w-4 h-4" />
+              {activeYouTubeVideo && !isYouTubeOpen && (
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-[#9E473E]" />
+              )}
+            </button>
+          )}
+
           {activeTab === 'play' && (
             <button
               type="button"
@@ -917,6 +942,22 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                 <div>
                   <p className="text-[14px] font-bold leading-tight">Pian & Acorduri</p>
                   <p className="text-[11px] text-[#505B69] mt-1">Ascultă tonalitatea</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => toggleYouTubePlayer()}
+                className="rounded-2xl bg-[#FBF1EF] border border-[#DFB9B3] text-[#2E3440] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+              >
+                <div className="w-10 h-10 rounded-xl bg-[#9E473E] flex items-center justify-center">
+                  <PlaySquare className="w-5 h-5 text-white" />
+                </div>
+                <div>
+                  <p className="text-[14px] font-bold leading-tight text-[#7D352E]">YouTube Player</p>
+                  <p className="text-[11px] text-[#9E473E]/85 mt-1">
+                    {activeYouTubeVideo ? 'Clip activ · deschide' : 'Caută și ascultă clipuri'}
+                  </p>
                 </div>
               </button>
 
