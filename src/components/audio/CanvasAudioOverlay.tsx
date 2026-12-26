@@ -149,16 +149,18 @@ function AudioCanvasCard({
 
   // Register pause handler with exclusive playback coordinator
   useEffect(() => {
+    const audioEl = audioRef
     audioPlayerManager.register(layer.id, () => {
-      if (audioRef.current && !audioRef.current.paused) {
-        audioRef.current.pause()
+      if (audioEl.current && !audioEl.current.paused) {
+        audioEl.current.pause()
         setIsPlaying(false)
       }
     })
     return () => {
       audioPlayerManager.unregister(layer.id)
-      if (audioRef.current) {
-        audioRef.current.pause()
+      const currentAudio = audioEl.current
+      if (currentAudio) {
+        currentAudio.pause()
       }
     }
   }, [layer.id])

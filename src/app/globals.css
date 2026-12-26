@@ -363,11 +363,11 @@
 
 /* Adaptive Glass Pill Nav — Obsidian Dark & Alabaster Light */
 .sl-pill-nav-dark {
-  background: rgba(250, 249, 246, 0.08);
+  background: rgba(20, 20, 18, 0.78);
   backdrop-filter: blur(18px) saturate(140%);
   -webkit-backdrop-filter: blur(18px) saturate(140%);
-  border: 1px solid rgba(250, 249, 246, 0.14);
-  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(250, 249, 246, 0.16);
+  box-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.5);
 }
 
 .sl-pill-nav-light {
@@ -921,8 +921,137 @@
   animation: sl-nav-drop 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* ================================================================
+   Studio Entry Transition — "Console Gatefold & Aperture Reveal"
+   ================================================================ */
+@keyframes sl-shutter-top-in {
+  0% {
+    transform: translate3d(0, -102%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sl-shutter-bottom-in {
+  0% {
+    transform: translate3d(0, 102%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sl-shutter-top-out {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -104%, 0);
+  }
+}
+
+@keyframes sl-shutter-bottom-out {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 104%, 0);
+  }
+}
+
+@keyframes sl-studio-badge-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.95);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes sl-studio-badge-out {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: blur(0px);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(1.03);
+    filter: blur(4px);
+  }
+}
+
+@keyframes sl-eq-bar {
+  0%, 100% {
+    transform: scaleY(0.26);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes sl-studio-ring {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.84);
+  }
+  50% {
+    opacity: 0.7;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1.18);
+  }
+}
+
+@keyframes sl-studio-workspace-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.988);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.sl-shutter-top-in {
+  animation: sl-shutter-top-in 0.34s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+.sl-shutter-bottom-in {
+  animation: sl-shutter-bottom-in 0.34s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+.sl-shutter-top-out {
+  animation: sl-shutter-top-out 0.52s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+.sl-shutter-bottom-out {
+  animation: sl-shutter-bottom-out 0.52s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+.sl-studio-badge-in {
+  animation: sl-studio-badge-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+.sl-studio-badge-out {
+  animation: sl-studio-badge-out 0.26s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+.sl-eq-bar {
+  transform-origin: bottom center;
+  animation: sl-eq-bar 0.52s ease-in-out infinite;
+}
+.sl-studio-ring {
+  animation: sl-studio-ring 0.86s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.sl-studio-reveal {
+  animation: sl-studio-workspace-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .sl-intro-overlay {
+  .sl-intro-overlay,
+  .sl-studio-transition-overlay {
     display: none !important;
   }
   .sl-nav-drop,
@@ -931,7 +1060,8 @@
   .sl-sticker,
   .sl-marquee-up,
   .sl-marquee-down,
-  .sl-swoosh-path {
+  .sl-swoosh-path,
+  .sl-studio-reveal {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;

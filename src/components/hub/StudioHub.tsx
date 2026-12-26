@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useWorkspaceStore, type HubTab } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -97,13 +97,14 @@ export function StudioHub() {
   const [selectedLyricSongId, setSelectedLyricSongId] = useState<string>(songs[0]?.id || '')
   const [lyricFontSize, setLyricFontSize] = useState<'md' | 'lg'>('md')
   const [savedLyricToast, setSavedLyricToast] = useState(false)
+  const savedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const allSetlists = useMemo(
     () => folders.flatMap((f) => (f.setlists || []).map((sl) => ({ ...sl, folderName: f.name }))),
     [folders]
   )
 
-  const stopAudioPreview = () => {
+  const stopAudioPreview = useCallback(() => {
     if (audioElRef.current) {
       audioElRef.current.pause()
       audioElRef.current = null
@@ -113,7 +114,17 @@ export function StudioHub() {
       clickTimerRef.current = null
     }
     setPlayingAudioId(null)
-  }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      stopAudioPreview()
+      if (savedToastTimerRef.current) {
+        clearTimeout(savedToastTimerRef.current)
+        savedToastTimerRef.current = null
+      }
+    }
+  }, [stopAudioPreview])
 
   const toggleAudioPreview = (id: string, dataUrl?: string, bpm = 96) => {
     if (playingAudioId === id) {
@@ -208,9 +219,9 @@ export function StudioHub() {
   }, [songs, searchQuery])
 
   return (
-    <div className="fixed inset-0 z-[48] bg-[#F5F4F0] text-[#1A1A18] flex flex-col lg:flex-row overflow-hidden">
+    <div className="sl-studio-reveal fixed inset-0 z-[48] bg-[#F5F4F0] text-[#1A1A18] flex flex-col lg:flex-row overflow-hidden">
       {/* Left Studio Navigation Rail */}
-      <aside className="lg:w-[252px] shrink-0 bg-[#1F1F1D] text-[#FAF9F6] flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10">
+      <aside className="lg:w-[252px] lg:min-w-[252px] lg:max-w-[252px] shrink-0 overflow-hidden bg-[#1F1F1D] text-[#FAF9F6] flex flex-col justify-between border-b lg:border-b-0 lg:border-r border-white/10">
         <div>
           {/* Brand Header */}
           <div className="px-5 py-5 flex items-center justify-between border-b border-white/10">
@@ -221,7 +232,7 @@ export function StudioHub() {
             >
               <BrandMark tone="light" className="w-8 h-6" />
               <div className="text-left">
-                <span className="block text-[14px] font-extrabold tracking-[-0.02em] leading-none">
+                <span className="block text-[14px] font-extrabold tracking-[-0.02em] leading-none text-[#FAF9F6]">
                   SetlistMaster
                 </span>
                 <span className="block text-[9.5px] font-mono uppercase tracking-[0.14em] text-[#8BA5BE] mt-1">
@@ -286,7 +297,7 @@ export function StudioHub() {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
-                    <p className="text-[12.5px] font-bold truncate">
+                    <p className="text-[12.5px] font-bold truncate text-[#FAF9F6]">
                       {currentAccount.name}
                     </p>
                     {currentAccount.isVip && (
@@ -305,7 +316,7 @@ export function StudioHub() {
                 <button
                   type="button"
                   onClick={() => openAuthModal('accounts')}
-                  className="flex-1 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[#FAF9F6] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Users className="w-3.5 h-3.5" />
                   Schimbă
@@ -714,7 +725,13 @@ export function StudioHub() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => removeAudioAsset(asset.id)}
+                            onClick={() => {
+                              if (playingAudioId === asset.id) stopAudioPreview()
+                              if (asset.dataUrl?.startsWith('blob:')) {
+                                URL.revokeObjectURL(asset.dataUrl)
+                              }
+                              removeAudioAsset(asset.id)
+                            }}
                             className="p-2 rounded-full text-[#A5A29A] hover:text-[#9E473E]"
                           >
                             <Trash2 className="w-4 h-4" />
@@ -915,7 +932,12 @@ export function StudioHub() {
                           onChange={(e) => {
                             updateSong(activeSong.id, { lyrics: e.target.value })
                             setSavedLyricToast(true)
-                            setTimeout(() => setSavedLyricToast(false), 1200)
+                            if (savedToastTimerRef.current) {
+                              clearTimeout(savedToastTimerRef.current)
+                            }
+                            savedToastTimerRef.current = setTimeout(() => {
+                              setSavedLyricToast(false)
+                            }, 1200)
                           }}
                           className={cn(
                             'flex-1 mt-5 w-full resize-none bg-transparent focus:outline-none leading-[1.85] text-[#1A1A18]',

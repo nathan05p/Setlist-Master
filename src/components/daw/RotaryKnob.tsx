@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 
 interface RotaryKnobProps {
   label: string
@@ -28,6 +28,16 @@ export function RotaryKnob({
   onReset,
 }: RotaryKnobProps) {
   const dragRef = useRef<{ startY: number; startVal: number } | null>(null)
+  const latestRef = useRef({ onChange, min, max })
+  latestRef.current = { onChange, min, max }
+  const cleanupRef = useRef<(() => void) | null>(null)
+
+  useEffect(() => {
+    return () => {
+      cleanupRef.current?.()
+    }
+  }, [])
+
   const ratio = Math.max(0, Math.min(1, (value - min) / Math.max(0.0001, max - min)))
   const angleDeg = -135 + ratio * 270
 
@@ -35,6 +45,43 @@ export function RotaryKnob({
     Math.abs(max - min) >= 100
       ? Math.round(value)
       : Number(value.toFixed(1))
+
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault()
+    cleanupRef.current?.()
+    dragRef.current = { startY: e.clientY, startVal: value }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId)
+    } catch {
+      // Synthetic pointer/mouse events may not have an active pointerId to capture
+    }
+
+    const handleMove = (ev: PointerEvent | MouseEvent) => {
+      if (!dragRef.current) return
+      const dy = dragRef.current.startY - ev.clientY
+      const { min: lo, max: hi, onChange: emit } = latestRef.current
+      const range = hi - lo
+      const next = Math.max(lo, Math.min(hi, dragRef.current.startVal + (dy / 110) * range))
+      emit(next)
+    }
+
+    const handleEnd = () => {
+      dragRef.current = null
+      window.removeEventListener('pointermove', handleMove)
+      window.removeEventListener('mousemove', handleMove)
+      window.removeEventListener('pointerup', handleEnd)
+      window.removeEventListener('mouseup', handleEnd)
+      window.removeEventListener('pointercancel', handleEnd)
+      cleanupRef.current = null
+    }
+
+    window.addEventListener('pointermove', handleMove)
+    window.addEventListener('mousemove', handleMove)
+    window.addEventListener('pointerup', handleEnd)
+    window.addEventListener('mouseup', handleEnd)
+    window.addEventListener('pointercancel', handleEnd)
+    cleanupRef.current = handleEnd
+  }
 
   return (
     <div className="flex flex-col items-center gap-1 select-none">
@@ -46,35 +93,22 @@ export function RotaryKnob({
         aria-valuemax={max}
         aria-valuenow={value}
         onDoubleClick={() => onReset?.()}
-        onPointerDown={(e) => {
-          dragRef.current = { startY: e.clientY, startVal: value }
-          e.currentTarget.setPointerCapture(e.pointerId)
-        }}
-        onPointerMove={(e) => {
-          if (!dragRef.current) return
-          const dy = dragRef.current.startY - e.clientY
-          const range = max - min
-          const next = Math.max(
-            min,
-            Math.min(max, dragRef.current.startVal + (dy / 110) * range)
-          )
-          onChange(next)
-        }}
-        onPointerUp={() => {
-          dragRef.current = null
-        }}
+        onPointerDown={startDrag}
         onKeyDown={(e) => {
           const step = (max - min) / 40
           if (e.key === 'ArrowUp' || e.key === 'ArrowRight') {
+            e.preventDefault()
             onChange(Math.min(max, value + step))
           }
           if (e.key === 'ArrowDown' || e.key === 'ArrowLeft') {
+            e.preventDefault()
             onChange(Math.max(min, value - step))
           }
         }}
-        className="w-10 h-10 rounded-full cursor-ns-resize flex items-center justify-center relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8BA5BE]"
+        title={`${label} — trage sus/jos sau dublu-click pentru reset`}
+        className="w-10 h-10 rounded-full cursor-ns-resize touch-none flex items-center justify-center relative focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8BA5BE]"
       >
-        <svg viewBox="0 0 40 40" className="w-10 h-10">
+        <svg viewBox="0 0 40 40" className="w-10 h-10 pointer-events-none">
           {/* Outer track arc */}
           <circle
             cx="20"

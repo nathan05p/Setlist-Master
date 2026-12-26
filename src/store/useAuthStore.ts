@@ -76,6 +76,7 @@ interface AuthState {
     password: string
   }) => Promise<AuthResult>
   switchAccount: (accountId: string) => AuthResult
+  continueAsGuest: () => AppAccount
   signOut: () => Promise<void>
   toggleVip: (enabled?: boolean) => void
   removeSavedAccount: (accountId: string) => void
@@ -332,6 +333,31 @@ export const useAuthStore = create<AuthState>()(
           savedAccounts: state.savedAccounts.map((a) => (a.id === updated.id ? updated : a)),
         }))
         return { ok: true }
+      },
+
+      continueAsGuest: () => {
+        const existingGuest = get().savedAccounts.find((a) => a.id === 'guest-local-studio')
+        const now = new Date().toISOString()
+        const guestAcc: AppAccount = existingGuest
+          ? { ...existingGuest, lastLoginAt: now }
+          : {
+              id: 'guest-local-studio',
+              name: 'Invitat Studio',
+              email: 'local@setlistmaster.app',
+              role: 'Music Director',
+              isVip: true,
+              provider: 'local',
+              avatarColor: '#354659',
+              createdAt: now,
+              lastLoginAt: now,
+            }
+        set((state) => ({
+          currentAccount: guestAcc,
+          savedAccounts: existingGuest
+            ? state.savedAccounts.map((a) => (a.id === guestAcc.id ? guestAcc : a))
+            : [guestAcc, ...state.savedAccounts],
+        }))
+        return guestAcc
       },
 
       signOut: async () => {

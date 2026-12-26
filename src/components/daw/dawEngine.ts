@@ -1,11 +1,12 @@
 /**
  * Professional Web Audio API Engine for SetlistMaster VIP OpenDAW
- * Inspired by glenwrhodes/OpenDaw:
  * - Polyphonic synth voices (Keys, Warm Pad, Sub Bass, Pluck)
  * - Real stock DSP effect chain (EQ, Filter, Delay, Convolution Reverb, Compressor, Saturation)
+ *   used in BOTH live playback and offline WAV rendering
+ * - Real Aux Reverb / Aux Delay send buses, Sub Bus A glue, and toggleable Master Limiter
  * - Volume/Pan breakpoint automation evaluation (playback + offline bounce)
  * - Destructive audio clip DSP (Normalize, Reverse, Fade In/Out, Gain)
- * - Live microphone MediaRecorder capture
+ * - Procedural playable AudioBuffer synthesis for Hub sample library assets
  * - Full Master Mix WAV + Individual Track Stems WAV export via OfflineAudioContext
  */
 
@@ -31,7 +32,7 @@ export interface AutomationPoint {
 export interface DawMidiNote {
   id: string
   midi: number // 60 = C4
-  step: number // 0..15 (16th notes per bar)
+  step: number // 0..15 (or 0..11 in triplet mode)
   duration: number // in steps
   velocity: number // 0..1
 }
@@ -49,6 +50,7 @@ export interface DawClip {
   originalBuffer?: AudioBuffer
   originalPeaks?: number[]
   midiNotes?: DawMidiNote[]
+  originalMidiNotes?: DawMidiNote[]
 }
 
 export interface DawTrack {
@@ -193,6 +195,99 @@ export function generateProceduralPeaks(seed: number, bars = 64): number[] {
   return peaks
 }
 
+const KEY_TO_ROOT_MIDI: Record<string, number> = {
+  C: 60,
+  'C#': 61,
+  Db: 61,
+  D: 62,
+  'D#': 63,
+  Eb: 63,
+  E: 64,
+  F: 65,
+  'F#': 66,
+  Gb: 66,
+  G: 55,
+  'G#': 56,
+  Ab: 56,
+  A: 57,
+  'A#': 58,
+  Bb: 58,
+  B: 59,
+}
+
+/**
+ * Synthesizes a real playable AudioBuffer for built-in Hub library assets
+ * (pads, stems, click tracks, voice/melody guides) that do not have an external URL.
+ */
+export async function synthesizeSampleAssetBuffer(params: {
+  kind: 'stem' | 'click' | 'pad' | 'recording'
+  bpm: number
+  songKey: string
+  lengthBeats?: number
+  tuningHz?: number
+  sampleRate?: number
+}): Promise<AudioBuffer> {
+  const {
+    kind,
+    bpm,
+    songKey,
+    lengthBeats = 4,
+    tuningHz = 440,
+    sampleRate = 44100,
+  } = params
+  const secPerBeat = 60 / Math.max(40, Math.min(220, bpm || 96))
+  const durationSec = Math.max(1.5, lengthBeats * secPerBeat)
+  const offline = new OfflineAudioContext(2, Math.ceil(durationSec * sampleRate), sampleRate)
+  const rootMidi = KEY_TO_ROOT_MIDI[(songKey || 'G').trim().replace(/m$/i, '')] ?? 55
+  const isMinor = /m$/i.test((songKey || '').trim())
+  const third = isMinor ? 3 : 4
+
+  if (kind === 'click') {
+    for (let b = 0; b < lengthBeats; b++) {
+      playDawClick(offline, offline.destination, b % 4 === 0, b * secPerBeat)
+    }
+  } else if (kind === 'pad') {
+    const notes = [rootMidi, rootMidi + 7, rootMidi + 12, rootMidi + 12 + third]
+    notes.forEach((m) => {
+      playSynthNote(offline, offline.destination, m, 0.02, durationSec - 0.12, 'pad', 0.52, tuningHz)
+    })
+  } else if (kind === 'stem') {
+    // Acoustic-like arpeggiated chord pattern
+    const arp = [rootMidi, rootMidi + 7, rootMidi + 12, rootMidi + 12 + third]
+    const totalSteps = lengthBeats * 2
+    for (let s = 0; s < totalSteps; s++) {
+      const m = arp[s % arp.length]
+      playSynthNote(
+        offline,
+        offline.destination,
+        m,
+        s * (secPerBeat / 2),
+        secPerBeat * 0.45,
+        'pluck',
+        s % 2 === 0 ? 0.68 : 0.48,
+        tuningHz
+      )
+    }
+  } else {
+    // Melodic guide idea (keys)
+    const motif = [rootMidi + 12, rootMidi + 12 + third, rootMidi + 19, rootMidi + 14]
+    motif.forEach((m, i) => {
+      playSynthNote(
+        offline,
+        offline.destination,
+        m,
+        i * secPerBeat,
+        secPerBeat * 0.85,
+        'keys',
+        0.65,
+        tuningHz
+      )
+    })
+  }
+
+  return offline.startRendering()
+}
+
 /* ---------- Destructive Audio Buffer DSP Helpers ---------- */
 function cloneAudioBuffer(ctx: BaseAudioContext, src: AudioBuffer): AudioBuffer {
   const copy = ctx.createBuffer(src.numberOfChannels, src.length, src.sampleRate)
@@ -262,8 +357,20 @@ export function gainBuffer(ctx: BaseAudioContext, src: AudioBuffer, db: number):
 }
 
 /* ---------- Studio Impulse Reverb & Saturation ---------- */
-function createImpulseBuffer(ctx: BaseAudioContext, decaySec = 2.0): AudioBuffer {
-  const length = Math.floor(ctx.sampleRate * Math.max(0.3, Math.min(5, decaySec)))
+const impulseCache = new WeakMap<BaseAudioContext, Map<string, AudioBuffer>>()
+
+export function getImpulseBuffer(ctx: BaseAudioContext, decaySec = 2.0): AudioBuffer {
+  const clamped = Math.max(0.3, Math.min(5, Math.round(decaySec * 10) / 10))
+  const key = `${ctx.sampleRate}:${clamped}`
+  let ctxMap = impulseCache.get(ctx)
+  if (!ctxMap) {
+    ctxMap = new Map()
+    impulseCache.set(ctx, ctxMap)
+  }
+  const existing = ctxMap.get(key)
+  if (existing) return existing
+
+  const length = Math.floor(ctx.sampleRate * clamped)
   const impulse = ctx.createBuffer(2, length, ctx.sampleRate)
   for (let ch = 0; ch < 2; ch++) {
     const data = impulse.getChannelData(ch)
@@ -271,6 +378,7 @@ function createImpulseBuffer(ctx: BaseAudioContext, decaySec = 2.0): AudioBuffer
       data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.4)
     }
   }
+  ctxMap.set(key, impulse)
   return impulse
 }
 
@@ -285,12 +393,12 @@ function makeSaturationCurve(amount = 20): Float32Array<ArrayBuffer> {
   return curve
 }
 
-function connectTrackEffectsChain(
+export function connectTrackEffectsChain(
   ctx: BaseAudioContext,
   input: AudioNode,
   effects: DawEffect[],
   output: AudioNode
-) {
+): void {
   let current: AudioNode = input
   for (const fx of effects) {
     if (!fx.enabled) continue
@@ -338,11 +446,11 @@ function connectTrackEffectsChain(
       current = outG
     } else if (fx.type === 'delay') {
       const delay = ctx.createDelay(1.0)
-      delay.delayTime.value = (fx.params[0]?.value ?? 320) / 1000
+      delay.delayTime.value = Math.max(0.02, Math.min(0.95, (fx.params[0]?.value ?? 320) / 1000))
       const fb = ctx.createGain()
-      fb.gain.value = (fx.params[1]?.value ?? 30) / 100
+      fb.gain.value = Math.max(0, Math.min(0.85, (fx.params[1]?.value ?? 30) / 100))
       const wet = ctx.createGain()
-      wet.gain.value = (fx.params[2]?.value ?? 24) / 100
+      wet.gain.value = Math.max(0, Math.min(1, (fx.params[2]?.value ?? 24) / 100))
       const dry = ctx.createGain()
       dry.gain.value = 1
       const sum = ctx.createGain()
@@ -356,21 +464,153 @@ function connectTrackEffectsChain(
       current = sum
     } else if (fx.type === 'reverb') {
       const conv = ctx.createConvolver()
-      conv.buffer = createImpulseBuffer(ctx, fx.params[1]?.value ?? 2.0)
+      conv.buffer = getImpulseBuffer(ctx, fx.params[1]?.value ?? 2.0)
+      const tone = ctx.createBiquadFilter()
+      tone.type = 'lowpass'
+      tone.frequency.value = fx.params[2]?.value ?? 4200
       const wet = ctx.createGain()
-      wet.gain.value = (fx.params[0]?.value ?? 25) / 100
+      wet.gain.value = Math.max(0, Math.min(1, (fx.params[0]?.value ?? 25) / 100))
       const dry = ctx.createGain()
       dry.gain.value = 1
       const sum = ctx.createGain()
       current.connect(dry)
       dry.connect(sum)
       current.connect(conv)
-      conv.connect(wet)
+      conv.connect(tone)
+      tone.connect(wet)
       wet.connect(sum)
       current = sum
     }
   }
   current.connect(output)
+}
+
+/**
+ * Shared live/offline Aux Send & Bus Router:
+ * - Master Bus (with optional DynamicsCompressor limiter)
+ * - Sub Bus A (gentle glue compressor routed into Master)
+ * - Aux Reverb Bus (Hall Convolver routed into Master)
+ * - Aux Delay Bus (Stereo-ish feedback delay routed into Master)
+ */
+export interface DawMasterRouter {
+  masterGain: GainNode
+  masterIn: GainNode
+  subBusAIn: GainNode
+  auxReverbIn: GainNode
+  auxDelayIn: GainNode
+  limiter: DynamicsCompressorNode
+  setMasterVolume: (vol: number) => void
+  setLimiterEnabled: (enabled: boolean) => void
+  disconnect: () => void
+}
+
+export function createDawMasterRouter(
+  ctx: BaseAudioContext,
+  masterVolume: number,
+  limiterEnabled: boolean
+): DawMasterRouter {
+  const masterIn = ctx.createGain()
+  const masterGain = ctx.createGain()
+  masterGain.gain.value = masterVolume
+
+  const limiter = ctx.createDynamicsCompressor()
+  limiter.threshold.value = -1.5
+  limiter.knee.value = 4
+  limiter.ratio.value = 12
+  limiter.attack.value = 0.003
+  limiter.release.value = 0.12
+
+  let isLimiterWired = limiterEnabled
+  masterIn.connect(masterGain)
+  if (limiterEnabled) {
+    masterGain.connect(limiter)
+    limiter.connect(ctx.destination)
+  } else {
+    masterGain.connect(ctx.destination)
+  }
+
+  // Sub Bus A: warm glue bus feeding Master
+  const subBusAIn = ctx.createGain()
+  const subBusComp = ctx.createDynamicsCompressor()
+  subBusComp.threshold.value = -16
+  subBusComp.ratio.value = 2.5
+  subBusAIn.connect(subBusComp)
+  subBusComp.connect(masterIn)
+
+  // Aux Reverb Bus
+  const auxReverbIn = ctx.createGain()
+  const auxConv = ctx.createConvolver()
+  auxConv.buffer = getImpulseBuffer(ctx, 2.3)
+  const auxRevTone = ctx.createBiquadFilter()
+  auxRevTone.type = 'lowpass'
+  auxRevTone.frequency.value = 4400
+  const auxRevReturn = ctx.createGain()
+  auxRevReturn.gain.value = 0.55
+  auxReverbIn.connect(auxConv)
+  auxConv.connect(auxRevTone)
+  auxRevTone.connect(auxRevReturn)
+  auxRevReturn.connect(masterIn)
+
+  // Aux Delay Bus
+  const auxDelayIn = ctx.createGain()
+  const auxDelay = ctx.createDelay(1.0)
+  auxDelay.delayTime.value = 0.34
+  const auxDelayFb = ctx.createGain()
+  auxDelayFb.gain.value = 0.36
+  const auxDelayReturn = ctx.createGain()
+  auxDelayReturn.gain.value = 0.45
+  auxDelayIn.connect(auxDelay)
+  auxDelay.connect(auxDelayFb)
+  auxDelayFb.connect(auxDelay)
+  auxDelay.connect(auxDelayReturn)
+  auxDelayReturn.connect(masterIn)
+
+  return {
+    masterGain,
+    masterIn,
+    subBusAIn,
+    auxReverbIn,
+    auxDelayIn,
+    limiter,
+    setMasterVolume: (vol: number) => {
+      masterGain.gain.setTargetAtTime(Math.max(0, vol), ctx.currentTime, 0.015)
+    },
+    setLimiterEnabled: (enabled: boolean) => {
+      if (enabled === isLimiterWired) return
+      isLimiterWired = enabled
+      try {
+        masterGain.disconnect()
+        limiter.disconnect()
+      } catch {
+        // ignore
+      }
+      if (enabled) {
+        masterGain.connect(limiter)
+        limiter.connect(ctx.destination)
+      } else {
+        masterGain.connect(ctx.destination)
+      }
+    },
+    disconnect: () => {
+      try {
+        masterIn.disconnect()
+        masterGain.disconnect()
+        limiter.disconnect()
+        subBusAIn.disconnect()
+        subBusComp.disconnect()
+        auxReverbIn.disconnect()
+        auxConv.disconnect()
+        auxRevTone.disconnect()
+        auxRevReturn.disconnect()
+        auxDelayIn.disconnect()
+        auxDelay.disconnect()
+        auxDelayFb.disconnect()
+        auxDelayReturn.disconnect()
+      } catch {
+        // ignore
+      }
+    },
+  }
 }
 
 export function playSynthNote(
@@ -387,20 +627,21 @@ export function playSynthNote(
   const osc = ctx.createOscillator()
   const filter = ctx.createBiquadFilter()
   const gain = ctx.createGain()
+  const safeVel = Math.max(0.02, Math.min(1.5, velocity))
 
   if (preset === 'pad') {
     osc.type = 'sawtooth'
     filter.type = 'lowpass'
     filter.frequency.setValueAtTime(Math.min(1400, freq * 3.5), when)
     gain.gain.setValueAtTime(0.0001, when)
-    gain.gain.linearRampToValueAtTime(0.14 * velocity, when + 0.14)
+    gain.gain.linearRampToValueAtTime(0.14 * safeVel, when + 0.14)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.28, durationSec + 0.25))
   } else if (preset === 'bass') {
     osc.type = 'triangle'
     filter.type = 'lowpass'
     filter.frequency.setValueAtTime(380, when)
     gain.gain.setValueAtTime(0.0001, when)
-    gain.gain.linearRampToValueAtTime(0.28 * velocity, when + 0.012)
+    gain.gain.linearRampToValueAtTime(0.28 * safeVel, when + 0.012)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.15, durationSec))
   } else if (preset === 'pluck') {
     osc.type = 'square'
@@ -408,14 +649,14 @@ export function playSynthNote(
     filter.frequency.setValueAtTime(freq * 6, when)
     filter.frequency.exponentialRampToValueAtTime(freq * 1.4, when + 0.18)
     gain.gain.setValueAtTime(0.0001, when)
-    gain.gain.linearRampToValueAtTime(0.12 * velocity, when + 0.005)
+    gain.gain.linearRampToValueAtTime(0.12 * safeVel, when + 0.005)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.min(0.45, Math.max(0.14, durationSec)))
   } else {
     osc.type = 'triangle'
     filter.type = 'lowpass'
     filter.frequency.setValueAtTime(2200, when)
     gain.gain.setValueAtTime(0.0001, when)
-    gain.gain.linearRampToValueAtTime(0.18 * velocity, when + 0.01)
+    gain.gain.linearRampToValueAtTime(0.18 * safeVel, when + 0.01)
     gain.gain.exponentialRampToValueAtTime(0.0001, when + Math.max(0.22, durationSec + 0.08))
   }
 
@@ -489,7 +730,10 @@ export async function exportDawMixToWav(params: {
   bpm: number
   totalBeats: number
   masterVolume: number
+  masterLimiter?: boolean
   includeMetronome: boolean
+  beatsPerBar?: number
+  stepsPerBar?: number
   tuningHz: number
   sampleRate?: number
 }): Promise<Blob> {
@@ -498,31 +742,30 @@ export async function exportDawMixToWav(params: {
     bpm,
     totalBeats,
     masterVolume,
+    masterLimiter = true,
     includeMetronome,
+    beatsPerBar = 4,
+    stepsPerBar = 16,
     tuningHz,
     sampleRate = 44100,
   } = params
   const secPerBeat = 60 / bpm
   const durationSec = Math.max(2, totalBeats * secPerBeat + 0.8)
   const offline = new OfflineAudioContext(2, Math.ceil(durationSec * sampleRate), sampleRate)
-
-  const masterGain = offline.createGain()
-  masterGain.gain.value = masterVolume
-  const limiter = offline.createDynamicsCompressor()
-  limiter.threshold.value = -1.5
-  limiter.ratio.value = 12
-  masterGain.connect(limiter)
-  limiter.connect(offline.destination)
+  const router = createDawMasterRouter(offline, masterVolume, masterLimiter)
 
   const hasSolo = tracks.some((t) => t.solo)
 
   for (const track of tracks) {
-    if (track.muted || (hasSolo && !track.solo) || !track.routeMaster) continue
+    if (track.muted || (hasSolo && !track.solo)) continue
+    if (!track.routeMaster && !track.routeBusA && track.sendReverb <= 0.01 && track.sendDelay <= 0.01) {
+      continue
+    }
 
     const trInput = offline.createGain()
     const trVol = offline.createGain()
-    trVol.gain.setValueAtTime(track.volume, 0)
-    // Apply volume automation breakpoints
+    const startVol = evalAutomationAtBeat(track.automationVolume, 0, track.volume)
+    trVol.gain.setValueAtTime(startVol, 0)
     if (track.automationVolume.length > 0) {
       const sorted = [...track.automationVolume].sort((a, b) => a.beat - b.beat)
       sorted.forEach((pt) => {
@@ -531,7 +774,8 @@ export async function exportDawMixToWav(params: {
     }
 
     const pan = offline.createStereoPanner()
-    pan.pan.setValueAtTime(track.pan, 0)
+    const startPan = evalAutomationAtBeat(track.automationPan, 0, track.pan)
+    pan.pan.setValueAtTime(startPan, 0)
     if (track.automationPan.length > 0) {
       const sorted = [...track.automationPan].sort((a, b) => a.beat - b.beat)
       sorted.forEach((pt) => {
@@ -541,7 +785,21 @@ export async function exportDawMixToWav(params: {
 
     connectTrackEffectsChain(offline, trInput, track.effects || [], trVol)
     trVol.connect(pan)
-    pan.connect(masterGain)
+
+    if (track.routeMaster) pan.connect(router.masterIn)
+    if (track.routeBusA) pan.connect(router.subBusAIn)
+    if (track.sendReverb > 0.01) {
+      const revSend = offline.createGain()
+      revSend.gain.value = track.sendReverb
+      pan.connect(revSend)
+      revSend.connect(router.auxReverbIn)
+    }
+    if (track.sendDelay > 0.01) {
+      const dlySend = offline.createGain()
+      dlySend.gain.value = track.sendDelay
+      pan.connect(dlySend)
+      dlySend.connect(router.auxDelayIn)
+    }
 
     for (const clip of track.clips) {
       const startTime = clip.startBeat * secPerBeat
@@ -554,8 +812,9 @@ export async function exportDawMixToWav(params: {
         clipGain.connect(trInput)
         src.start(startTime)
       } else if (clip.midiNotes && clip.midiNotes.length > 0) {
-        const secPerStep = secPerBeat / 4
+        const secPerStep = (secPerBeat * 4) / stepsPerBar
         for (const note of clip.midiNotes) {
+          if (note.step >= stepsPerBar) continue
           const noteTime = startTime + note.step * secPerStep
           playSynthNote(
             offline,
@@ -574,7 +833,7 @@ export async function exportDawMixToWav(params: {
 
   if (includeMetronome) {
     for (let b = 0; b < totalBeats; b++) {
-      playDawClick(offline, masterGain, b % 4 === 0, b * secPerBeat)
+      playDawClick(offline, router.masterIn, b % beatsPerBar === 0, b * secPerBeat)
     }
   }
 
@@ -586,6 +845,7 @@ export async function exportSingleTrackToWav(params: {
   track: DawTrack
   bpm: number
   totalBeats: number
+  stepsPerBar?: number
   tuningHz: number
   sampleRate?: number
 }): Promise<Blob> {
@@ -594,7 +854,9 @@ export async function exportSingleTrackToWav(params: {
     bpm: params.bpm,
     totalBeats: params.totalBeats,
     masterVolume: 1,
+    masterLimiter: true,
     includeMetronome: false,
+    stepsPerBar: params.stepsPerBar,
     tuningHz: params.tuningHz,
     sampleRate: params.sampleRate,
   })

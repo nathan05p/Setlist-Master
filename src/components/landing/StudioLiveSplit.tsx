@@ -211,16 +211,6 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
 
               <div className="flex items-center justify-between text-[12px] text-[#6C6961]">
                 <span>Salvare locală automată · Transpunere ±12</span>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    onOpenStudio()
-                  }}
-                  className="pointer-events-auto hidden sm:inline-flex font-bold text-[#1A1A18] underline underline-offset-4 hover:text-[#354659]"
-                >
-                  Deschide Studio
-                </button>
               </div>
             </div>
 
@@ -235,9 +225,15 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#A5A29A]">
+          <div className="mt-4 flex items-center justify-between gap-4 text-[11px] font-bold uppercase tracking-[0.12em] text-[#A5A29A]">
             <span>← Trage slider-ul</span>
-            <span>Studio / Live →</span>
+            <button
+              type="button"
+              onClick={onOpenStudio}
+              className="text-[#FAF9F6] hover:text-[#8BA5BE] underline underline-offset-4 transition-colors"
+            >
+              Deschide Studio →
+            </button>
           </div>
         </ScrollReveal>
       </div>
