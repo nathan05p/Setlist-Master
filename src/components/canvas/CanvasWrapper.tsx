@@ -85,6 +85,7 @@ export default function CanvasWrapper() {
     boardTranspose,
     boardDisplayFormat,
     setBoardMusicSettings,
+    placingSetlist,
   } = useCanvasStore()
 
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -625,7 +626,9 @@ export default function CanvasWrapper() {
           />
 
           {/* Warm Empty Board Onboarding Overlay */}
-          {boardLayers.length === 0 && !(boardSetlist.visible && boardSetlist.items.length > 0) && (
+          {boardLayers.length === 0 &&
+            !(boardSetlist.visible && boardSetlist.items.length > 0) &&
+            !placingSetlist && (
             <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none px-6 pb-20">
               <div
                 className={cn(
@@ -708,6 +711,90 @@ export default function CanvasWrapper() {
                     </div>
                   </button>
                 </div>
+
+                {/* Opt-in Structured Setlist Placement Banner (only when a setlist has songs) */}
+                {(() => {
+                  const candidateSongs =
+                    boardSetlist.items.length > 0
+                      ? boardSetlist.items.map((it) => {
+                          const lib = it.librarySongId
+                            ? songs.find((s) => s.id === it.librarySongId)
+                            : songs.find(
+                                (s) =>
+                                  s.title.trim().toLowerCase() === it.title.trim().toLowerCase()
+                              )
+                          return {
+                            id: it.id,
+                            title: it.title,
+                            songKey: it.songKey || lib?.original_key,
+                            bpm: it.bpm ?? lib?.tempo ?? null,
+                            meter: it.meter || lib?.time_signature || '4/4',
+                            lyrics: it.lyrics || lib?.lyrics || undefined,
+                            chordChart: it.chordChart || undefined,
+                            structure: it.structure ?? lib?.structure ?? null,
+                            note: it.note,
+                            pcoSongId: it.pcoSongId,
+                            librarySongId: lib?.id || it.librarySongId,
+                            boardId: activeBoardId,
+                            itemId: it.id,
+                          }
+                        })
+                      : setlistSongs
+                          .filter((s): s is NonNullable<typeof s> => Boolean(s))
+                          .map((s) => ({
+                            id: s.id,
+                            librarySongId: s.id,
+                            title: s.title,
+                            songKey: s.original_key,
+                            bpm: s.tempo,
+                            meter: s.time_signature || '4/4',
+                            lyrics: s.lyrics,
+                            structure: s.structure,
+                          }))
+
+                  if (candidateSongs.length === 0) return null
+                  const setlistLabel =
+                    boardSetlist.sourceLabel || currentSetlist?.name || 'Setlist activ'
+
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        useCanvasStore.getState().setPlacingSetlist({
+                          setlistName: setlistLabel,
+                          songs: candidateSongs,
+                          direction: 'horizontal',
+                          includeFrames: true,
+                          includeConnectors: true,
+                        })
+                      }}
+                      className={cn(
+                        'mt-3 w-full flex items-center justify-between gap-3 px-4 py-3 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.99]',
+                        isDarkCanvas
+                          ? 'bg-[#262A30] hover:bg-[#2F353D] border-[#8BA5BE]/35 text-[#FAF9F6]'
+                          : 'bg-[#1F1F1D] hover:bg-[#354659] border-[#1F1F1D] text-[#FAF9F6] shadow-sm'
+                      )}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-8 h-8 rounded-xl bg-white/12 text-[#D9CCA8] flex items-center justify-center shrink-0">
+                          <Sparkles className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold truncate">
+                            Add Setlist Songs on Studio
+                          </p>
+                          <p className="text-[10.5px] text-[#C8C5BA] truncate">
+                            {setlistLabel} • {candidateSongs.length}{' '}
+                            {candidateSongs.length === 1 ? 'piesă' : 'piese'} (alegi direcția și poziția)
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-2 py-1 rounded-lg bg-[#D9CCA8] text-[#141413] text-[10px] font-extrabold shrink-0">
+                        Plasează →
+                      </span>
+                    </button>
+                  )
+                })()}
 
                 <div
                   className={cn(

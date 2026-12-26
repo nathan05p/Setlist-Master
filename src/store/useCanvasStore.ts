@@ -2,6 +2,15 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CanvasLayer } from '@/types/canvas'
 import type { SongSection } from '@/types/database'
+import type { SetlistLayoutDirection, SetlistSongLayoutItem } from '@/lib/smartChords'
+
+export interface PlacingSetlistPayload {
+  setlistName: string
+  songs: SetlistSongLayoutItem[]
+  direction: SetlistLayoutDirection
+  includeFrames: boolean
+  includeConnectors: boolean
+}
 
 export interface DraggingSongPreview {
   source: 'setlist' | 'library'
@@ -61,6 +70,7 @@ interface CanvasState {
   canvasFormat: { textAlign: 'left' | 'center' | 'right'; lineSpacing: number }
   placingLyrics: { text: string; songId: string; title: string; splitSections?: boolean } | null
   placingChords: string[] | null
+  placingSetlist: PlacingSetlistPayload | null
   draggingSong: DraggingSongPreview | null
   gridSnap: boolean
   backgroundStyle: BackgroundStyle
@@ -99,6 +109,8 @@ interface CanvasState {
   redo: () => void
   setPlacingLyrics: (lyrics: { text: string; songId: string; title: string; splitSections?: boolean } | null) => void
   setPlacingChords: (chords: string[] | null) => void
+  setPlacingSetlist: (payload: PlacingSetlistPayload | null) => void
+  updatePlacingSetlist: (partial: Partial<PlacingSetlistPayload>) => void
   setDraggingSong: (song: DraggingSongPreview | null) => void
   groupLayers: (ids: string[]) => void
   ungroupLayers: (ids: string[]) => void
@@ -136,6 +148,7 @@ export const useCanvasStore = create<CanvasState>()(
       canvasFormat: { textAlign: 'left', lineSpacing: 1.65 },
       placingLyrics: null,
       placingChords: null,
+      placingSetlist: null,
       draggingSong: null,
       gridSnap: false,
       backgroundStyle: 'dot-grid',
@@ -314,6 +327,17 @@ export const useCanvasStore = create<CanvasState>()(
       setPlacingLyrics: (lyrics) => set({ placingLyrics: lyrics }),
 
       setPlacingChords: (chords) => set({ placingChords: chords }),
+
+      setPlacingSetlist: (payload) =>
+        set({
+          placingSetlist: payload,
+          ...(payload ? { placingLyrics: null, placingChords: null, currentTool: 'pointer' as const } : {}),
+        }),
+
+      updatePlacingSetlist: (partial) =>
+        set((state) => ({
+          placingSetlist: state.placingSetlist ? { ...state.placingSetlist, ...partial } : null,
+        })),
 
       setDraggingSong: (song) => set({ draggingSong: song }),
 

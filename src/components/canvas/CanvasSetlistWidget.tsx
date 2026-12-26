@@ -22,7 +22,9 @@ import {
   CalendarCheck2,
   ChevronDown,
   ChevronUp,
+  FolderKanban,
   GripVertical,
+  LayoutGrid,
   ListMusic,
   Loader2,
   Lock,
@@ -61,8 +63,17 @@ export function CanvasSetlistWidget({
   } = useBoardSetlistStore()
 
   const { updateConfig, setNumerator } = useClickStore()
-  const { setBoardMusicSettings, setDraggingSong, addLayers, stagePosition, stageScale, layers, setCurrentTool } = useCanvasStore()
-  const { songs } = useLibraryStore()
+  const {
+    setBoardMusicSettings,
+    setDraggingSong,
+    setPlacingSetlist,
+    addLayers,
+    stagePosition,
+    stageScale,
+    layers,
+    setCurrentTool,
+  } = useCanvasStore()
+  const { songs, folders } = useLibraryStore()
   const { plans, setPlansData } = usePcoStore()
 
   // Dragging widget position
@@ -81,6 +92,9 @@ export function CanvasSetlistWidget({
   const [newBpm, setNewBpm] = useState('72')
   const [newMeter, setNewMeter] = useState('4/4')
   const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null)
+
+  // Predefined library setlists picker
+  const [showLibrarySetlists, setShowLibrarySetlists] = useState(false)
 
   // PCO inline sync picker
   const [showPcoPicker, setShowPcoPicker] = useState(false)
@@ -835,40 +849,194 @@ export function CanvasSetlistWidget({
               </div>
             )}
 
+            {/* Primary Opt-in CTA: Add Setlist Songs on Studio */}
+            {widget.items.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const mapped = widget.items.map((item) => {
+                    const libMatch = resolveLibraryMatch(item)
+                    return {
+                      id: item.id,
+                      title: item.title,
+                      songKey: item.songKey || libMatch?.original_key,
+                      bpm: item.bpm ?? libMatch?.tempo ?? null,
+                      meter: item.meter || libMatch?.time_signature || '4/4',
+                      lyrics: item.lyrics || libMatch?.lyrics || undefined,
+                      chordChart: item.chordChart || undefined,
+                      structure: item.structure ?? libMatch?.structure ?? null,
+                      note: item.note,
+                      pcoSongId: item.pcoSongId,
+                      librarySongId: libMatch?.id || item.librarySongId,
+                      boardId,
+                      itemId: item.id,
+                    }
+                  })
+                  setPlacingSetlist({
+                    setlistName: widget.sourceLabel || 'Setlist activ',
+                    songs: mapped,
+                    direction: 'horizontal',
+                    includeFrames: true,
+                    includeConnectors: true,
+                  })
+                  setCurrentTool('pointer')
+                }}
+                className={cn(
+                  'w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-[11.5px] font-extrabold transition-all active:scale-[0.98] shadow-sm',
+                  isDarkSurface
+                    ? 'bg-[#D9CCA8] hover:bg-[#FAF9F6] text-[#141413]'
+                    : 'bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6]'
+                )}
+                title="Alege direcția (stânga→dreapta sau una sub alta) și poziția pe tablă pentru toate piesele din setlist"
+              >
+                <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+                <span>Add Setlist Songs on Studio</span>
+              </button>
+            )}
+
+            {/* Predefined Library Setlists Picker */}
+            {showLibrarySetlists && (
+              <div
+                className={cn(
+                  'p-2.5 rounded-xl border space-y-2',
+                  isDarkSurface
+                    ? 'bg-[#181816] border-[#2E2E2B]'
+                    : 'bg-[#F4F2EC] border-[#E2E0D8]'
+                )}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10.5px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
+                    Alege setlist predefinit
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowLibrarySetlists(false)}
+                    className="opacity-60 hover:opacity-100"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+
+                {(() => {
+                  const allLibrarySetlists = folders.flatMap((f) =>
+                    (f.setlists || []).map((sl) => ({ folderName: f.name, setlist: sl }))
+                  )
+                  if (allLibrarySetlists.length === 0) {
+                    return (
+                      <p className="text-[10.5px] opacity-70 py-2 text-center">
+                        Nu există setlist-uri salvate încă.
+                      </p>
+                    )
+                  }
+                  return (
+                    <div className="max-h-36 overflow-y-auto space-y-1">
+                      {allLibrarySetlists.map(({ folderName, setlist }) => {
+                        const resolved = (setlist.songIds || [])
+                          .map((id) => songs.find((s) => s.id === id))
+                          .filter((s): s is NonNullable<typeof s> => Boolean(s))
+                        return (
+                          <button
+                            key={setlist.id}
+                            type="button"
+                            disabled={resolved.length === 0}
+                            onClick={() => {
+                              setBoardItems(
+                                boardId,
+                                resolved.map((s) => ({
+                                  title: s.title,
+                                  songKey: s.original_key || 'G',
+                                  bpm: s.tempo || null,
+                                  meter: s.time_signature || '4/4',
+                                  librarySongId: s.id,
+                                  lyrics: s.lyrics || undefined,
+                                  structure: s.structure || null,
+                                })),
+                                setlist.name
+                              )
+                              const first = resolved[0]
+                              if (first?.original_key) {
+                                setBoardMusicSettings({ boardKey: first.original_key })
+                              }
+                              if (first?.tempo) updateConfig({ bpm: first.tempo })
+                              setShowLibrarySetlists(false)
+                            }}
+                            className={cn(
+                              'w-full text-left px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors flex items-center justify-between gap-2 disabled:opacity-45',
+                              isDarkSurface
+                                ? 'hover:bg-white/10 text-[#E6E5DF]'
+                                : 'hover:bg-white text-[#1A1A18]'
+                            )}
+                          >
+                            <span className="truncate">
+                              {setlist.name}{' '}
+                              <span className="opacity-55 font-normal">({folderName})</span>
+                            </span>
+                            <span className="text-[9.5px] font-mono opacity-65 shrink-0">
+                              {resolved.length} piese
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )
+                })()}
+              </div>
+            )}
+
             {/* Footer Action Buttons */}
-            <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+            <div className="grid grid-cols-3 gap-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => {
                   setShowPcoPicker(false)
+                  setShowLibrarySetlists(false)
                   setShowAddForm(!showAddForm)
                 }}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all active:scale-95',
+                  'flex items-center justify-center gap-1 py-2 px-2 rounded-xl text-[10.5px] font-bold border transition-all active:scale-95',
                   isDarkSurface
                     ? 'bg-[#242421] hover:bg-[#2E2E2A] border-[#363632] text-[#F2F1EC]'
                     : 'bg-[#F4F2EC] hover:bg-[#EAE7DF] border-[#DDDAD0] text-[#1A1A18]'
                 )}
               >
-                <Plus className="w-3.5 h-3.5 opacity-75" />
-                Adaugă manual
+                <Plus className="w-3.5 h-3.5 opacity-75 shrink-0" />
+                <span className="truncate">Manual</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => {
                   setShowAddForm(false)
+                  setShowPcoPicker(false)
+                  setShowLibrarySetlists(!showLibrarySetlists)
+                }}
+                className={cn(
+                  'flex items-center justify-center gap-1 py-2 px-2 rounded-xl text-[10.5px] font-bold border transition-all active:scale-95',
+                  isDarkSurface
+                    ? 'bg-[#22272D] hover:bg-[#2B3138] border-[#323A44] text-[#C6D5E3]'
+                    : 'bg-[#EFF1F4] hover:bg-[#E4E8EE] border-[#DCE1E8] text-[#354659]'
+                )}
+              >
+                <FolderKanban className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Setlist</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setShowAddForm(false)
+                  setShowLibrarySetlists(false)
                   handleOpenPcoPicker()
                 }}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl text-[11px] font-bold border transition-all active:scale-95',
+                  'flex items-center justify-center gap-1 py-2 px-2 rounded-xl text-[10.5px] font-bold border transition-all active:scale-95',
                   isDarkSurface
                     ? 'bg-[#1D1F1D] hover:bg-[#272A27] border-[#343934] text-[#D8DDD7]'
                     : 'bg-white hover:bg-[#F5F4F0] border-[#D8D6CD] text-[#2F352E]'
                 )}
               >
-                <CalendarCheck2 className={cn('w-3.5 h-3.5', isDarkSurface ? 'text-[#9BB099]' : 'text-[#556654]')} />
-                Din PCO
+                <CalendarCheck2 className={cn('w-3.5 h-3.5 shrink-0', isDarkSurface ? 'text-[#9BB099]' : 'text-[#556654]')} />
+                <span className="truncate">Din PCO</span>
               </button>
             </div>
           </div>
