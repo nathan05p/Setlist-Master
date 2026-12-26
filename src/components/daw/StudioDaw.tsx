@@ -40,10 +40,14 @@ import {
   type DawEffectType,
   type AutomationMode,
   type SynthPreset,
+  type DawMasterRouter,
   STOCK_EFFECT_TEMPLATES,
   evalAutomationAtBeat,
   extractPeaks,
   generateProceduralPeaks,
+  synthesizeSampleAssetBuffer,
+  connectTrackEffectsChain,
+  createDawMasterRouter,
   normalizeBuffer,
   reverseBuffer,
   fadeBuffer,
@@ -251,6 +255,8 @@ export function StudioDaw() {
   const [selectedTrackId, setSelectedTrackId] = useState<string>(INITIAL_TRACKS[0].id)
   const [selectedClipId, setSelectedClipId] = useState<string>(INITIAL_TRACKS[1].clips[0].id)
   const [bpm, setBpm] = useState(84)
+  const [bpmDraft, setBpmDraft] = useState('84')
+  const [beatsPerBar, setBeatsPerBar] = useState<4 | 3 | 6>(4)
   const [masterVolume, setMasterVolume] = useState(0.84)
   const [masterLimiter, setMasterLimiter] = useState(true)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -277,11 +283,12 @@ export function StudioDaw() {
   const [aiLog, setAiLog] = useState<{ role: 'user' | 'assistant'; text: string }[]>([
     {
       role: 'assistant',
-      text: 'Salut! Sunt co-inginerul OpenDAW. Spune-mi de ex: „setează 96 bpm”, „adaugă reverb pe track”, „adaugă synth pluck”, „mute bass” sau „export mix”.',
+      text: 'Salut! Sunt co-inginerul OpenDAW. Încearcă: „setează 96 bpm”, „adaugă reverb”, „adaugă synth pluck”, „mute bass”, „solo keys”, „transpune +2”, „play”, „stop”, „limiter off” sau „export stems”.',
     },
   ])
 
   const audioCtxRef = useRef<AudioContext | null>(null)
+  const routerRef = useRef<DawMasterRouter | null>(null)
   const stepTimerRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const activeSourcesRef = useRef<Set<AudioBufferSourceNode>>(new Set())
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -295,7 +302,21 @@ export function StudioDaw() {
     trackId: string
     startX: number
     origBeat: number
+    preSnapshot: DawTrack[]
+    moved: boolean
   } | null>(null)
+  const dragAutoPtRef = useRef<{
+    trackId: string
+    pointId: string
+    param: 'volume' | 'pan'
+    laneRect: DOMRect
+    preSnapshot: DawTrack[]
+    moved: boolean
+  } | null>(null)
+
+  useEffect(() => {
+    setBpmDraft(String(bpm))
+  }, [bpm])
 
   const notify = useCallback((msg: string) => {
     setStatusNotice(msg)
@@ -332,7 +353,7 @@ export function StudioDaw() {
     notify('Redo aplicat')
   }, [historyFuture, tracks, notify])
 
-  // Periodic autosave timestamp (inspired by OpenDaw autosave)
+  // Periodic autosave timestamp
   useEffect(() => {
     const stamp = () => {
       const d = new Date()
@@ -345,18 +366,36 @@ export function StudioDaw() {
     return () => clearInterval(id)
   }, [])
 
-  const ensureCtx = () => {
+  const ensureCtx = useCallback(() => {
     if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
       const Ctx =
         window.AudioContext ||
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
-      audioCtxRef.current = new Ctx()
+      const latencyHint: AudioContextLatencyCategory =
+        latencyMode === 'low' ? 'interactive' : latencyMode === 'safe' ? 'playback' : 'balanced'
+      try {
+        audioCtxRef.current = new Ctx({ latencyHint })
+      } catch {
+        audioCtxRef.current = new Ctx()
+      }
+      routerRef.current = createDawMasterRouter(
+        audioCtxRef.current,
+        masterVolRef.current,
+        masterLimiterRef.current
+      )
     }
     if (audioCtxRef.current.state === 'suspended') {
       audioCtxRef.current.resume().catch(() => {})
     }
+    if (!routerRef.current) {
+      routerRef.current = createDawMasterRouter(
+        audioCtxRef.current,
+        masterVolRef.current,
+        masterLimiterRef.current
+      )
+    }
     return audioCtxRef.current
-  }
+  }, [latencyMode])
 
   const stopTransport = useCallback(() => {
     if (stepTimerRef.current) {
@@ -401,61 +440,122 @@ export function StudioDaw() {
   tracksRef.current = tracks
   const masterVolRef = useRef(masterVolume)
   masterVolRef.current = masterVolume
+  const masterLimiterRef = useRef(masterLimiter)
+  masterLimiterRef.current = masterLimiter
   const metroRef = useRef(metronomeOn)
   metroRef.current = metronomeOn
   const loopRef = useRef(loopEnabled)
   loopRef.current = loopEnabled
   const tuningRef = useRef(tuningHz)
   tuningRef.current = tuningHz
+  const beatsPerBarRef = useRef(beatsPerBar)
+  beatsPerBarRef.current = beatsPerBar
+  const gridModeRef = useRef(gridMode)
+  gridModeRef.current = gridMode
+
+  // Sync live Master Volume & Master Limiter into the active Web Audio router immediately
+  useEffect(() => {
+    routerRef.current?.setMasterVolume(masterVolume)
+  }, [masterVolume])
+
+  useEffect(() => {
+    routerRef.current?.setLimiterEnabled(masterLimiter)
+  }, [masterLimiter])
 
   useEffect(() => {
     if (!isPlaying) return
     const ctx = ensureCtx()
+    const router = routerRef.current!
+    const stepsPerBar = gridMode === '12' ? 12 : 16
+    const stepsPerBeat = stepsPerBar / 4
     const secPerBeat = 60 / bpm
-    const stepMs = (secPerBeat / 4) * 1000
+    const secPerStep = secPerBeat / stepsPerBeat
+    const stepMs = secPerStep * 1000
+    const totalSteps = Math.round(TOTAL_BEATS * stepsPerBeat)
 
     stepTimerRef.current = setInterval(() => {
-      const curStep = stepRef.current
-      const beatPos = curStep / 4
+      const curStep = stepRef.current % totalSteps
+      const beatPos = curStep / stepsPerBeat
       setPlayheadBeat(beatPos)
       setMeterTick((m) => m + 1)
 
       const now = ctx.currentTime
-      const masterGain = ctx.createGain()
-      masterGain.gain.value = masterVolRef.current
-      masterGain.connect(ctx.destination)
 
-      if (metroRef.current && curStep % 4 === 0) {
-        playDawClick(ctx, masterGain, curStep % 16 === 0, now)
+      if (metroRef.current && curStep % stepsPerBeat === 0) {
+        const beatIndex = Math.round(beatPos)
+        playDawClick(ctx, router.masterIn, beatIndex % beatsPerBarRef.current === 0, now)
       }
 
       const activeTracks = tracksRef.current
       const hasSolo = activeTracks.some((t) => t.solo)
       for (const tr of activeTracks) {
-        if (tr.muted || (hasSolo && !tr.solo) || !tr.routeMaster) continue
-        // Live automation evaluation!
+        if (tr.muted || (hasSolo && !tr.solo)) continue
+        const hasAnyRoute =
+          tr.routeMaster || tr.routeBusA || tr.sendReverb > 0.01 || tr.sendDelay > 0.01
+        if (!hasAnyRoute) continue
+
+        // Determine if this track has anything triggered on this step before building DSP graph
+        let hasNoteOrAudio = false
+        for (const clip of tr.clips) {
+          const clipStartStep = Math.round(clip.startBeat * stepsPerBeat)
+          const clipEndStep = clipStartStep + Math.round(clip.lengthBeats * stepsPerBeat)
+          if (curStep >= clipStartStep && curStep < clipEndStep) {
+            const relStep = (curStep - clipStartStep) % stepsPerBar
+            if (clip.midiNotes?.some((n) => n.step === relStep)) {
+              hasNoteOrAudio = true
+              break
+            }
+            if (clip.audioBuffer && curStep === clipStartStep) {
+              hasNoteOrAudio = true
+              break
+            }
+          }
+        }
+        if (!hasNoteOrAudio) continue
+
         const liveVol = evalAutomationAtBeat(tr.automationVolume, beatPos, tr.volume)
         const livePan = evalAutomationAtBeat(tr.automationPan, beatPos, tr.pan)
+
+        const trInput = ctx.createGain()
+        const trVol = ctx.createGain()
+        trVol.gain.value = Math.max(0, liveVol)
         const panNode = ctx.createStereoPanner()
-        panNode.pan.value = livePan
-        panNode.connect(masterGain)
+        panNode.pan.value = Math.max(-1, Math.min(1, livePan))
+
+        connectTrackEffectsChain(ctx, trInput, tr.effects || [], trVol)
+        trVol.connect(panNode)
+
+        if (tr.routeMaster) panNode.connect(router.masterIn)
+        if (tr.routeBusA) panNode.connect(router.subBusAIn)
+        if (tr.sendReverb > 0.01) {
+          const revSend = ctx.createGain()
+          revSend.gain.value = tr.sendReverb
+          panNode.connect(revSend)
+          revSend.connect(router.auxReverbIn)
+        }
+        if (tr.sendDelay > 0.01) {
+          const dlySend = ctx.createGain()
+          dlySend.gain.value = tr.sendDelay
+          panNode.connect(dlySend)
+          dlySend.connect(router.auxDelayIn)
+        }
 
         for (const clip of tr.clips) {
-          const clipStartStep = Math.round(clip.startBeat * 4)
-          const clipEndStep = clipStartStep + Math.round(clip.lengthBeats * 4)
+          const clipStartStep = Math.round(clip.startBeat * stepsPerBeat)
+          const clipEndStep = clipStartStep + Math.round(clip.lengthBeats * stepsPerBeat)
           if (curStep >= clipStartStep && curStep < clipEndStep) {
-            const relStep = (curStep - clipStartStep) % 16
+            const relStep = (curStep - clipStartStep) % stepsPerBar
             if (clip.midiNotes) {
               for (const n of clip.midiNotes) {
                 if (n.step === relStep) {
                   playSynthNote(
                     ctx,
-                    panNode,
+                    trInput,
                     n.midi,
                     now,
-                    n.duration * (secPerBeat / 4),
+                    n.duration * secPerStep,
                     tr.preset || 'keys',
-                    n.velocity * clip.gain * liveVol,
+                    n.velocity * clip.gain,
                     tuningRef.current
                   )
                 }
@@ -465,9 +565,9 @@ export function StudioDaw() {
               const src = ctx.createBufferSource()
               src.buffer = clip.audioBuffer
               const g = ctx.createGain()
-              g.gain.value = clip.gain * liveVol
+              g.gain.value = clip.gain
               src.connect(g)
-              g.connect(panNode)
+              g.connect(trInput)
               activeSourcesRef.current.add(src)
               src.onended = () => {
                 activeSourcesRef.current.delete(src)
@@ -485,7 +585,7 @@ export function StudioDaw() {
       }
 
       const nextStep = curStep + 1
-      if (nextStep >= TOTAL_BEATS * 4) {
+      if (nextStep >= totalSteps) {
         if (loopRef.current) stepRef.current = 0
         else {
           stopTransport()
@@ -503,7 +603,7 @@ export function StudioDaw() {
         stepTimerRef.current = null
       }
     }
-  }, [isPlaying, bpm, stopTransport])
+  }, [isPlaying, bpm, gridMode, ensureCtx, stopTransport])
 
   useEffect(() => {
     return () => {
@@ -519,6 +619,8 @@ export function StudioDaw() {
           // Ignore recorder stop error on unmount
         }
       }
+      routerRef.current?.disconnect()
+      routerRef.current = null
       if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
         audioCtxRef.current.close().catch(() => {})
         audioCtxRef.current = null
@@ -544,7 +646,7 @@ export function StudioDaw() {
     stopTransport()
     stepRef.current = 0
     setPlayheadBeat(0)
-    if (isRecording && mediaRecRef.current) {
+    if (isRecording && mediaRecRef.current && mediaRecRef.current.state !== 'inactive') {
       mediaRecRef.current.stop()
       setIsRecording(false)
     }
@@ -552,31 +654,63 @@ export function StudioDaw() {
 
   const handleToggleRecord = async () => {
     if (isRecording) {
-      mediaRecRef.current?.stop()
+      if (mediaRecRef.current && mediaRecRef.current.state !== 'inactive') {
+        mediaRecRef.current.stop()
+      }
       setIsRecording(false)
       return
     }
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      notify('Înregistrarea microfonului nu este suportată în acest browser.')
+      return
+    }
     try {
+      const targetTrack = tracks.find((t) => t.armed) || selectedTrack || tracks[0]
+      if (!targetTrack) {
+        notify('Adaugă un track înainte de înregistrare.')
+        return
+      }
+      const targetTrackId = targetTrack.id
+      const recordStartBeat = Math.max(0, Math.min(TOTAL_BEATS - 2, Math.floor(playheadBeat)))
+
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const rec = new MediaRecorder(stream)
+      if (!targetTrack.armed) {
+        setTracks((prev) => prev.map((t) => (t.id === targetTrackId ? { ...t, armed: true } : t)))
+      }
+      const preferredMime = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : MediaRecorder.isTypeSupported('audio/mp4')
+            ? 'audio/mp4'
+            : ''
+      const rec = preferredMime ? new MediaRecorder(stream, { mimeType: preferredMime }) : new MediaRecorder(stream)
       recChunksRef.current = []
       rec.ondataavailable = (e) => {
         if (e.data.size > 0) recChunksRef.current.push(e.data)
       }
       rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop())
-        const blob = new Blob(recChunksRef.current, { type: 'audio/webm' })
+        if (recChunksRef.current.length === 0) {
+          notify('Înregistrarea a fost goală.')
+          return
+        }
+        const blob = new Blob(recChunksRef.current, { type: preferredMime || 'audio/webm' })
         const arr = await blob.arrayBuffer()
         const ctx = ensureCtx()
         try {
           const decoded = await ctx.decodeAudioData(arr)
           const peaks = extractPeaks(decoded, 64)
+          const lenBeats = Math.max(
+            1,
+            Math.min(TOTAL_BEATS - recordStartBeat, Math.round((decoded.duration * bpm) / 60))
+          )
           const newClip: DawClip = {
             id: makeId('rec'),
-            trackId: selectedTrackId,
+            trackId: targetTrackId,
             name: 'Mic Take',
-            startBeat: Math.floor(playheadBeat),
-            lengthBeats: Math.max(2, Math.min(8, Math.round((decoded.duration * bpm) / 60))),
+            startBeat: recordStartBeat,
+            lengthBeats: lenBeats,
             gain: 0.9,
             peaks,
             originalPeaks: [...peaks],
@@ -585,11 +719,12 @@ export function StudioDaw() {
           }
           commitTracks((prev) =>
             prev.map((t) =>
-              t.id === selectedTrackId ? { ...t, clips: [...t.clips, newClip] } : t
+              t.id === targetTrackId ? { ...t, clips: [...t.clips, newClip] } : t
             )
           )
+          setSelectedTrackId(targetTrackId)
           setSelectedClipId(newClip.id)
-          notify('Take microfon adăugat pe timeline!')
+          notify(`Take microfon adăugat pe „${targetTrack.name}”!`)
         } catch {
           notify('Eroare la decodarea microfonului.')
         }
@@ -597,7 +732,9 @@ export function StudioDaw() {
       mediaRecRef.current = rec
       rec.start()
       setIsRecording(true)
+      notify(`REC activ pe „${targetTrack.name}”...`)
     } catch {
+      setIsRecording(false)
       notify('Permisiunea pentru microfon nu a fost acordată.')
     }
   }
@@ -734,10 +871,258 @@ export function StudioDaw() {
   }
 
   const updateTrack = (id: string, patch: Partial<DawTrack>) => {
-    setTracks((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+    setTracks((prev) =>
+      prev.map((t) => {
+        if (t.id !== id) return t
+        const next: DawTrack = { ...t, ...patch }
+        // Real TOUCH / WRITE live automation capture when moving Volume or Pan while playing
+        if (isPlaying && (t.automationMode === 'touch' || t.automationMode === 'write')) {
+          const snappedBeat = Math.max(0, Math.min(TOTAL_BEATS, Math.round(playheadBeat * 4) / 4))
+          if (typeof patch.volume === 'number') {
+            const filtered = next.automationVolume.filter(
+              (p) => Math.abs(p.beat - snappedBeat) > 0.12
+            )
+            next.automationVolume = [
+              ...filtered,
+              { id: makeId('ap'), beat: snappedBeat, value: patch.volume },
+            ]
+          }
+          if (typeof patch.pan === 'number') {
+            const filtered = next.automationPan.filter(
+              (p) => Math.abs(p.beat - snappedBeat) > 0.12
+            )
+            next.automationPan = [
+              ...filtered,
+              { id: makeId('ap'), beat: snappedBeat, value: patch.pan },
+            ]
+          }
+        }
+        return next
+      })
+    )
+  }
+
+  const deleteTrack = (trackId: string) => {
+    const remaining = tracks.filter((x) => x.id !== trackId)
+    commitTracks((prev) => prev.filter((x) => x.id !== trackId))
+    if (selectedTrackId === trackId) {
+      const nextTrack = remaining[0]
+      setSelectedTrackId(nextTrack?.id || '')
+      setSelectedClipId(nextTrack?.clips[0]?.id || '')
+    }
+    notify('Track șters')
+  }
+
+  const deleteClip = (trackId: string, clipId: string) => {
+    commitTracks((prev) =>
+      prev.map((tk) =>
+        tk.id === trackId ? { ...tk, clips: tk.clips.filter((c) => c.id !== clipId) } : tk
+      )
+    )
+    if (selectedClipId === clipId) {
+      const fallbackClip = tracks
+        .flatMap((t) => t.clips)
+        .find((c) => c.id !== clipId)
+      setSelectedClipId(fallbackClip?.id || '')
+    }
+    notify('Clip șters')
+  }
+
+  const handleAddEmptyClipAtBeat = (track: DawTrack, beat: number) => {
+    const startBeat = Math.max(0, Math.min(TOTAL_BEATS - 2, Math.floor(beat * 2) / 2))
+    const lengthBeats = Math.min(4, TOTAL_BEATS - startBeat)
+    const clipId = makeId('cl')
+    const defaultNotes: DawMidiNote[] | undefined =
+      track.kind === 'midi'
+        ? [
+            { id: makeId('mn'), midi: 60, step: 0, duration: 4, velocity: 0.78 },
+            { id: makeId('mn'), midi: 64, step: 4, duration: 4, velocity: 0.74 },
+            { id: makeId('mn'), midi: 67, step: 8, duration: 4, velocity: 0.8 },
+          ]
+        : undefined
+    const peaks = generateProceduralPeaks(Math.floor(Math.random() * 900) + 17, 56)
+    const newClip: DawClip = {
+      id: clipId,
+      trackId: track.id,
+      name: track.kind === 'midi' ? 'MIDI Clip' : 'Audio Clip',
+      startBeat,
+      lengthBeats,
+      gain: 0.88,
+      peaks,
+      originalPeaks: [...peaks],
+      midiNotes: defaultNotes,
+      originalMidiNotes: defaultNotes ? defaultNotes.map((n) => ({ ...n })) : undefined,
+    }
+    commitTracks((prev) =>
+      prev.map((t) => (t.id === track.id ? { ...t, clips: [...t.clips, newClip] } : t))
+    )
+    setSelectedTrackId(track.id)
+    setSelectedClipId(clipId)
+    notify(`Clip nou creat pe „${track.name}”`)
+  }
+
+  const handleAddHubAssetToTrack = async (
+    asset: {
+      id: string
+      title: string
+      kind: string
+      bpm: number
+      songKey: string
+      dataUrl?: string
+    },
+    idx: number
+  ) => {
+    const targetTrack = selectedTrack || tracks[0]
+    if (!targetTrack) {
+      notify('Creează mai întâi un track.')
+      return
+    }
+    notify(`Se încarcă „${asset.title}”...`)
+    try {
+      const ctx = ensureCtx()
+      let buffer: AudioBuffer
+      if (asset.dataUrl) {
+        const res = await fetch(asset.dataUrl)
+        const arr = await res.arrayBuffer()
+        buffer = await ctx.decodeAudioData(arr)
+      } else {
+        const titleLower = asset.title.toLowerCase()
+        const synthKind: 'stem' | 'click' | 'pad' | 'recording' =
+          asset.kind === 'click' || titleLower.includes('click')
+            ? 'click'
+            : asset.kind === 'pad' || titleLower.includes('pad')
+              ? 'pad'
+              : asset.kind === 'demo' || asset.kind === 'recording'
+                ? 'recording'
+                : 'stem'
+        buffer = await synthesizeSampleAssetBuffer({
+          kind: synthKind,
+          bpm: asset.bpm || bpm,
+          songKey: asset.songKey || 'G',
+          lengthBeats: 4,
+          tuningHz,
+          sampleRate,
+        })
+      }
+      const peaks = extractPeaks(buffer, 64)
+      const lenBeats = Math.max(2, Math.min(8, Math.round((buffer.duration * bpm) / 60)))
+      const desiredStart = Math.max(0, Math.min(TOTAL_BEATS - lenBeats, Math.floor(playheadBeat)))
+      const hasOverlap = (clips: DawClip[], start: number, len: number) =>
+        clips.some((c) => start < c.startBeat + c.lengthBeats && start + len > c.startBeat)
+
+      let freeStart: number | null = hasOverlap(targetTrack.clips, desiredStart, lenBeats)
+        ? null
+        : desiredStart
+      if (freeStart === null) {
+        const candidates = [
+          ...targetTrack.clips.map((c) => Math.ceil(c.startBeat + c.lengthBeats)),
+          0,
+          ...Array.from({ length: Math.max(1, TOTAL_BEATS - lenBeats + 1) }, (_, b) => b),
+        ]
+        for (const b of candidates) {
+          if (b >= 0 && b + lenBeats <= TOTAL_BEATS && !hasOverlap(targetTrack.clips, b, lenBeats)) {
+            freeStart = b
+            break
+          }
+        }
+      }
+
+      if (freeStart === null) {
+        const stemTrackId = makeId('tr')
+        const newClip: DawClip = {
+          id: makeId('cl-st'),
+          trackId: stemTrackId,
+          name: asset.title,
+          startBeat: 0,
+          lengthBeats: lenBeats,
+          gain: 0.88,
+          peaks,
+          originalPeaks: [...peaks],
+          audioBuffer: buffer,
+          originalBuffer: buffer,
+        }
+        const stemTrack: DawTrack = {
+          id: stemTrackId,
+          name: asset.title.slice(0, 20),
+          kind: 'stem',
+          color: '#8BA5BE',
+          volume: 0.8,
+          pan: 0,
+          eqLow: 0,
+          eqMid: 0,
+          eqHigh: 0,
+          muted: false,
+          solo: false,
+          armed: false,
+          showAutomation: false,
+          automationParam: 'volume',
+          automationMode: 'read',
+          automationVolume: [
+            { id: makeId('ap'), beat: 0, value: 0.8 },
+            { id: makeId('ap'), beat: TOTAL_BEATS, value: 0.8 },
+          ],
+          automationPan: [
+            { id: makeId('ap'), beat: 0, value: 0.5 },
+            { id: makeId('ap'), beat: TOTAL_BEATS, value: 0.5 },
+          ],
+          routeMaster: true,
+          routeBusA: false,
+          sendReverb: 0.2,
+          sendDelay: 0.1,
+          effects: [],
+          clips: [newClip],
+        }
+        commitTracks((prev) => [...prev, stemTrack])
+        setSelectedTrackId(stemTrackId)
+        setSelectedClipId(newClip.id)
+        notify(`Adăugat „${asset.title}” (audio real) pe canal nou`)
+      } else {
+        const newClip: DawClip = {
+          id: makeId('cl-st'),
+          trackId: targetTrack.id,
+          name: asset.title,
+          startBeat: freeStart,
+          lengthBeats: lenBeats,
+          gain: 0.88,
+          peaks,
+          originalPeaks: [...peaks],
+          audioBuffer: buffer,
+          originalBuffer: buffer,
+        }
+        commitTracks((prev) =>
+          prev.map((t) =>
+            t.id === targetTrack.id ? { ...t, clips: [...t.clips, newClip] } : t
+          )
+        )
+        setSelectedTrackId(targetTrack.id)
+        setSelectedClipId(newClip.id)
+        notify(`Adăugat „${asset.title}” (audio real) pe „${targetTrack.name}”`)
+      }
+    } catch {
+      const peaks = generateProceduralPeaks((idx + 1) * 31, 56)
+      const newClip: DawClip = {
+        id: makeId('cl-st'),
+        trackId: targetTrack.id,
+        name: asset.title,
+        startBeat: 0,
+        lengthBeats: 4,
+        gain: 0.85,
+        peaks,
+        originalPeaks: [...peaks],
+      }
+      commitTracks((prev) =>
+        prev.map((t) =>
+          t.id === targetTrack.id ? { ...t, clips: [...t.clips, newClip] } : t
+        )
+      )
+      setSelectedClipId(newClip.id)
+      notify(`Adăugat „${asset.title}” pe track`)
+    }
   }
 
   const addEffectToTrack = (trackId: string, type: DawEffectType) => {
+    const targetId = tracks.some((t) => t.id === trackId) ? trackId : tracks[0]?.id
+    if (!targetId) return
     const tpl = STOCK_EFFECT_TEMPLATES[type]
     const fx = {
       id: makeId('fx'),
@@ -745,7 +1130,7 @@ export function StudioDaw() {
       params: tpl.params.map((p) => ({ ...p })),
     }
     commitTracks((prev) =>
-      prev.map((t) => (t.id === trackId ? { ...t, effects: [...t.effects, fx] } : t))
+      prev.map((t) => (t.id === targetId ? { ...t, effects: [...t.effects, fx] } : t))
     )
     notify(`Adăugat ${tpl.label}`)
   }
@@ -832,10 +1217,85 @@ export function StudioDaw() {
     )
   }
 
-  /* Destructive Clip Editor Operations */
+  /* Split Selected Clip at Current Playhead */
+  const handleSplitClipAtPlayhead = () => {
+    if (!selectedClip) return
+    const splitBeat = Math.round(playheadBeat * 2) / 2
+    if (
+      splitBeat <= selectedClip.startBeat + 0.5 ||
+      splitBeat >= selectedClip.startBeat + selectedClip.lengthBeats - 0.5
+    ) {
+      // If playhead isn't inside clip, split cleanly in the middle
+      const midLen = Math.max(1, Math.floor((selectedClip.lengthBeats / 2) * 2) / 2)
+      if (selectedClip.lengthBeats < 2) {
+        notify('Clipul este prea scurt pentru split.')
+        return
+      }
+      const leftPeaks = selectedClip.peaks.slice(0, Math.max(8, Math.floor(selectedClip.peaks.length / 2)))
+      const rightPeaks = selectedClip.peaks.slice(Math.floor(selectedClip.peaks.length / 2))
+      const leftClip: DawClip = {
+        ...selectedClip,
+        lengthBeats: midLen,
+        peaks: leftPeaks,
+        originalPeaks: [...leftPeaks],
+      }
+      const rightClip: DawClip = {
+        ...selectedClip,
+        id: makeId('cl'),
+        name: `${selectedClip.name} (2)`,
+        startBeat: selectedClip.startBeat + midLen,
+        lengthBeats: selectedClip.lengthBeats - midLen,
+        peaks: rightPeaks.length > 0 ? rightPeaks : [...leftPeaks],
+        originalPeaks: rightPeaks.length > 0 ? [...rightPeaks] : [...leftPeaks],
+        midiNotes: selectedClip.midiNotes?.map((n) => ({ ...n, id: makeId('mn') })),
+      }
+      commitTracks((prev) =>
+        prev.map((t) =>
+          t.id === selectedClip.trackId
+            ? { ...t, clips: t.clips.flatMap((c) => (c.id === selectedClip.id ? [leftClip, rightClip] : [c])) }
+            : t
+        )
+      )
+      notify(`Split aplicat la mijlocul clipului „${selectedClip.name}”`)
+      return
+    }
+    const leftLen = splitBeat - selectedClip.startBeat
+    const rightLen = selectedClip.lengthBeats - leftLen
+    const ratio = leftLen / selectedClip.lengthBeats
+    const splitPeakIdx = Math.max(4, Math.min(selectedClip.peaks.length - 4, Math.round(selectedClip.peaks.length * ratio)))
+    const leftPeaks = selectedClip.peaks.slice(0, splitPeakIdx)
+    const rightPeaks = selectedClip.peaks.slice(splitPeakIdx)
+    const leftClip: DawClip = {
+      ...selectedClip,
+      lengthBeats: leftLen,
+      peaks: leftPeaks,
+      originalPeaks: [...leftPeaks],
+    }
+    const rightClip: DawClip = {
+      ...selectedClip,
+      id: makeId('cl'),
+      name: `${selectedClip.name} (2)`,
+      startBeat: splitBeat,
+      lengthBeats: rightLen,
+      peaks: rightPeaks,
+      originalPeaks: [...rightPeaks],
+      midiNotes: selectedClip.midiNotes?.map((n) => ({ ...n, id: makeId('mn') })),
+    }
+    commitTracks((prev) =>
+      prev.map((t) =>
+        t.id === selectedClip.trackId
+          ? { ...t, clips: t.clips.flatMap((c) => (c.id === selectedClip.id ? [leftClip, rightClip] : [c])) }
+          : t
+      )
+    )
+    notify(`Split aplicat la beat ${splitBeat}`)
+  }
+
+  /* Destructive Clip Editor Operations (Audible for BOTH AudioBuffer & MIDI clips) */
   const applyClipDsp = (op: 'normalize' | 'reverse' | 'fadeIn' | 'fadeOut' | 'gainUp' | 'gainDown' | 'reset') => {
     if (!selectedClip) return
     const ctx = ensureCtx()
+    const totalGridSteps = gridMode === '12' ? 12 : 16
     commitTracks((prev) =>
       prev.map((t) => ({
         ...t,
@@ -846,6 +1306,9 @@ export function StudioDaw() {
               ...c,
               audioBuffer: c.originalBuffer || c.audioBuffer,
               peaks: c.originalPeaks ? [...c.originalPeaks] : c.peaks,
+              midiNotes: c.originalMidiNotes
+                ? c.originalMidiNotes.map((n) => ({ ...n }))
+                : c.midiNotes,
               gain: 0.9,
             }
           }
@@ -859,34 +1322,87 @@ export function StudioDaw() {
                     ? fadeBuffer(ctx, c.audioBuffer, 'in')
                     : op === 'fadeOut'
                       ? fadeBuffer(ctx, c.audioBuffer, 'out')
-                      : fadeBuffer(ctx, gainBuffer(ctx, c.audioBuffer, op === 'gainUp' ? 3 : -3), 'in', 0.001)
-            return { ...c, audioBuffer: nextBuf, peaks: extractPeaks(nextBuf, 64) }
+                      : gainBuffer(ctx, c.audioBuffer, op === 'gainUp' ? 3 : -3)
+            return {
+              ...c,
+              audioBuffer: nextBuf,
+              peaks: extractPeaks(nextBuf, 64),
+              gain:
+                op === 'gainUp'
+                  ? Math.min(1.5, +(c.gain * 1.12).toFixed(2))
+                  : op === 'gainDown'
+                    ? Math.max(0.2, +(c.gain * 0.88).toFixed(2))
+                    : c.gain,
+            }
           }
-          // Visual + gain update for procedural/MIDI clips
+          // Real audible MIDI + visual peaks update
+          const baseMidi = c.originalMidiNotes ?? (c.midiNotes ? c.midiNotes.map((n) => ({ ...n })) : undefined)
+          let nextMidi = c.midiNotes ? c.midiNotes.map((n) => ({ ...n })) : undefined
           const p = [...c.peaks]
-          if (op === 'reverse') p.reverse()
-          else if (op === 'normalize') {
+          if (op === 'reverse') {
+            p.reverse()
+            if (nextMidi) {
+              nextMidi = nextMidi.map((n) => ({
+                ...n,
+                step: Math.max(0, totalGridSteps - 1 - n.step),
+              }))
+            }
+          } else if (op === 'normalize') {
             const max = Math.max(0.01, ...p)
             for (let i = 0; i < p.length; i++) p[i] = Math.min(0.98, p[i] / max)
+            if (nextMidi && nextMidi.length > 0) {
+              const maxVel = Math.max(0.1, ...nextMidi.map((n) => n.velocity))
+              nextMidi = nextMidi.map((n) => ({
+                ...n,
+                velocity: Math.min(1, +(n.velocity * (0.95 / maxVel)).toFixed(2)),
+              }))
+            }
           } else if (op === 'fadeIn') {
             const n = Math.max(1, Math.floor(p.length * 0.35))
             for (let i = 0; i < n; i++) p[i] *= i / n
+            if (nextMidi) {
+              nextMidi = nextMidi.map((note) => {
+                const factor = Math.max(0.2, Math.min(1, (note.step + 1) / (totalGridSteps * 0.6)))
+                return { ...note, velocity: +(note.velocity * factor).toFixed(2) }
+              })
+            }
           } else if (op === 'fadeOut') {
             const n = Math.max(1, Math.floor(p.length * 0.35))
             for (let i = 0; i < n; i++) p[p.length - 1 - i] *= i / n
+            if (nextMidi) {
+              nextMidi = nextMidi.map((note) => {
+                const remaining = Math.max(1, totalGridSteps - note.step)
+                const factor = Math.max(0.2, Math.min(1, remaining / (totalGridSteps * 0.6)))
+                return { ...note, velocity: +(note.velocity * factor).toFixed(2) }
+              })
+            }
           } else if (op === 'gainUp') {
             for (let i = 0; i < p.length; i++) p[i] = Math.min(1, p[i] * 1.25)
+            if (nextMidi) {
+              nextMidi = nextMidi.map((n) => ({
+                ...n,
+                velocity: Math.min(1, +(n.velocity * 1.18).toFixed(2)),
+              }))
+            }
           } else if (op === 'gainDown') {
             for (let i = 0; i < p.length; i++) p[i] = Math.max(0.06, p[i] * 0.78)
+            if (nextMidi) {
+              nextMidi = nextMidi.map((n) => ({
+                ...n,
+                velocity: Math.max(0.15, +(n.velocity * 0.82).toFixed(2)),
+              }))
+            }
           }
           return {
             ...c,
             peaks: p,
+            midiNotes: nextMidi,
+            originalMidiNotes: baseMidi,
             gain:
               op === 'gainUp'
-                ? Math.min(1.5, c.gain + 0.15)
+                ? Math.min(1.5, +(c.gain + 0.15).toFixed(2))
                 : op === 'gainDown'
-                  ? Math.max(0.2, c.gain - 0.15)
+                  ? Math.max(0.2, +(c.gain - 0.15).toFixed(2))
                   : c.gain,
           }
         }),
@@ -904,7 +1420,10 @@ export function StudioDaw() {
         bpm,
         totalBeats: TOTAL_BEATS,
         masterVolume,
+        masterLimiter,
         includeMetronome: false,
+        beatsPerBar,
+        stepsPerBar: gridMode === '12' ? 12 : 16,
         tuningHz,
         sampleRate,
       })
@@ -924,7 +1443,10 @@ export function StudioDaw() {
 
   const handleExportStems = async () => {
     const active = tracks.filter((t) => !t.muted)
-    if (active.length === 0) return
+    if (active.length === 0) {
+      notify('Niciun track activ — dezactivează Mute pe cel puțin un canal.')
+      return
+    }
     setIsExporting(true)
     notify(`Export ${active.length} stem-uri WAV...`)
     try {
@@ -933,6 +1455,7 @@ export function StudioDaw() {
           track: tr,
           bpm,
           totalBeats: TOTAL_BEATS,
+          stepsPerBar: gridMode === '12' ? 12 : 16,
           tuningHz,
           sampleRate,
         })
@@ -959,34 +1482,113 @@ export function StudioDaw() {
     const q = raw.toLowerCase()
     let reply = ''
 
-    const bpmMatch = q.match(/(\d{2,3})\s*bpm/) || q.match(/tempo\s*(\d{2,3})/) || q.match(/seteaz[ăa]\s*(\d{2,3})/)
+    const findTrackInQuery = () =>
+      tracks.find(
+        (t) =>
+          q.includes(t.name.toLowerCase()) ||
+          t.name
+            .toLowerCase()
+            .split(/\s+/)
+            .some((w) => w.length >= 3 && q.includes(w))
+      ) || selectedTrack
+
+    const bpmMatch =
+      q.match(/(\d{2,3})\s*bpm/) || q.match(/tempo\s*(\d{2,3})/) || q.match(/seteaz[ăa]\s*(\d{2,3})/)
+    const transposeMatch = q.match(/transpun\w*\s*([+-]?\d+)/)
+
     if (bpmMatch) {
       const val = Math.max(40, Math.min(220, Number(bpmMatch[1])))
       setBpm(val)
       reply = `Am setat tempo-ul proiectului la ${val} BPM.`
+    } else if (transposeMatch) {
+      const st = Math.max(-12, Math.min(12, Number(transposeMatch[1])))
+      if (activeMidiClip) {
+        transposeMidiClip(st)
+        reply = `Am transpus clipul MIDI „${activeMidiClip.name}” cu ${st > 0 ? `+${st}` : st} semitonuri.`
+      } else {
+        reply = 'Selectează un clip MIDI din timeline pentru a-l transpune.'
+      }
+    } else if (q.includes('play') || q.includes('porne')) {
+      ensureCtx()
+      setIsPlaying(true)
+      reply = 'Am pornit redarea (Play).'
+    } else if (q.includes('stop') || q.includes('opre')) {
+      handleStop()
+      reply = 'Am oprit redarea și am resetat playhead-ul.'
+    } else if (q.includes('undo')) {
+      undo()
+      reply = 'Am aplicat Undo.'
+    } else if (q.includes('redo')) {
+      redo()
+      reply = 'Am aplicat Redo.'
+    } else if (q.includes('limiter')) {
+      const next = q.includes('off') || q.includes('oprit') ? false : q.includes('on') || q.includes('pornit') ? true : !masterLimiter
+      setMasterLimiter(next)
+      reply = `Master Limiter este acum ${next ? 'ON' : 'OFF'}.`
+    } else if (q.includes('loop')) {
+      setLoopEnabled((l) => !l)
+      reply = `Modul Loop este acum ${!loopEnabled ? 'activat' : 'dezactivat'}.`
+    } else if ((q.includes('sterge') || q.includes('șterge') || q.includes('clear')) && q.includes('fx')) {
+      if (selectedTrack) {
+        commitTracks((prev) =>
+          prev.map((t) => (t.id === selectedTrack.id ? { ...t, effects: [] } : t))
+        )
+        reply = `Am golit lanțul FX de pe „${selectedTrack.name}”.`
+      }
+    } else if (q.includes('eq')) {
+      addEffectToTrack(selectedTrackId, 'eq')
+      reply = `Am adăugat Studio EQ pe „${selectedTrack?.name || 'track'}”.`
     } else if (q.includes('reverb')) {
       addEffectToTrack(selectedTrackId, 'reverb')
-      reply = `Am adăugat Hall Reverb pe track-ul „${selectedTrack?.name}”.`
+      reply = `Am adăugat Hall Reverb pe track-ul „${selectedTrack?.name || 'track'}”.`
     } else if (q.includes('delay')) {
       addEffectToTrack(selectedTrackId, 'delay')
-      reply = `Am adăugat Stereo Delay pe „${selectedTrack?.name}”.`
+      reply = `Am adăugat Stereo Delay pe „${selectedTrack?.name || 'track'}”.`
     } else if (q.includes('comp')) {
       addEffectToTrack(selectedTrackId, 'compressor')
-      reply = `Am inserat Bus Compressor pe „${selectedTrack?.name}”.`
-    } else if (q.includes('filter')) {
+      reply = `Am inserat Bus Compressor pe „${selectedTrack?.name || 'track'}”.`
+    } else if (q.includes('filter') || q.includes('filtru')) {
       addEffectToTrack(selectedTrackId, 'filter')
-      reply = `Am inserat LP Filter pe „${selectedTrack?.name}”.`
-    } else if (q.includes('satur') || q.includes('warm')) {
+      reply = `Am inserat LP Filter pe „${selectedTrack?.name || 'track'}”.`
+    } else if (q.includes('satur') || q.includes('warm') || q.includes('tape')) {
       addEffectToTrack(selectedTrackId, 'saturator')
-      reply = `Am adăugat Tape Warmth pe „${selectedTrack?.name}”.`
+      reply = `Am adăugat Tape Warmth pe „${selectedTrack?.name || 'track'}”.`
+    } else if (q.includes('adaug') || q.includes('crea') || q.includes('nou')) {
+      if (q.includes('pad')) {
+        handleAddTrack('midi', 'pad')
+        reply = 'Am creat un canal nou MIDI Warm Pad.'
+      } else if (q.includes('bass')) {
+        handleAddTrack('midi', 'bass')
+        reply = 'Am creat un canal nou MIDI Sub Bass.'
+      } else if (q.includes('keys') || q.includes('pian')) {
+        handleAddTrack('midi', 'keys')
+        reply = 'Am creat un canal nou MIDI Keys.'
+      } else if (q.includes('stem') || q.includes('audio')) {
+        handleAddTrack('stem')
+        reply = 'Am creat un canal nou Stem.'
+      } else {
+        handleAddTrack('midi', 'pluck')
+        reply = 'Am creat un canal nou MIDI Synth Pluck.'
+      }
     } else if (q.includes('pluck') || q.includes('synth')) {
       handleAddTrack('midi', 'pluck')
       reply = 'Am creat un canal nou MIDI Synth Pluck.'
-    } else if (q.includes('mute') && q.includes('bass')) {
-      const b = tracks.find((t) => t.name.toLowerCase().includes('bass'))
-      if (b) {
-        updateTrack(b.id, { muted: !b.muted })
-        reply = `Track-ul „${b.name}” este acum ${b.muted ? 'activ' : 'pe Mute'}.`
+    } else if (q.includes('solo')) {
+      const target = findTrackInQuery()
+      if (target) {
+        updateTrack(target.id, { solo: !target.solo })
+        reply = `Track-ul „${target.name}” are acum Solo ${target.solo ? 'dezactivat' : 'activat'}.`
+      } else {
+        reply = 'Nu am găsit niciun track pentru Solo.'
+      }
+    } else if (q.includes('mute') || q.includes('unmute')) {
+      const target = findTrackInQuery()
+      if (target) {
+        const nextMuted = q.includes('unmute') ? false : !target.muted
+        updateTrack(target.id, { muted: nextMuted })
+        reply = `Track-ul „${target.name}” este acum ${nextMuted ? 'pe Mute' : 'activ'}.`
+      } else {
+        reply = 'Nu am găsit niciun track corespunzător.'
       }
     } else if (q.includes('export') && q.includes('stem')) {
       handleExportStems()
@@ -996,9 +1598,10 @@ export function StudioDaw() {
       reply = 'Am pornit exportul Master Mix WAV.'
     } else if (q.includes('click') || q.includes('metronom')) {
       setMetronomeOn((m) => !m)
-      reply = 'Am comutat metronomul.'
+      reply = `Metronomul este acum ${!metronomeOn ? 'pornit' : 'oprit'}.`
     } else {
-      reply = 'Comandă înțeleasă parțial — poți încerca: „setează 96 bpm”, „adaugă reverb”, „adaugă synth pluck”, „mute bass” sau „export stems”.'
+      reply =
+        'Comenzi rapide: „setează 96 bpm”, „adaugă reverb/delay/eq/filter/comp”, „adaugă synth pluck/pad/keys”, „mute bass”, „solo keys”, „transpune +2”, „limiter off”, „play/stop” sau „export stems”.'
     }
 
     setAiLog((prev) => [
@@ -1016,6 +1619,7 @@ export function StudioDaw() {
   const toggleMidiCell = (midi: number, step: number) => {
     if (!activeMidiClip) return
     const ctx = ensureCtx()
+    const router = routerRef.current
     const exists = (activeMidiClip.midiNotes || []).find(
       (n) => n.midi === midi && n.step === step
     )
@@ -1025,7 +1629,7 @@ export function StudioDaw() {
     } else {
       playSynthNote(
         ctx,
-        ctx.destination,
+        router ? router.masterIn : ctx.destination,
         midi,
         ctx.currentTime,
         0.22,
@@ -1038,13 +1642,39 @@ export function StudioDaw() {
         { id: makeId('mn'), midi, step, duration: 2, velocity: 0.78 },
       ]
     }
-    setTracks((prev) =>
+    commitTracks((prev) =>
       prev.map((t) =>
         t.id === activeMidiClip.trackId
           ? {
               ...t,
               clips: t.clips.map((c) =>
                 c.id === activeMidiClip.id ? { ...c, midiNotes: nextNotes } : c
+              ),
+            }
+          : t
+      )
+    )
+  }
+
+  const setStepVelocity = (step: number, nextVel: number) => {
+    if (!activeMidiClip) return
+    const clamped = Math.max(0.12, Math.min(1, +nextVel.toFixed(2)))
+    const hasNotes = (activeMidiClip.midiNotes || []).some((n) => n.step === step)
+    if (!hasNotes) return
+    commitTracks((prev) =>
+      prev.map((t) =>
+        t.id === activeMidiClip.trackId
+          ? {
+              ...t,
+              clips: t.clips.map((c) =>
+                c.id === activeMidiClip.id
+                  ? {
+                      ...c,
+                      midiNotes: (c.midiNotes || []).map((n) =>
+                        n.step === step ? { ...n, velocity: clamped } : n
+                      ),
+                    }
+                  : c
               ),
             }
           : t
@@ -1077,13 +1707,26 @@ export function StudioDaw() {
     notify(`Transpus ${semitones > 0 ? `+${semitones}` : semitones} st`)
   }
 
-  const bar = Math.floor(playheadBeat / 4) + 1
-  const beat = Math.floor(playheadBeat % 4) + 1
+  const bar = Math.floor(playheadBeat / beatsPerBar) + 1
+  const beat = Math.floor(playheadBeat % beatsPerBar) + 1
   const beatWidthPx = 68 * zoom
   const stepsCount = gridMode === '12' ? 12 : 16
+  const commitBpmDraft = () => {
+    const parsed = Number(bpmDraft)
+    if (Number.isFinite(parsed)) {
+      const clamped = Math.max(40, Math.min(220, Math.round(parsed)))
+      setBpm(clamped)
+      setBpmDraft(String(clamped))
+    } else {
+      setBpmDraft(String(bpm))
+    }
+  }
+  const cycleMeter = () => {
+    setBeatsPerBar((cur) => (cur === 4 ? 3 : cur === 3 ? 6 : 4))
+  }
 
   return (
-    <div className="h-full flex flex-col bg-[#111110] text-[#FAF9F6] select-none overflow-hidden">
+    <div className="h-full w-full min-w-0 flex flex-col bg-[#111110] text-[#FAF9F6] select-none overflow-hidden relative">
       {/* TOP PROFESSIONAL TRANSPORT BAR */}
       <header className="px-3.5 py-2.5 bg-[#1F1F1D] border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2.5">
@@ -1177,22 +1820,38 @@ export function StudioDaw() {
             </span>
             <span className="w-px h-3 bg-white/15" />
             <input
-              type="number"
-              min={40}
-              max={220}
-              value={bpm}
-              onChange={(e) => setBpm(Math.max(40, Math.min(220, Number(e.target.value) || 84)))}
+              type="text"
+              inputMode="numeric"
+              aria-label="BPM"
+              value={bpmDraft}
+              onChange={(e) => setBpmDraft(e.target.value.replace(/[^\d]/g, '').slice(0, 3))}
+              onBlur={commitBpmDraft}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  commitBpmDraft()
+                  e.currentTarget.blur()
+                }
+              }}
+              style={{ color: '#FAF9F6' }}
               className="w-10 bg-transparent text-[#FAF9F6] font-bold text-center focus:outline-none tabular-nums"
             />
             <button
               type="button"
               onClick={handleTapTempo}
+              title="Tap Tempo"
               className="text-[9.5px] text-[#8BA5BE] hover:text-white uppercase"
             >
               BPM
             </button>
             <span className="w-px h-3 bg-white/15" />
-            <span className="text-[#A5A29A]">4/4</span>
+            <button
+              type="button"
+              onClick={cycleMeter}
+              title="Schimbă măsura (4/4, 3/4, 6/8)"
+              className="text-[#A5A29A] hover:text-[#FAF9F6] transition-colors"
+            >
+              {beatsPerBar === 6 ? '6/8' : `${beatsPerBar}/4`}
+            </button>
           </div>
 
           <button
@@ -1217,6 +1876,7 @@ export function StudioDaw() {
             <button
               type="button"
               onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.2).toFixed(1)))}
+              title="Zoom Out"
               className="p-1.5 rounded hover:bg-white/10"
             >
               <ZoomOut className="w-3 h-3" />
@@ -1224,6 +1884,7 @@ export function StudioDaw() {
             <button
               type="button"
               onClick={() => setZoom((z) => Math.min(1.8, +(z + 0.2).toFixed(1)))}
+              title="Zoom In"
               className="p-1.5 rounded hover:bg-white/10"
             >
               <ZoomIn className="w-3 h-3" />
@@ -1317,7 +1978,7 @@ export function StudioDaw() {
       </div>
 
       {/* MAIN WORKSPACE: TRACKS + TIMELINE + RIGHT INSPECTOR */}
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="flex-1 flex min-h-0 overflow-hidden relative">
         {/* Left Track Headers */}
         <div className="w-[215px] sm:w-[235px] shrink-0 bg-[#1A1A18] border-r border-white/10 overflow-y-auto pt-7">
           {tracks.map((tr) => {
@@ -1341,9 +2002,10 @@ export function StudioDaw() {
                     </div>
                     <button
                       type="button"
+                      title="Șterge track"
                       onClick={(e) => {
                         e.stopPropagation()
-                        commitTracks((prev) => prev.filter((x) => x.id !== tr.id))
+                        deleteTrack(tr.id)
                       }}
                       className="p-1 text-[#A5A29A] hover:text-[#9E473E]"
                     >
@@ -1467,7 +2129,7 @@ export function StudioDaw() {
                   0,
                   Math.min(TOTAL_BEATS - 0.25, (e.clientX - rect.left) / beatWidthPx)
                 )
-                stepRef.current = Math.round(beatPos * 4)
+                stepRef.current = Math.round(beatPos * (stepsCount / 4))
                 setPlayheadBeat(beatPos)
               }}
             >
@@ -1477,7 +2139,9 @@ export function StudioDaw() {
                   style={{ width: `${beatWidthPx}px` }}
                   className="shrink-0 border-l border-white/10 px-1.5 flex items-center text-[10px] font-mono text-[#A5A29A]"
                 >
-                  {i % 4 === 0 ? `B${i / 4 + 1}` : `·${(i % 4) + 1}`}
+                  {i % beatsPerBar === 0
+                    ? `B${Math.floor(i / beatsPerBar) + 1}`
+                    : `·${(i % beatsPerBar) + 1}`}
                 </div>
               ))}
             </div>
@@ -1501,6 +2165,13 @@ export function StudioDaw() {
               return (
                 <div key={tr.id} className="border-b border-white/[0.08]">
                   <div
+                    onDoubleClick={(e) => {
+                      if (e.target !== e.currentTarget) return
+                      const rect = e.currentTarget.getBoundingClientRect()
+                      const beatAt = (e.clientX - rect.left) / beatWidthPx
+                      handleAddEmptyClipAtBeat(tr, beatAt)
+                    }}
+                    title="Double-click pe zonă liberă pentru a adăuga un clip nou"
                     className="relative h-[76px]"
                     style={{
                       backgroundImage:
@@ -1521,6 +2192,8 @@ export function StudioDaw() {
                               trackId: tr.id,
                               startX: e.clientX,
                               origBeat: clip.startBeat,
+                              preSnapshot: tracksRef.current,
+                              moved: false,
                             }
                             e.currentTarget.setPointerCapture(e.pointerId)
                           }}
@@ -1535,6 +2208,9 @@ export function StudioDaw() {
                                 Math.round((drag.origBeat + deltaBeats) * 2) / 2
                               )
                             )
+                            if (snapped !== drag.origBeat) {
+                              drag.moved = true
+                            }
                             setTracks((prev) =>
                               prev.map((tk) =>
                                 tk.id === drag.trackId
@@ -1549,6 +2225,14 @@ export function StudioDaw() {
                             )
                           }}
                           onPointerUp={() => {
+                            if (dragClipRef.current?.moved) {
+                              const snap = dragClipRef.current.preSnapshot
+                              setHistoryPast((p) => [...p.slice(-19), snap])
+                              setHistoryFuture([])
+                            }
+                            dragClipRef.current = null
+                          }}
+                          onPointerCancel={() => {
                             dragClipRef.current = null
                           }}
                           style={{
@@ -1566,6 +2250,8 @@ export function StudioDaw() {
                             <div className="flex items-center gap-0.5 shrink-0">
                               <button
                                 type="button"
+                                title="Duplică clip"
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation()
                                   const clone: DawClip = {
@@ -1578,6 +2264,9 @@ export function StudioDaw() {
                                     midiNotes: clip.midiNotes
                                       ? clip.midiNotes.map((n) => ({ ...n, id: makeId('n') }))
                                       : undefined,
+                                    originalMidiNotes: clip.originalMidiNotes
+                                      ? clip.originalMidiNotes.map((n) => ({ ...n }))
+                                      : undefined,
                                   }
                                   commitTracks((prev) =>
                                     prev.map((tk) =>
@@ -1586,6 +2275,8 @@ export function StudioDaw() {
                                         : tk
                                     )
                                   )
+                                  setSelectedClipId(clone.id)
+                                  notify(`Clip duplicat: „${clip.name}”`)
                                 }}
                                 className="p-0.5 rounded hover:bg-white/20"
                               >
@@ -1593,18 +2284,11 @@ export function StudioDaw() {
                               </button>
                               <button
                                 type="button"
+                                title="Șterge clip"
+                                onPointerDown={(e) => e.stopPropagation()}
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  commitTracks((prev) =>
-                                    prev.map((tk) =>
-                                      tk.id === tr.id
-                                        ? {
-                                            ...tk,
-                                            clips: tk.clips.filter((c) => c.id !== clip.id),
-                                          }
-                                        : tk
-                                    )
-                                  )
+                                  deleteClip(tr.id, clip.id)
                                 }}
                                 className="p-0.5 rounded hover:bg-[#9E473E]"
                               >
@@ -1633,13 +2317,14 @@ export function StudioDaw() {
                   {tr.showAutomation && (
                     <div
                       onDoubleClick={(e) => {
+                        if (e.target !== e.currentTarget) return
                         const rect = e.currentTarget.getBoundingClientRect()
                         const beatAt = (e.clientX - rect.left) / beatWidthPx
                         const normY = 1 - Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height))
                         const val = tr.automationParam === 'pan' ? normY * 2 - 1 : normY
                         addAutomationPoint(tr.id, beatAt, val)
                       }}
-                      title="Double-click pentru a adăuga punct de automatizare"
+                      title="Double-click pentru a adăuga punct · Trage punctele sau click pentru ștergere"
                       className="relative h-[46px] bg-[#111110] border-t border-white/[0.06] cursor-crosshair"
                       style={{
                         backgroundImage:
@@ -1663,16 +2348,76 @@ export function StudioDaw() {
                         <button
                           key={pt.id}
                           type="button"
-                          onClick={(e) => {
+                          onPointerDown={(e) => {
                             e.stopPropagation()
-                            removeAutomationPoint(tr.id, pt.id)
+                            const lane = e.currentTarget.parentElement
+                            if (!lane) return
+                            dragAutoPtRef.current = {
+                              trackId: tr.id,
+                              pointId: pt.id,
+                              param: tr.automationParam,
+                              laneRect: lane.getBoundingClientRect(),
+                              preSnapshot: tracksRef.current,
+                              moved: false,
+                            }
+                            e.currentTarget.setPointerCapture(e.pointerId)
                           }}
-                          title="Click pentru a șterge punctul"
+                          onPointerMove={(e) => {
+                            const d = dragAutoPtRef.current
+                            if (!d || d.pointId !== pt.id) return
+                            d.moved = true
+                            const nextBeat = Math.max(
+                              0,
+                              Math.min(
+                                TOTAL_BEATS,
+                                Math.round(((e.clientX - d.laneRect.left) / beatWidthPx) * 4) / 4
+                              )
+                            )
+                            const normY =
+                              1 - Math.max(0, Math.min(1, (e.clientY - d.laneRect.top) / d.laneRect.height))
+                            const nextVal =
+                              d.param === 'pan' ? +(normY * 2 - 1).toFixed(2) : +normY.toFixed(2)
+                            setTracks((prev) =>
+                              prev.map((tk) => {
+                                if (tk.id !== d.trackId) return tk
+                                if (d.param === 'pan') {
+                                  return {
+                                    ...tk,
+                                    automationPan: tk.automationPan.map((p) =>
+                                      p.id === d.pointId ? { ...p, beat: nextBeat, value: nextVal } : p
+                                    ),
+                                  }
+                                }
+                                return {
+                                  ...tk,
+                                  automationVolume: tk.automationVolume.map((p) =>
+                                    p.id === d.pointId ? { ...p, beat: nextBeat, value: nextVal } : p
+                                  ),
+                                }
+                              })
+                            )
+                          }}
+                          onPointerUp={(e) => {
+                            e.stopPropagation()
+                            const d = dragAutoPtRef.current
+                            dragAutoPtRef.current = null
+                            if (d?.moved) {
+                              setHistoryPast((p) => [...p.slice(-19), d.preSnapshot])
+                              setHistoryFuture([])
+                            } else {
+                              removeAutomationPoint(tr.id, pt.id)
+                            }
+                          }}
+                          onPointerCancel={() => {
+                            dragAutoPtRef.current = null
+                          }}
+                          onDoubleClick={(e) => e.stopPropagation()}
+                          title="Trage pentru a ajusta · Click pentru a șterge punctul"
                           style={{
                             left: `${pt.beat * beatWidthPx}px`,
                             top: `${mapY(pt.value)}px`,
                           }}
-                          className="absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-[#FAF9F6] border border-[#D9CCA8] hover:scale-125 transition-transform"
+                          className="absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-[#FAF9F6] border border-[#D9CCA8] hover:scale-125 cursor-grab active:cursor-grabbing transition-transform"
                         />
                       ))}
                       {sortedPts.length === 0 && (
@@ -1688,33 +2433,43 @@ export function StudioDaw() {
           </div>
         </div>
 
-        {/* RIGHT INSPECTOR PANEL (OpenDaw-style FX Rack / Files / AI Co-Pilot) */}
+        {/* RIGHT INSPECTOR PANEL (Responsive: inline on lg+, slide-over drawer on smaller viewports) */}
         {showSidePanel && (
-          <aside className="hidden lg:flex w-[278px] shrink-0 bg-[#1A1A18] border-l border-white/10 flex-col min-h-0">
-            <div className="p-2 border-b border-white/[0.08] grid grid-cols-3 gap-1">
-              {[
-                { id: 'fx' as const, label: 'FX Rack', icon: Sliders },
-                { id: 'files' as const, label: 'Files', icon: FolderOpen },
-                { id: 'ai' as const, label: 'AI', icon: Sparkles },
-              ].map((t) => {
-                const Icon = t.icon
-                return (
-                  <button
-                    key={t.id}
-                    type="button"
-                    onClick={() => setSideTab(t.id)}
-                    className={cn(
-                      'py-1.5 rounded-lg text-[10.5px] font-bold inline-flex items-center justify-center gap-1 transition-colors',
-                      sideTab === t.id
-                        ? 'bg-[#FAF9F6] text-[#1F1F1D]'
-                        : 'text-[#A5A29A] hover:bg-white/[0.08] hover:text-white'
-                    )}
-                  >
-                    <Icon className="w-3 h-3" />
-                    {t.label}
-                  </button>
-                )
-              })}
+          <aside className="absolute lg:relative right-0 top-0 bottom-0 z-40 flex w-[278px] shrink-0 bg-[#1A1A18] border-l border-white/10 flex-col min-h-0 shadow-2xl lg:shadow-none">
+            <div className="p-2 border-b border-white/[0.08] flex items-center gap-1">
+              <div className="flex-1 grid grid-cols-3 gap-1">
+                {[
+                  { id: 'fx' as const, label: 'FX Rack', icon: Sliders },
+                  { id: 'files' as const, label: 'Files', icon: FolderOpen },
+                  { id: 'ai' as const, label: 'AI', icon: Sparkles },
+                ].map((t) => {
+                  const Icon = t.icon
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSideTab(t.id)}
+                      className={cn(
+                        'py-1.5 rounded-lg text-[10.5px] font-bold inline-flex items-center justify-center gap-1 transition-colors',
+                        sideTab === t.id
+                          ? 'bg-[#FAF9F6] text-[#1F1F1D]'
+                          : 'text-[#A5A29A] hover:bg-white/[0.08] hover:text-white'
+                      )}
+                    >
+                      <Icon className="w-3 h-3" />
+                      {t.label}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSidePanel(false)}
+                title="Închide Inspector"
+                className="lg:hidden p-1.5 rounded-lg text-[#A5A29A] hover:text-white hover:bg-white/10"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -1763,6 +2518,7 @@ export function StudioDaw() {
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
+                              title={fx.enabled ? 'Bypass efect' : 'Activează efect'}
                               onClick={() => toggleEffectBypass(selectedTrack.id, fx.id)}
                               className={cn(
                                 'p-1 rounded',
@@ -1773,6 +2529,7 @@ export function StudioDaw() {
                             </button>
                             <button
                               type="button"
+                              title="Șterge efect"
                               onClick={() => removeEffect(selectedTrack.id, fx.id)}
                               className="p-1 text-[#A5A29A] hover:text-[#9E473E]"
                             >
@@ -1793,6 +2550,13 @@ export function StudioDaw() {
                               onChange={(val) =>
                                 updateEffectParam(selectedTrack.id, fx.id, idx, val)
                               }
+                              onReset={() => {
+                                const defVal = STOCK_EFFECT_TEMPLATES[fx.type].params[idx]?.value
+                                if (typeof defVal === 'number') {
+                                  updateEffectParam(selectedTrack.id, fx.id, idx, defVal)
+                                  notify(`Reset ${p.label} → ${defVal}${p.unit}`)
+                                }
+                              }}
                             />
                           ))}
                         </div>
@@ -1817,28 +2581,8 @@ export function StudioDaw() {
                     <button
                       key={a.id}
                       type="button"
-                      onClick={() => {
-                        const newClip: DawClip = {
-                          id: makeId('cl-st'),
-                          trackId: selectedTrackId,
-                          name: a.title,
-                          startBeat: 0,
-                          lengthBeats: 4,
-                          gain: 0.85,
-                          peaks: generateProceduralPeaks((idx + 1) * 31, 56),
-                          originalPeaks: generateProceduralPeaks((idx + 1) * 31, 56),
-                        }
-                        commitTracks((prev) =>
-                          prev.map((t) =>
-                            t.id === selectedTrackId
-                              ? { ...t, clips: [...t.clips, newClip] }
-                              : t
-                          )
-                        )
-                        setSelectedClipId(newClip.id)
-                        notify(`Adăugat „${a.title}” pe track`)
-                      }}
-                      className="w-full p-2.5 rounded-xl bg-[#141413] border border-white/10 hover:border-[#D9CCA8] text-left"
+                      onClick={() => handleAddHubAssetToTrack(a, idx)}
+                      className="w-full p-2.5 rounded-xl bg-[#141413] border border-white/10 hover:border-[#D9CCA8] text-left transition-colors"
                     >
                       <p className="text-[11.5px] font-bold truncate">{a.title}</p>
                       <p className="text-[9.5px] font-mono text-[#A5A29A] mt-0.5">
@@ -1972,7 +2716,8 @@ export function StudioDaw() {
                           (n) => n.midi === row.midi && n.step === step
                         )
                         const playCol =
-                          isPlaying && Math.round(playheadBeat * 4) % stepsCount === step
+                          isPlaying &&
+                          Math.round(playheadBeat * (stepsCount / 4)) % stepsCount === step
                         return (
                           <button
                             key={step}
@@ -1997,7 +2742,7 @@ export function StudioDaw() {
                   </div>
                 ))}
 
-                {/* Velocity Lane */}
+                {/* Velocity Lane (interactive click/drag per step) */}
                 <div className="flex items-end gap-1 pt-2 border-t border-white/[0.08]">
                   <span className="w-10 text-[9px] font-mono text-[#D9CCA8] text-right pr-2">
                     VEL
@@ -2009,19 +2754,41 @@ export function StudioDaw() {
                     }}
                   >
                     {Array.from({ length: stepsCount }).map((_, step) => {
-                      const note = (activeMidiClip.midiNotes || []).find((n) => n.step === step)
+                      const stepNotes = (activeMidiClip.midiNotes || []).filter(
+                        (n) => n.step === step
+                      )
+                      const maxVel = stepNotes.reduce((acc, n) => Math.max(acc, n.velocity), 0)
+                      const hasNotes = stepNotes.length > 0
                       return (
-                        <div
+                        <button
                           key={step}
-                          className="h-full flex items-end justify-center bg-white/[0.02] rounded-[2px]"
+                          type="button"
+                          disabled={!hasNotes}
+                          title={
+                            hasNotes
+                              ? `Velocity pas ${step + 1}: ${Math.round(maxVel * 100)}% (click pentru ajustare)`
+                              : `Pas ${step + 1}: fără note`
+                          }
+                          onClick={(e) => {
+                            if (!hasNotes) return
+                            const rect = e.currentTarget.getBoundingClientRect()
+                            const rel = 1 - (e.clientY - rect.top) / Math.max(1, rect.height)
+                            setStepVelocity(step, rel)
+                          }}
+                          className={cn(
+                            'h-full flex items-end justify-center bg-white/[0.02] rounded-[2px] overflow-hidden transition-colors',
+                            hasNotes
+                              ? 'cursor-ns-resize hover:bg-white/[0.08]'
+                              : 'cursor-default opacity-40'
+                          )}
                         >
-                          {note && (
+                          {hasNotes && (
                             <span
-                              className="w-full rounded-t bg-[#D9CCA8]"
-                              style={{ height: `${Math.round(note.velocity * 100)}%` }}
+                              className="w-full rounded-t bg-[#D9CCA8] pointer-events-none"
+                              style={{ height: `${Math.max(12, Math.round(maxVel * 100))}%` }}
                             />
                           )}
-                        </div>
+                        </button>
                       )
                     })}
                   </div>
@@ -2048,6 +2815,14 @@ export function StudioDaw() {
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleSplitClipAtPlayhead}
+                      title="Taie clipul la poziția playhead-ului (sau la jumătate dacă playhead-ul e în afara clipului)"
+                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border bg-[#354659]/60 border-[#8BA5BE]/50 text-[#FAF9F6] hover:bg-[#354659] inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Scissors className="w-3 h-3" /> Split
+                    </button>
                     {[
                       { id: 'normalize' as const, label: 'Normalize' },
                       { id: 'reverse' as const, label: 'Reverse' },
@@ -2095,127 +2870,153 @@ export function StudioDaw() {
             ))}
 
           {/* 3. MIXER & MASTER BUS */}
-          {dockTab === 'mixer' && (
-            <div className="flex gap-3 h-full overflow-x-auto pb-1">
-              {tracks.map((tr) => {
-                const fakeLevel =
-                  isPlaying && !tr.muted
-                    ? Math.round(28 + ((meterTick * 17 + tr.name.length * 13) % 58) * tr.volume)
-                    : 6
-                return (
-                  <div
-                    key={tr.id}
-                    className="w-[146px] shrink-0 rounded-xl bg-[#141413] border border-white/10 p-3 flex flex-col justify-between"
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className="w-2 h-2 rounded-full shrink-0"
-                        style={{ backgroundColor: tr.color }}
-                      />
-                      <span className="text-[11px] font-bold truncate">{tr.name}</span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 my-2 h-20">
-                      <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
-                        <div>
-                          <span className="text-[9px] font-mono text-[#C8C5BA] block">
-                            VOL {Math.round(tr.volume * 100)}%
-                          </span>
-                          <input
-                            type="range"
-                            min={0}
-                            max={1}
-                            step={0.02}
-                            value={tr.volume}
-                            onChange={(e) => updateTrack(tr.id, { volume: Number(e.target.value) })}
-                            className="w-full min-w-0 accent-[#8BA5BE]"
+          {dockTab === 'mixer' &&
+            (() => {
+              const hasSolo = tracks.some((t) => t.solo)
+              return (
+                <div className="flex gap-3 h-full overflow-x-auto pb-1">
+                  {tracks.map((tr) => {
+                    const isRouted =
+                      tr.routeMaster || tr.routeBusA || tr.sendReverb > 0.01 || tr.sendDelay > 0.01
+                    const isAudible = isPlaying && !tr.muted && (!hasSolo || tr.solo) && isRouted
+                    const fakeLevel = isAudible
+                      ? Math.round(28 + ((meterTick * 17 + tr.name.length * 13) % 58) * tr.volume)
+                      : 6
+                    return (
+                      <div
+                        key={tr.id}
+                        className="w-[146px] shrink-0 rounded-xl bg-[#141413] border border-white/10 p-3 flex flex-col justify-between"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: tr.color }}
                           />
+                          <span className="text-[11px] font-bold truncate">{tr.name}</span>
                         </div>
-                        <div>
-                          <span className="text-[9px] font-mono text-[#A5A29A] block">
-                            PAN {Math.round(tr.pan * 100)}
-                          </span>
-                          <input
-                            type="range"
-                            min={-1}
-                            max={1}
-                            step={0.05}
-                            value={tr.pan}
-                            onChange={(e) => updateTrack(tr.id, { pan: Number(e.target.value) })}
-                            className="w-full min-w-0 accent-[#D9CCA8]"
-                          />
+
+                        <div className="flex items-center gap-2.5 my-2 h-20">
+                          <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
+                            <div>
+                              <span className="text-[9px] font-mono text-[#C8C5BA] block">
+                                VOL {Math.round(tr.volume * 100)}%
+                              </span>
+                              <input
+                                type="range"
+                                min={0}
+                                max={1}
+                                step={0.02}
+                                value={tr.volume}
+                                onChange={(e) =>
+                                  updateTrack(tr.id, { volume: Number(e.target.value) })
+                                }
+                                className="w-full min-w-0 accent-[#8BA5BE]"
+                              />
+                            </div>
+                            <div>
+                              <span className="text-[9px] font-mono text-[#A5A29A] block">
+                                PAN {Math.round(tr.pan * 100)}
+                              </span>
+                              <input
+                                type="range"
+                                min={-1}
+                                max={1}
+                                step={0.05}
+                                value={tr.pan}
+                                onChange={(e) =>
+                                  updateTrack(tr.id, { pan: Number(e.target.value) })
+                                }
+                                className="w-full min-w-0 accent-[#D9CCA8]"
+                              />
+                            </div>
+                          </div>
+                          <div className="w-2.5 h-full shrink-0 bg-white/[0.06] rounded-full overflow-hidden flex flex-col justify-end">
+                            <div
+                              className="w-full rounded-full transition-all duration-100"
+                              style={{
+                                height: `${fakeLevel}%`,
+                                backgroundColor: tr.color,
+                              }}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between text-[9.5px] font-mono text-[#A5A29A]">
+                          <span>{tr.effects.filter((f) => f.enabled).length} FX</span>
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => updateTrack(tr.id, { solo: !tr.solo })}
+                              className={cn(
+                                'px-1 rounded text-[9px] font-bold',
+                                tr.solo
+                                  ? 'bg-[#D9CCA8] text-[#141413]'
+                                  : 'bg-white/[0.06] text-[#A5A29A] hover:text-white'
+                              )}
+                              title="Solo"
+                            >
+                              S
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => updateTrack(tr.id, { muted: !tr.muted })}
+                              title="Mute"
+                            >
+                              {tr.muted ? (
+                                <VolumeX className="w-3.5 h-3.5 text-[#8E7334]" />
+                              ) : (
+                                <Volume2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
                         </div>
                       </div>
-                      <div className="w-2.5 h-full shrink-0 bg-white/[0.06] rounded-full overflow-hidden flex flex-col justify-end">
-                        <div
-                          className="w-full rounded-full transition-all duration-100"
-                          style={{
-                            height: `${fakeLevel}%`,
-                            backgroundColor: tr.color,
-                          }}
+                    )
+                  })}
+
+                  {/* MASTER BUS */}
+                  <div className="w-[156px] shrink-0 rounded-xl bg-[#354659]/35 border border-[#8BA5BE]/45 p-3 flex flex-col justify-between">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-extrabold tracking-wide text-[#FAF9F6]">
+                        MASTER
+                      </span>
+                      <span className="text-[9px] font-mono text-[#D9CCA8]">BUS</span>
+                    </div>
+                    <div className="space-y-2 my-2">
+                      <div>
+                        <label className="text-[9.5px] font-mono text-[#C8C5BA] block mb-1">
+                          GAIN {Math.round(masterVolume * 100)}%
+                        </label>
+                        <input
+                          type="range"
+                          min={0}
+                          max={1.2}
+                          step={0.02}
+                          value={masterVolume}
+                          onChange={(e) => setMasterVolume(Number(e.target.value))}
+                          className="w-full min-w-0 accent-[#D9CCA8]"
                         />
                       </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[9.5px] font-mono text-[#A5A29A]">
-                      <span>{tr.effects.filter((f) => f.enabled).length} FX</span>
                       <button
                         type="button"
-                        onClick={() => updateTrack(tr.id, { muted: !tr.muted })}
-                      >
-                        {tr.muted ? (
-                          <VolumeX className="w-3.5 h-3.5 text-[#8E7334]" />
-                        ) : (
-                          <Volume2 className="w-3.5 h-3.5" />
+                        onClick={() => setMasterLimiter((l) => !l)}
+                        className={cn(
+                          'w-full py-1 rounded text-[10px] font-mono font-bold border',
+                          masterLimiter
+                            ? 'bg-[#D9CCA8] text-[#141413] border-[#D9CCA8]'
+                            : 'bg-white/[0.06] text-[#A5A29A] border-white/10'
                         )}
+                      >
+                        LIMITER {masterLimiter ? 'ON' : 'OFF'}
                       </button>
                     </div>
+                    <span className="text-[9.5px] font-mono text-[#8BA5BE]">
+                      {sampleRate / 1000}kHz · {latencyMode.toUpperCase()}
+                    </span>
                   </div>
-                )
-              })}
-
-              {/* MASTER BUS */}
-              <div className="w-[156px] shrink-0 rounded-xl bg-[#354659]/35 border border-[#8BA5BE]/45 p-3 flex flex-col justify-between">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold tracking-wide text-[#FAF9F6]">
-                    MASTER
-                  </span>
-                  <span className="text-[9px] font-mono text-[#D9CCA8]">BUS</span>
                 </div>
-                <div className="space-y-2 my-2">
-                  <div>
-                    <label className="text-[9.5px] font-mono text-[#C8C5BA] block mb-1">
-                      GAIN {Math.round(masterVolume * 100)}%
-                    </label>
-                    <input
-                      type="range"
-                      min={0}
-                      max={1.2}
-                      step={0.02}
-                      value={masterVolume}
-                      onChange={(e) => setMasterVolume(Number(e.target.value))}
-                      className="w-full min-w-0 accent-[#D9CCA8]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setMasterLimiter((l) => !l)}
-                    className={cn(
-                      'w-full py-1 rounded text-[10px] font-mono font-bold border',
-                      masterLimiter
-                        ? 'bg-[#D9CCA8] text-[#141413] border-[#D9CCA8]'
-                        : 'bg-white/[0.06] text-[#A5A29A] border-white/10'
-                    )}
-                  >
-                    LIMITER {masterLimiter ? 'ON' : 'OFF'}
-                  </button>
-                </div>
-                <span className="text-[9.5px] font-mono text-[#8BA5BE]">
-                  {sampleRate / 1000}kHz · {latencyMode.toUpperCase()}
-                </span>
-              </div>
-            </div>
-          )}
+              )
+            })()}
 
           {/* 4. ROUTING PATCH MATRIX (Inspired by glenwrhodes/OpenDaw Matrix View) */}
           {dockTab === 'routing' && (
@@ -2409,8 +3210,21 @@ export function StudioDaw() {
             </div>
             <button
               type="button"
-              onClick={() => setIsSettingsOpen(false)}
-              className="w-full h-10 rounded-full bg-[#FAF9F6] text-[#1F1F1D] text-[13px] font-bold"
+              onClick={() => {
+                if (isPlaying) {
+                  stopTransport()
+                }
+                if (audioCtxRef.current) {
+                  audioCtxRef.current.close().catch(() => {})
+                  audioCtxRef.current = null
+                }
+                routerRef.current = null
+                setIsSettingsOpen(false)
+                notify(
+                  `Setări audio salvate (${sampleRate / 1000}kHz · A4=${tuningHz}Hz · ${latencyMode.toUpperCase()})`
+                )
+              }}
+              className="w-full h-10 rounded-full bg-[#FAF9F6] text-[#1F1F1D] text-[13px] font-bold hover:bg-[#EAE7DF] transition-colors"
             >
               Salvează setările
             </button>
