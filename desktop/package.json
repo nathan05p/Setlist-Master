@@ -1,0 +1,69 @@
+{
+  "name": "setlist-master-desktop",
+  "productName": "SetlistMaster",
+  "version": "1.0.0",
+  "description": "Aplicația desktop Windows pentru SetlistMaster — Studio pentru Muzicieni & Music Directors.",
+  "main": "main.js",
+  "author": "nathan05p",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "start:local": "cross-env SETLIST_MASTER_URL=http://localhost:3000 electron .",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:dir": "electron-builder --win --dir"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3",
+    "electron": "^35.2.1",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "app.setlistmaster.desktop",
+    "productName": "SetlistMaster",
+    "copyright": "Copyright © 2026 SetlistMaster",
+    "directories": {
+      "output": "dist",
+      "buildResources": "assets"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "offline.html",
+      "server-prompt.html",
+      "assets/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "${productName}-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SetlistMaster",
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
+    }
+  }
+}

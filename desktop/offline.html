@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:;"
+    />
+    <title>SetlistMaster — Conexiune indisponibilă</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: #f5f4f0;
+        color: #1f1f1d;
+      }
+      .card {
+        width: 100%;
+        max-width: 480px;
+        background: #fdfcfa;
+        border: 1px solid #dfddd5;
+        border-radius: 24px;
+        padding: 32px;
+        box-shadow: 0 18px 48px rgba(31, 31, 29, 0.08);
+      }
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #9e473e;
+        background: #f2e7e4;
+        padding: 6px 12px;
+        border-radius: 999px;
+      }
+      h1 {
+        margin: 16px 0 8px;
+        font-size: 22px;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 16px;
+        font-size: 13.5px;
+        line-height: 1.55;
+        color: #5c5a54;
+      }
+      .detail {
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 11.5px;
+        background: #f0ede6;
+        border: 1px solid #e2e0d8;
+        border-radius: 12px;
+        padding: 10px 12px;
+        color: #4a4944;
+        word-break: break-all;
+        margin-bottom: 20px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 12px;
+        font-size: 13px;
+        font-weight: 700;
+        border: 1px solid #dfddd5;
+        background: #f0ede6;
+        color: #1f1f1d;
+        cursor: pointer;
+        transition: transform 0.1s ease, background 0.15s ease;
+      }
+      button:hover {
+        background: #e5e2da;
+      }
+      button:active {
+        transform: scale(0.98);
+      }
+      button.primary {
+        background: #1f1f1d;
+        border-color: #1f1f1d;
+        color: #faf9f6;
+      }
+      button.primary:hover {
+        background: #354659;
+        border-color: #354659;
+      }
+      .url-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 16px;
+      }
+      input {
+        flex: 1;
+        height: 38px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid #d8d5cb;
+        background: #ffffff;
+        color: #1f1f1d;
+        font-size: 12.5px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      .error {
+        margin-top: 8px;
+        font-size: 12px;
+        color: #9e473e;
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="badge">Offline / Fără conexiune</div>
+      <h1>Nu mă pot conecta la SetlistMaster</h1>
+      <p>
+        Verifică conexiunea la internet sau adresa serverului configurată pentru aplicația desktop.
+      </p>
+      <div class="detail" id="detail"></div>
+      <div class="actions">
+        <button class="primary" id="retryBtn">Reîncearcă</button>
+        <button id="localBtn">Folosește localhost:3000</button>
+        <button id="resetBtn">Resetează server</button>
+      </div>
+      <div class="url-row">
+        <input type="url" id="urlInput" placeholder="https://setlist-master.nathan-popa16.workers.dev" />
+        <button id="saveBtn">Conectează</button>
+      </div>
+      <div class="error" id="errText"></div>
+    </div>
+
+    <script>
+      const params = new URLSearchParams(window.location.search)
+      const currentUrl = params.get('url') || ''
+      const reason = params.get('reason') || 'Eroare de conexiune'
+      const detail = document.getElementById('detail')
+      const urlInput = document.getElementById('urlInput')
+      const errText = document.getElementById('errText')
+
+      detail.textContent = `${currentUrl}\n${reason}`
+      urlInput.value = currentUrl
+
+      function showError(msg) {
+        errText.textContent = msg
+        errText.style.display = 'block'
+      }
+
+      document.getElementById('retryBtn').addEventListener('click', () => {
+        window.setlistMasterDesktop?.retryConnection()
+      })
+
+      document.getElementById('localBtn').addEventListener('click', async () => {
+        try {
+          await window.setlistMasterDesktop?.setServerUrl('http://localhost:3000')
+        } catch (err) {
+          showError(err?.message || 'URL invalid.')
+        }
+      })
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        window.setlistMasterDesktop?.resetServerUrl()
+      })
+
+      document.getElementById('saveBtn').addEventListener('click', async () => {
+        errText.style.display = 'none'
+        try {
+          await window.setlistMasterDesktop?.setServerUrl(urlInput.value)
+        } catch (err) {
+          showError(err?.message || 'Introdu un URL http:// sau https:// valid.')
+        }
+      })
+    </script>
+  </body>
+</html>
