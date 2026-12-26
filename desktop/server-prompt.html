@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';"
+    />
+    <title>Server SetlistMaster</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 20px;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: #f5f4f0;
+        color: #1f1f1d;
+      }
+      h2 {
+        margin: 0 0 6px;
+        font-size: 16px;
+        font-weight: 800;
+      }
+      p {
+        margin: 0 0 14px;
+        font-size: 12.5px;
+        line-height: 1.5;
+        color: #5c5a54;
+      }
+      label {
+        display: block;
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #706e67;
+        margin-bottom: 6px;
+      }
+      input {
+        width: 100%;
+        height: 40px;
+        padding: 0 12px;
+        border-radius: 10px;
+        border: 1px solid #d8d5cb;
+        background: #fff;
+        font-size: 12.5px;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        color: #1f1f1d;
+      }
+      .quick {
+        display: flex;
+        gap: 6px;
+        margin-top: 8px;
+      }
+      .quick button {
+        height: 28px;
+        padding: 0 10px;
+        font-size: 11px;
+        border-radius: 8px;
+      }
+      .error {
+        margin-top: 8px;
+        font-size: 11.5px;
+        color: #9e473e;
+        display: none;
+      }
+      .footer {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 20px;
+      }
+      button {
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 1px solid #dfddd5;
+        background: #ece9e2;
+        color: #1f1f1d;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button.primary {
+        background: #1f1f1d;
+        border-color: #1f1f1d;
+        color: #faf9f6;
+      }
+    </style>
+  </head>
+  <body>
+    <h2>Adresa serverului SetlistMaster</h2>
+    <p>
+      Implicit se conectează la versiunea live Cloudflare Workers. Poți schimba adresa pentru
+      dezvoltare locală sau un server propriu.
+    </p>
+    <label for="serverUrl">URL server</label>
+    <input id="serverUrl" type="url" placeholder="https://setlist-master.nathan-popa16.workers.dev" />
+    <div class="quick">
+      <button type="button" id="defaultBtn">Live (Cloudflare)</button>
+      <button type="button" id="localBtn">Local (localhost:3000)</button>
+    </div>
+    <div class="error" id="errText"></div>
+    <div class="footer">
+      <button type="button" id="cancelBtn">Anulează</button>
+      <button type="button" class="primary" id="saveBtn">Salvează și reîncarcă</button>
+    </div>
+
+    <script>
+      const input = document.getElementById('serverUrl')
+      const errText = document.getElementById('errText')
+      let defaultUrl = ''
+
+      Promise.all([
+        window.setlistMasterDesktop.getServerUrl(),
+        window.setlistMasterDesktop.getDefaultServerUrl(),
+      ]).then(([current, def]) => {
+        input.value = current || def
+        defaultUrl = def
+      })
+
+      document.getElementById('defaultBtn').addEventListener('click', () => {
+        input.value = defaultUrl
+      })
+      document.getElementById('localBtn').addEventListener('click', () => {
+        input.value = 'http://localhost:3000'
+      })
+      document.getElementById('cancelBtn').addEventListener('click', () => {
+        window.setlistMasterDesktop.closePrompt()
+      })
+      document.getElementById('saveBtn').addEventListener('click', async () => {
+        errText.style.display = 'none'
+        try {
+          await window.setlistMasterDesktop.setServerUrl(input.value)
+          window.setlistMasterDesktop.closePrompt()
+        } catch (err) {
+          errText.textContent = err?.message || 'Introdu un URL valid http:// sau https://.'
+          errText.style.display = 'block'
+        }
+      })
+    </script>
+  </body>
+</html>
