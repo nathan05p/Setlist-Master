@@ -17,6 +17,7 @@ import { ClickGeneratorModal } from '@/components/click/ClickGeneratorModal'
 import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
+import { useYouTubeStore } from '@/store/useYouTubeStore'
 import { cn } from '@/lib/utils'
 import {
   Hand,
@@ -36,6 +37,7 @@ import {
   LogOut,
   Sparkles,
   Keyboard,
+  PlaySquare,
 } from 'lucide-react'
 
 const CanvasBoard = dynamic(() => import('./CanvasBoard'), {
@@ -68,6 +70,8 @@ export default function CanvasWrapper() {
     audioStudioTab,
     closeAudioStudio,
   } = useWorkspaceStore()
+  const { isOpen: isYouTubeOpen, activeVideo: activeYouTubeVideo, togglePlayer: toggleYouTubePlayer } =
+    useYouTubeStore()
 
   const { folders, songs, boards, updateSong } = useLibraryStore()
   const {
@@ -461,8 +465,27 @@ export default function CanvasWrapper() {
               </div>
             </div>
 
-            {/* Right: Theme + Exit Live */}
+            {/* Right: YouTube + Theme + Exit Live */}
             <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleYouTubePlayer}
+                title="YouTube Player — Caută și ascultă clipul piesei"
+                className={cn(
+                  'relative p-2.5 rounded-2xl border backdrop-blur-2xl shadow-xl transition-all active:scale-95',
+                  isYouTubeOpen
+                    ? 'bg-[#9E473E] border-[#9E473E] text-white'
+                    : liveTheme === 'dark'
+                    ? 'bg-[#262823]/90 border-[#3B3E36] text-[#E6A39B] hover:bg-white/15'
+                    : 'bg-[#FAF9F6]/92 border-[#D8DAD3] text-[#9E473E] hover:bg-[#F2E7E4]'
+                )}
+              >
+                <PlaySquare className="w-4 h-4" />
+                {activeYouTubeVideo && !isYouTubeOpen && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#9E473E] border border-white" />
+                )}
+              </button>
+
               <button
                 onClick={() => setLiveTheme(liveTheme === 'dark' ? 'light' : 'dark')}
                 title="Schimbă tema de scenă"
