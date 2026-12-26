@@ -7,15 +7,45 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { parseChord, formatChord } from '@/lib/chordEngine'
-import { buildBoardSongDropLayers } from '@/lib/smartChords'
+import {
+  buildBoardSongDropLayers,
+  buildStructuredSetlistLayers,
+  computeNextToExistingOrigin,
+  estimateSetlistPreviewCards,
+  type SetlistLayoutDirection,
+  type SetlistSongLayoutItem,
+} from '@/lib/smartChords'
 import { fetchPcoSongLyrics } from '@/lib/pcoApi'
 import Konva from 'konva'
 import InlineTextEditor from './InlineTextEditor'
 import { FloatingFormatMenu } from '@/components/ui-custom/FloatingFormatMenu'
 import { cn } from '@/lib/utils'
-import { Loader2, MousePointerClick, Music, X } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowRight,
+  Frame,
+  LayoutGrid,
+  ListMusic,
+  Loader2,
+  MousePointerClick,
+  Music,
+  Sparkles,
+  X,
+} from 'lucide-react'
 
-const DARK_INK_SET = new Set(['#1c1c1c', '#1e293b', '#2f312e', '#4a4a48', '#000000', '#000', '#111827', '#0f172a', '#374151'])
+const DARK_INK_SET = new Set([
+  '#1c1c1c',
+  '#1e293b',
+  '#2f312e',
+  '#4a4a48',
+  '#000000',
+  '#000',
+  '#111827',
+  '#0f172a',
+  '#374151',
+  '#1a1a18',
+  '#1f1f1d',
+])
 const LIGHT_INK_SET = new Set(['#ffffff', '#fff', '#f8fafc', '#f1f5f9', '#f1f2eb', '#faf9f6', '#e2e8f0'])
 
 function resolveAdaptiveColor(rawColor: string | undefined, isDark: boolean, fallbackLight = '#2F312E', fallbackDark = '#F1F2EB'): string {
@@ -89,6 +119,9 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     setPlacingLyrics,
     placingChords,
     setPlacingChords,
+    placingSetlist,
+    setPlacingSetlist,
+    updatePlacingSetlist,
     draggingSong,
     setDraggingSong,
     undo,
@@ -131,24 +164,49 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
   }, [])
 
   // Smooth staggered Konva spring-drop animation for newly added layers
+  const animTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([])
+  useEffect(() => {
+    return () => {
+      animTimeoutsRef.current.forEach(clearTimeout)
+      animTimeoutsRef.current = []
+    }
+  }, [])
+
   useEffect(() => {
     if (recentlyAddedIds.length === 0 || !stageRef.current) return
 
     const idsSnapshot = [...recentlyAddedIds]
-    const timeouts: ReturnType<typeof setTimeout>[] = []
 
-    const timer = requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      const stage = stageRef.current
+      if (!stage) return
+
+      // For large batches (e.g. structured setlists), animate smoothly without risking stuck opacity
+      const isLargeBatch = idsSnapshot.length > 18
+
       idsSnapshot.forEach((id, idx) => {
-        const node = stageRef.current?.findOne(`#layer-${id}`)
+        const node = stage.findOne(`#layer-${id}`)
         if (!node || !node.getLayer()) return
 
         const targetY = node.y()
+        if (isLargeBatch) {
+          node.opacity(0.05)
+          node.y(targetY - 8)
+          node.to({
+            y: targetY,
+            opacity: 1,
+            duration: 0.24,
+            easing: Konva.Easings.EaseOut,
+          })
+          return
+        }
+
         node.opacity(0)
         node.scaleX(0.94)
         node.scaleY(0.94)
         node.y(targetY - 14)
 
-        const delayMs = idsSnapshot.length > 1 ? Math.min(idx * 22, 220) : 0
+        const delayMs = idsSnapshot.length > 1 ? Math.min(idx * 20, 180) : 0
         const t = setTimeout(() => {
           if (!node.getLayer()) return
           node.to({
@@ -156,20 +214,17 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
             opacity: 1,
             scaleX: 1,
             scaleY: 1,
-            duration: 0.34,
+            duration: 0.3,
             easing: Konva.Easings.BackEaseOut,
           })
         }, delayMs)
-        timeouts.push(t)
+        animTimeoutsRef.current.push(t)
       })
+
+      stage.batchDraw()
       clearRecentlyAdded(idsSnapshot)
     })
-
-    return () => {
-      cancelAnimationFrame(timer)
-      timeouts.forEach(clearTimeout)
-    }
-  }, [recentlyAddedIds, clearRecentlyAdded, layers.length])
+  }, [recentlyAddedIds, clearRecentlyAdded])
 
   // Sync Konva Transformer with selected layers
   useEffect(() => {
@@ -207,6 +262,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       if (e.key === 'Escape') {
         if (placingLyrics) setPlacingLyrics(null)
         if (placingChords) setPlacingChords(null)
+        if (placingSetlist) setPlacingSetlist(null)
         selectLayers([])
         return
       }
@@ -328,10 +384,12 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     mode,
     placingLyrics,
     placingChords,
+    placingSetlist,
     selectedLayerIds,
     layers,
     setPlacingLyrics,
     setPlacingChords,
+    setPlacingSetlist,
     selectLayers,
     undo,
     redo,
@@ -477,6 +535,123 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     }
   }
 
+  const commitSetlistAt = useCallback(
+    async (originX: number, originY: number, autoFrameView = false) => {
+      const payload = useCanvasStore.getState().placingSetlist
+      if (!payload || payload.songs.length === 0) return
+
+      // Clear placement mode immediately so double-clicks cannot duplicate the batch
+      setPlacingSetlist(null)
+
+      // Enrich any PCO-backed songs missing lyrics/structure cleanly in parallel
+      const needsFetch = payload.songs.some(
+        (s) => !s.lyrics && !s.chordChart && (!s.structure || s.structure.length === 0) && s.pcoSongId
+      )
+      let enrichedSongs: SetlistSongLayoutItem[] = payload.songs
+      if (needsFetch) {
+        setIsFetchingDropLyrics(true)
+        try {
+          enrichedSongs = await Promise.all(
+            payload.songs.map(async (song) => {
+              if (
+                song.lyrics ||
+                song.chordChart ||
+                (song.structure && song.structure.length > 0) ||
+                !song.pcoSongId
+              ) {
+                return song
+              }
+              try {
+                const res = await fetchPcoSongLyrics(song.pcoSongId)
+                const chordChart = res.best?.chordChart || undefined
+                const lyrics = res.best?.lyrics || undefined
+                if ((chordChart || lyrics) && song.boardId && song.itemId) {
+                  useBoardSetlistStore.getState().updateItem(song.boardId, song.itemId, {
+                    chordChart,
+                    lyrics,
+                  })
+                }
+                return { ...song, chordChart, lyrics }
+              } catch {
+                return song
+              }
+            })
+          )
+        } finally {
+          setIsFetchingDropLyrics(false)
+        }
+      }
+
+      const currentLayersOnBoard = useCanvasStore
+        .getState()
+        .layers.filter((l) => l.song_id === activeBoardId)
+
+      const { layers: created, bounds } = buildStructuredSetlistLayers({
+        songs: enrichedSongs,
+        boardId: activeBoardId,
+        startX: Math.round(originX),
+        startY: Math.round(originY),
+        direction: payload.direction,
+        startZ: currentLayersOnBoard.length + 1,
+        includeFrames: payload.includeFrames,
+        includeConnectors: payload.includeConnectors,
+        setlistTitle: payload.setlistName,
+      })
+
+      if (created.length > 0) {
+        addLayers(created)
+        setCurrentTool('pointer')
+
+        // Trigger crisp landing feedback
+        const screenX = originX * stageScale + stagePosition.x
+        const screenY = originY * stageScale + stagePosition.y
+        setDropRipple({
+          id: Date.now(),
+          x: Math.max(120, Math.min(size.width - 120, screenX + 80)),
+          y: Math.max(90, Math.min(size.height - 90, screenY + 40)),
+          title: `${payload.setlistName} (${enrichedSongs.length} piese)`,
+        })
+        setTimeout(() => setDropRipple(null), 900)
+
+        // Smoothly pan/zoom so the newly placed setlist starts cleanly in view
+        if (autoFrameView && size.width > 0 && size.height > 0) {
+          const padX = 72
+          const padY = 92
+          const fitScale = Math.min(
+            1,
+            Math.max(
+              0.42,
+              Math.min(
+                (size.width - padX * 2) / Math.max(520, bounds.width),
+                (size.height - padY * 2) / Math.max(420, bounds.height)
+              )
+            )
+          )
+          const nextScale = payload.direction === 'vertical' ? Math.min(0.9, stageScale) : fitScale
+          setStageConfig({
+            scale: nextScale,
+            position: {
+              x: Math.round(padX - bounds.x * nextScale),
+              y: Math.round(padY - bounds.y * nextScale),
+            },
+          })
+        }
+      }
+    },
+    [
+      activeBoardId,
+      addLayers,
+      setCurrentTool,
+      setPlacingSetlist,
+      setStageConfig,
+      size.height,
+      size.width,
+      stagePosition.x,
+      stagePosition.y,
+      stageScale,
+    ]
+  )
+
   const handleMouseDown = (e: any) => {
     if (isViewPanMode) return
     checkDeselect(e)
@@ -490,6 +665,12 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     const absoluteY = (point.y - stagePosition.y) / stageScale
     const snapX = gridSnap ? Math.round(absoluteX / 20) * 20 : absoluteX
     const snapY = gridSnap ? Math.round(absoluteY / 20) * 20 : absoluteY
+
+    // Placing Full Structured Setlist mode (user chooses exact canvas origin!)
+    if (placingSetlist) {
+      void commitSetlistAt(snapX, snapY, false)
+      return
+    }
 
     // Placing Lyrics mode
     if (placingLyrics) {
@@ -634,7 +815,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     const point = stage.getPointerPosition()
     if (!point) return
 
-    if (placingLyrics || placingChords) {
+    if (placingLyrics || placingChords || placingSetlist) {
       setScreenCursor({ x: point.x, y: point.y })
     }
 
@@ -777,7 +958,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
 
   // Cursor style
   const getCursorStyle = () => {
-    if (placingLyrics || placingChords) return 'crosshair'
+    if (placingLyrics || placingChords || placingSetlist) return 'crosshair'
     if (isViewPanMode) return isStageDragging ? 'grabbing' : 'grab'
     if (currentTool === 'pencil' || currentTool === 'highlighter') return 'crosshair'
     if (currentTool === 'eraser') return 'cell'
@@ -1127,6 +1308,204 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         </>
       )}
 
+      {/* Interactive Structured Setlist Placement Mode (Control Bar + Scaled Geometric Blueprint Preview) */}
+      {placingSetlist &&
+        (() => {
+          const preview = estimateSetlistPreviewCards(
+            placingSetlist.songs,
+            placingSetlist.direction
+          )
+          const previewScale = Math.max(0.22, Math.min(0.68, stageScale * 0.42))
+          const dirOptions: {
+            id: SetlistLayoutDirection
+            label: string
+            icon: React.ComponentType<{ className?: string }>
+          }[] = [
+            { id: 'horizontal', label: 'Stânga → Dreapta', icon: ArrowRight },
+            { id: 'vertical', label: 'Una sub alta', icon: ArrowDown },
+            { id: 'grid', label: 'Grid 2 col', icon: LayoutGrid },
+          ]
+
+          return (
+            <>
+              <div
+                onMouseDown={(e) => e.stopPropagation()}
+                className="absolute top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-auto animate-dock-pop max-w-[calc(100%-24px)]"
+              >
+                <div className="rounded-2xl bg-[#1F1F1D]/95 text-[#FAF9F6] shadow-2xl border border-white/15 backdrop-blur-xl px-3.5 py-2.5 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-xl bg-[#354659] text-[#FAF9F6] flex items-center justify-center shrink-0">
+                        <ListMusic className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-xs font-extrabold truncate">
+                            Add Setlist Songs on Studio
+                          </p>
+                          <span className="px-1.5 py-0.5 rounded-md bg-white/10 font-mono text-[10px] font-bold text-[#D9CCA8] shrink-0">
+                            {placingSetlist.songs.length}{' '}
+                            {placingSetlist.songs.length === 1 ? 'piesă' : 'piese'}
+                          </span>
+                        </div>
+                        <p className="text-[10.5px] text-[#C8C5BA] truncate">
+                          {placingSetlist.setlistName} — dă click oriunde pe tablă pentru a alege poziția
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => setPlacingSetlist(null)}
+                      className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-[#FAF9F6] transition-colors shrink-0"
+                      title="Anulează (ESC)"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Layout Direction + Options + Smart Snap Next-to-Existing */}
+                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-white/10">
+                    <div className="inline-flex items-center p-0.5 rounded-xl bg-white/[0.07] border border-white/10">
+                      {dirOptions.map((opt) => {
+                        const Icon = opt.icon
+                        const active = placingSetlist.direction === opt.id
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => updatePlacingSetlist({ direction: opt.id })}
+                            className={cn(
+                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all',
+                              active
+                                ? 'bg-[#FAF9F6] text-[#1F1F1D] shadow-sm'
+                                : 'text-[#C8C5BA] hover:text-white'
+                            )}
+                          >
+                            <Icon className="w-3 h-3" />
+                            <span>{opt.label}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePlacingSetlist({ includeFrames: !placingSetlist.includeFrames })
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors',
+                        placingSetlist.includeFrames
+                          ? 'bg-[#D9CCA8]/20 border-[#D9CCA8]/45 text-[#D9CCA8]'
+                          : 'bg-white/[0.04] border-white/10 text-[#A5A29A] hover:text-white'
+                      )}
+                      title="Afișează cadre geometrice curate în jurul fiecărei piese"
+                    >
+                      <Frame className="w-3 h-3" />
+                      <span>Cadre</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updatePlacingSetlist({
+                          includeConnectors: !placingSetlist.includeConnectors,
+                        })
+                      }
+                      className={cn(
+                        'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors',
+                        placingSetlist.includeConnectors
+                          ? 'bg-[#8BA5BE]/20 border-[#8BA5BE]/45 text-[#8BA5BE]'
+                          : 'bg-white/[0.04] border-white/10 text-[#A5A29A] hover:text-white'
+                      )}
+                      title="Conectează piesele în ordine cu săgeți discrete"
+                    >
+                      <ArrowRight className="w-3 h-3" />
+                      <span>Săgeți</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fallbackX = Math.round((120 - stagePosition.x) / stageScale)
+                        const fallbackY = Math.round((110 - stagePosition.y) / stageScale)
+                        const origin = computeNextToExistingOrigin(
+                          layers,
+                          placingSetlist.direction,
+                          fallbackX,
+                          fallbackY
+                        )
+                        void commitSetlistAt(origin.x, origin.y, true)
+                      }}
+                      className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D9CCA8] hover:bg-[#FAF9F6] text-[#141413] text-[11px] font-extrabold transition-colors"
+                      title="Plasează automat lângă elementele deja existente pe tablă fără suprapunere"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>
+                        {layers.length > 0
+                          ? 'Plasează lângă cele existente'
+                          : 'Plasează centrat pe tablă'}
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Live Geometric Blueprint Ghost Preview following cursor */}
+              {screenCursor.x > 0 && screenCursor.y > 0 && (
+                <div
+                  className="pointer-events-none absolute z-40"
+                  style={{
+                    left: `${screenCursor.x + 14}px`,
+                    top: `${screenCursor.y + 14}px`,
+                  }}
+                >
+                  <div
+                    className="relative"
+                    style={{
+                      width: `${Math.max(160, Math.round(preview.totalWidth * previewScale))}px`,
+                      height: `${Math.max(96, Math.round(preview.totalHeight * previewScale))}px`,
+                    }}
+                  >
+                    {preview.cards.map((card) => (
+                      <div
+                        key={card.index}
+                        className={cn(
+                          'absolute rounded-xl border-2 border-dashed p-2 backdrop-blur-xs shadow-sm flex flex-col justify-between overflow-hidden',
+                          isDarkCanvas
+                            ? 'bg-[#1F1F1D]/78 border-[#8BA5BE]/65 text-[#FAF9F6]'
+                            : 'bg-[#FAF9F6]/86 border-[#354659]/55 text-[#1A1A18]'
+                        )}
+                        style={{
+                          left: `${Math.round(card.x * previewScale)}px`,
+                          top: `${Math.round(card.y * previewScale)}px`,
+                          width: `${Math.max(112, Math.round(card.width * previewScale))}px`,
+                          height: `${Math.max(66, Math.round(card.height * previewScale))}px`,
+                        }}
+                      >
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="px-1 py-0.5 rounded bg-[#354659] text-[#FAF9F6] font-mono text-[8.5px] font-bold shrink-0">
+                            {String(card.index + 1).padStart(2, '0')}
+                          </span>
+                          <span className="text-[10px] font-extrabold truncate">
+                            {card.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1.5 text-[8.5px] font-mono opacity-75">
+                          {card.songKey && <span>{card.songKey}</span>}
+                          {card.bpm && <span>• {card.bpm} BPM</span>}
+                          <span>• {card.sectionsCount} secț.</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </>
+          )
+        })()}
+
       {/* Subtle View/Pan Mode Indicator */}
       {mode === 'EDIT' && isViewPanMode && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-none animate-dock-pop">
@@ -1153,7 +1532,10 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
-        draggable={isViewPanMode || (currentTool === 'pointer' && !placingLyrics && !placingChords)}
+        draggable={
+          isViewPanMode ||
+          (currentTool === 'pointer' && !placingLyrics && !placingChords && !placingSetlist)
+        }
         onDragStart={(e) => {
           if (e.target === e.target.getStage()) {
             setIsStageDragging(true)
@@ -1289,16 +1671,32 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
             }
 
             if (layer.type === 'SHAPE') {
-              const { shapeType, stroke, strokeWidth, fill } = layer.content
+              const { shapeType, stroke, strokeDark, strokeWidth, fill, fillDark, cornerRadius, isSongCard } =
+                layer.content
               const w = layer.width || 0
               const h = layer.height || 0
-              const resolvedStroke = resolveAdaptiveColor(stroke, isDarkCanvas, '#1e293b', '#e2e8f0')
+              const resolvedStroke =
+                isDarkCanvas && strokeDark
+                  ? strokeDark
+                  : resolveAdaptiveColor(stroke, isDarkCanvas, '#1e293b', '#e2e8f0')
+              const resolvedFill =
+                isDarkCanvas && fillDark ? fillDark : fill || 'transparent'
 
               const shapeProps: any = {
                 stroke: resolvedStroke,
                 strokeWidth: strokeWidth || 2.5,
-                fill: fill || 'transparent',
-                cornerRadius: shapeType === 'rect' ? 12 : undefined,
+                fill: resolvedFill,
+                cornerRadius:
+                  shapeType === 'rect' ? (cornerRadius ?? 12) : undefined,
+                ...(isSongCard
+                  ? {
+                      shadowColor: isDarkCanvas
+                        ? 'rgba(0, 0, 0, 0.36)'
+                        : 'rgba(26, 26, 24, 0.08)',
+                      shadowBlur: 22,
+                      shadowOffsetY: 8,
+                    }
+                  : {}),
               }
 
               let ShapeComponent: any = null

@@ -56,7 +56,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
     setLeftPanelOpen,
   } = useWorkspaceStore()
 
-  const { addLayers, stagePosition, stageScale, setCurrentTool } = useCanvasStore()
+  const { addLayers, stagePosition, stageScale, setCurrentTool, setPlacingSetlist } = useCanvasStore()
 
   const generateId = () => Math.random().toString(36).substring(2, 15)
 
@@ -72,6 +72,34 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   const [newBoardName, setNewBoardName] = useState('')
 
   const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+
+  const handleStartPlaceSetlist = (setlistName: string, songIds: string[]) => {
+    const resolved = songIds
+      .map((id) => songs.find((s) => s.id === id))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    if (resolved.length === 0) return
+
+    setPlacingSetlist({
+      setlistName,
+      direction: 'horizontal',
+      includeFrames: true,
+      includeConnectors: true,
+      songs: resolved.map((s) => ({
+        id: s.id,
+        librarySongId: s.id,
+        title: s.title,
+        songKey: s.original_key,
+        bpm: s.tempo,
+        meter: s.time_signature || '4/4',
+        lyrics: s.lyrics,
+        structure: s.structure,
+      })),
+    })
+    setCurrentTool('pointer')
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setLeftPanelOpen(false)
+    }
+  }
 
   const handleQuickDropSongToBoard = (songId: string) => {
     const song = songs.find((s) => s.id === songId)
@@ -248,6 +276,18 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
                     onDelete={() => removeSongFromSetlist(sl.id, songId)}
                   />
                 ))}
+
+                {!searchQuery && (sl.songIds || []).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => handleStartPlaceSetlist(sl.name, sl.songIds || [])}
+                    className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 mt-1.5 text-[11px] font-extrabold rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] shadow-xs transition-all active:scale-[0.99]"
+                    title="Plasează toate piesele din acest setlist structurat pe tabla Studio (alegi direcția și poziția)"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 text-[#D9CCA8] shrink-0" />
+                    <span className="truncate">Add Setlist Songs on Studio</span>
+                  </button>
+                )}
 
                 {!searchQuery && (
                   <button

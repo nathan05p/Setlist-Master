@@ -240,7 +240,7 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
     }
 
     const sectionHeader = formatSectionHeader(trimmed, true)
-    if (sectionHeader && !/\[[A-G][#b]?[^\]]*\]/.test(trimmed)) {
+    if (sectionHeader) {
       result.push({ id: uid(), kind: 'section', text: sectionHeader, tokens: [] })
       continue
     }
@@ -504,7 +504,8 @@ export function buildCanvasLayersFromSmartLines(
   bpm?: number | null,
   startX = 120,
   startY = 95,
-  startZ = 10
+  startZ = 10,
+  sectionProgressions?: Map<string, string>
 ): CanvasLayer[] {
   const created: CanvasLayer[] = []
   let curY = startY
@@ -559,7 +560,32 @@ export function buildCanvasLayersFromSmartLines(
         z_index: z++,
         is_locked: false,
       })
-      curY += 32
+      curY += 30
+
+      const matchedProg = sectionProgressions?.get(line.text.trim().toLowerCase())
+      if (matchedProg) {
+        const chords = matchedProg.split(/[\s,]+/).filter(Boolean)
+        chords.forEach((ch, idx) => {
+          created.push({
+            id: `${gid}-spch-${uid()}`,
+            song_id: boardId,
+            type: 'CHORD',
+            content: {
+              chord: ch,
+              fontSize: 15,
+              fill: '#354659',
+              fontFamily: 'JetBrains Mono',
+              fontStyle: 'bold',
+            },
+            x: startX + idx * 72,
+            y: curY,
+            rotation: 0,
+            z_index: z++,
+            is_locked: false,
+          })
+        })
+        curY += 34
+      }
       continue
     }
 
@@ -676,6 +702,18 @@ export function buildBoardSongDropLayers(
       .filter((l) => l.kind === 'section')
       .map((l) => l.text.trim())
 
+    const hasInlineChords = parsedLines.some(
+      (l) => l.kind === 'lyric' && l.tokens.some((t) => !!t.chord)
+    )
+    const sectionProgressions = new Map<string, string>()
+    if (!hasInlineChords) {
+      for (const sec of structure) {
+        if (sec.name?.trim() && sec.progression?.trim()) {
+          sectionProgressions.set(sec.name.trim().toLowerCase(), sec.progression.trim())
+        }
+      }
+    }
+
     const layers = buildCanvasLayersFromSmartLines(
       parsedLines,
       boardId,
@@ -684,7 +722,8 @@ export function buildBoardSongDropLayers(
       song.bpm ?? null,
       startX,
       startY,
-      startZ
+      startZ,
+      sectionProgressions
     )
 
     let nextY = layers.reduce((max, l) => Math.max(max, l.y), startY) + 42
@@ -922,4 +961,554 @@ export function buildBoardSongDropLayers(
   }
 
   return created
+}
+
+export type SetlistLayoutDirection = 'horizontal' | 'vertical' | 'grid'
+
+export interface SetlistSongLayoutItem extends SongBoardDropInput {
+  id?: string
+  pcoSongId?: string
+  librarySongId?: string
+  boardId?: string
+  itemId?: string
+}
+
+export interface StructuredSetlistOptions {
+  songs: SetlistSongLayoutItem[]
+  boardId: string
+  startX: number
+  startY: number
+  direction: SetlistLayoutDirection
+  startZ?: number
+  includeFrames?: boolean
+  includeConnectors?: boolean
+  cardWidth?: number
+  gapX?: number
+  gapY?: number
+  setlistTitle?: string
+}
+
+export interface SetlistPreviewCard {
+  index: number
+  title: string
+  songKey?: string | null
+  bpm?: number | null
+  sectionsCount: number
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+const DEFAULT_CARD_WIDTH = 520
+const DEFAULT_CARD_PAD_X = 28
+const DEFAULT_CARD_PAD_TOP = 24
+const DEFAULT_CARD_PAD_BOTTOM = 26
+const DEFAULT_GAP_X = 76
+const DEFAULT_GAP_Y = 64
+
+/**
+ * Estimates the exact vertical pixel height of a single song's layers produced by
+ * buildBoardSongDropLayers so cards wrap content tightly with uniform geometry.
+ */
+function measureLayersVerticalSpan(songLayers: CanvasLayer[], originY: number): {
+  minY: number
+  maxY: number
+  maxX: number
+} {
+  let minY = originY
+  let maxY = originY + 80
+  let maxX = DEFAULT_CARD_WIDTH - DEFAULT_CARD_PAD_X * 2
+
+  for (const l of songLayers) {
+    minY = Math.min(minY, l.y)
+    if (l.type === 'TEXT') {
+      const text: string = l.content?.text || ''
+      const fs: number = l.content?.fontSize || 18
+      const lh: number = l.content?.lineHeight || 1.45
+      const lines = text.split('\n')
+      const blockH = Math.max(1, lines.length) * fs * lh
+      maxY = Math.max(maxY, l.y + blockH)
+      const longest = Math.max(0, ...lines.map((ln) => ln.length))
+      const approxW = longest * fs * 0.54
+      maxX = Math.max(maxX, l.x + approxW)
+    } else if (l.type === 'CHORD') {
+      const chord: string = l.content?.chord || ''
+      const fs: number = l.content?.fontSize || 16
+      maxY = Math.max(maxY, l.y + fs * 1.55)
+      maxX = Math.max(maxX, l.x + Math.max(chord.length * fs * 0.68 + 16, 40))
+    } else if (l.type === 'SHAPE' || l.type === 'NOTE') {
+      maxY = Math.max(maxY, l.y + (l.height || 40))
+      maxX = Math.max(maxX, l.x + (l.width || 120))
+    }
+  }
+
+  return { minY, maxY, maxX }
+}
+
+/**
+ * Computes exact preview card rectangles (relative to 0, 0) for live ghost cursor preview
+ * and for the final buildStructuredSetlistLayers layout.
+ */
+export function estimateSetlistPreviewCards(
+  songs: SetlistSongLayoutItem[],
+  direction: SetlistLayoutDirection,
+  cardWidth = DEFAULT_CARD_WIDTH,
+  gapX = DEFAULT_GAP_X,
+  gapY = DEFAULT_GAP_Y
+): { cards: SetlistPreviewCard[]; totalWidth: number; totalHeight: number } {
+  if (songs.length === 0) {
+    return { cards: [], totalWidth: 0, totalHeight: 0 }
+  }
+
+  // First estimate each card's exact content height using a dry-run layout at (0, 0)
+  const measured = songs.map((song, idx) => {
+    const rawContent = (song.chordChart || song.lyrics || '').trim()
+    const structure = Array.isArray(song.structure)
+      ? song.structure.filter((s) => s?.name?.trim())
+      : []
+
+    let estimatedContentH = 140
+    if (rawContent) {
+      const smartLines = parseToSmartLines(rawContent)
+      let h = 50 + 26 // title + structure roadmap
+      for (const ln of smartLines) {
+        if (ln.kind === 'blank') h += 16
+        else if (ln.kind === 'section') h += 42
+        else if (ln.kind === 'comment') h += 28
+        else {
+          if (ln.tokens.some((t) => !!t.chord)) h += 24
+          h += 34
+        }
+      }
+      const lowerLyricSections = new Set(
+        smartLines.filter((l) => l.kind === 'section').map((l) => l.text.trim().toLowerCase())
+      )
+      const missing = structure.filter((s) => !lowerLyricSections.has(s.name.trim().toLowerCase()))
+      for (const sec of missing) {
+        h += 30
+        if (sec.progression?.trim()) h += 34
+        if (sec.lyrics?.trim()) h += sec.lyrics.trim().split('\n').length * 26 + 24
+      }
+      estimatedContentH = Math.max(160, h + 12)
+    } else {
+      const secs =
+        structure.length > 0
+          ? structure
+          : [
+              { id: 'd1', name: 'Verse 1', progression: '', lyrics: 'Placeholder' },
+              { id: 'd2', name: 'Chorus', progression: '', lyrics: '' },
+            ]
+      let h = 74
+      for (const sec of secs) {
+        h += 28
+        if (sec.progression?.trim()) h += 32
+        if (sec.lyrics?.trim()) h += sec.lyrics.trim().split('\n').length * 26 + 24
+        else h += 16
+      }
+      estimatedContentH = Math.max(160, h + 12)
+    }
+
+    const height = Math.round(DEFAULT_CARD_PAD_TOP + estimatedContentH + DEFAULT_CARD_PAD_BOTTOM)
+    const sectionsCount =
+      structure.length > 0
+        ? structure.length
+        : rawContent
+          ? parseToSmartLines(rawContent).filter((l) => l.kind === 'section').length
+          : 2
+
+    return {
+      index: idx,
+      title: song.title || `Piesa ${idx + 1}`,
+      songKey: song.songKey,
+      bpm: song.bpm,
+      sectionsCount,
+      width: cardWidth,
+      height,
+    }
+  })
+
+  const cards: SetlistPreviewCard[] = []
+  let totalWidth = 0
+  let totalHeight = 0
+
+  if (direction === 'horizontal') {
+    let curX = 0
+    for (const m of measured) {
+      cards.push({ ...m, x: curX, y: 0 })
+      totalWidth = curX + m.width
+      totalHeight = Math.max(totalHeight, m.height)
+      curX += m.width + gapX
+    }
+  } else if (direction === 'vertical') {
+    let curY = 0
+    for (const m of measured) {
+      cards.push({ ...m, x: 0, y: curY })
+      totalWidth = Math.max(totalWidth, m.width)
+      totalHeight = curY + m.height
+      curY += m.height + gapY
+    }
+  } else {
+    // 2-column geometrically aligned grid
+    const cols = 2
+    let curY = 0
+    for (let i = 0; i < measured.length; i += cols) {
+      const rowItems = measured.slice(i, i + cols)
+      let rowMaxH = 0
+      rowItems.forEach((m, colIdx) => {
+        const x = colIdx * (cardWidth + gapX)
+        cards.push({ ...m, x, y: curY })
+        totalWidth = Math.max(totalWidth, x + m.width)
+        rowMaxH = Math.max(rowMaxH, m.height)
+      })
+      totalHeight = curY + rowMaxH
+      curY += rowMaxH + gapY
+    }
+  }
+
+  return { cards, totalWidth, totalHeight }
+}
+
+/**
+ * Computes a clean, collision-free origin point directly next to existing layers on the board.
+ * - For 'horizontal' (left -> right): places to the right of existing elements (top-aligned).
+ * - For 'vertical' / 'grid': places cleanly below or to the right depending on board occupancy.
+ */
+export function computeNextToExistingOrigin(
+  existingLayers: CanvasLayer[],
+  direction: SetlistLayoutDirection,
+  fallbackX = 120,
+  fallbackY = 110
+): { x: number; y: number } {
+  if (existingLayers.length === 0) {
+    return { x: fallbackX, y: fallbackY }
+  }
+
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+
+  for (const l of existingLayers) {
+    const lx = l.x || 0
+    const ly = l.y || 0
+    let lw = l.width || 0
+    let lh = l.height || 0
+
+    if (l.type === 'TEXT') {
+      const text: string = l.content?.text || ''
+      const fs: number = l.content?.fontSize || 18
+      const lhMult: number = l.content?.lineHeight || 1.45
+      const lines = text.split('\n')
+      const longest = Math.max(4, ...lines.map((ln) => ln.length))
+      lw = Math.max(lw, Math.min(540, longest * fs * 0.56))
+      lh = Math.max(lh, Math.max(1, lines.length) * fs * lhMult)
+    } else if (l.type === 'CHORD') {
+      const fs: number = l.content?.fontSize || 20
+      const ch: string = l.content?.chord || 'C'
+      lw = Math.max(lw, ch.length * fs * 0.68 + 20)
+      lh = Math.max(lh, fs * 1.5)
+    } else if (l.type === 'NOTE') {
+      lw = l.width || 180
+      lh = l.height || 160
+    } else if (l.type === 'DRAWING') {
+      const pts: number[] = l.content?.points || []
+      let dMaxX = 40
+      let dMaxY = 40
+      for (let i = 0; i < pts.length; i += 2) {
+        dMaxX = Math.max(dMaxX, pts[i])
+        dMaxY = Math.max(dMaxY, pts[i + 1] || 0)
+      }
+      lw = dMaxX
+      lh = dMaxY
+    } else {
+      lw = Math.max(lw, 120)
+      lh = Math.max(lh, 60)
+    }
+
+    minX = Math.min(minX, lx)
+    minY = Math.min(minY, ly)
+    maxX = Math.max(maxX, lx + lw)
+    maxY = Math.max(maxY, ly + lh)
+  }
+
+  if (!Number.isFinite(minX) || !Number.isFinite(minY)) {
+    return { x: fallbackX, y: fallbackY }
+  }
+
+  // Snap cleanly to 20px studio grid
+  const snap20 = (v: number) => Math.round(v / 20) * 20
+
+  if (direction === 'horizontal') {
+    return {
+      x: snap20(maxX + 84),
+      y: snap20(minY),
+    }
+  }
+
+  return {
+    x: snap20(minX),
+    y: snap20(maxY + 76),
+  }
+}
+
+/**
+ * Generates a geometrically exact, logically structured arrangement of ALL songs in a setlist
+ * onto the Studio Canvas (either left-to-right, top-to-bottom, or 2-column grid), complete with
+ * numbered song headers, optional architectural frames, flow arrows, and per-song grouping.
+ */
+export function buildStructuredSetlistLayers({
+  songs,
+  boardId,
+  startX,
+  startY,
+  direction,
+  startZ = 10,
+  includeFrames = true,
+  includeConnectors = true,
+  cardWidth = DEFAULT_CARD_WIDTH,
+  gapX = DEFAULT_GAP_X,
+  gapY = DEFAULT_GAP_Y,
+  setlistTitle,
+}: StructuredSetlistOptions): {
+  layers: CanvasLayer[]
+  bounds: { x: number; y: number; width: number; height: number }
+} {
+  if (songs.length === 0) {
+    return { layers: [], bounds: { x: startX, y: startY, width: 0, height: 0 } }
+  }
+
+  const batchId = `slb-${Date.now()}-${uid()}`
+  const allLayers: CanvasLayer[] = []
+  let z = startZ
+
+  // Optional crisp Setlist Title Header banner above the first song(s)
+  let contentStartY = startY
+  if (setlistTitle?.trim()) {
+    allLayers.push({
+      id: `${batchId}-header`,
+      song_id: boardId,
+      type: 'TEXT',
+      content: {
+        text: `${setlistTitle.trim()}  •  ${songs.length} ${songs.length === 1 ? 'piesă' : 'piese'}`,
+        fontSize: 14,
+        fill: '#6F6D66',
+        fontFamily: 'JetBrains Mono',
+        fontStyle: 'bold',
+      },
+      x: startX,
+      y: startY,
+      rotation: 0,
+      z_index: z++,
+      is_locked: false,
+    })
+    contentStartY = startY + 34
+  }
+
+  // Step 1: Build raw layers for each song at origin (0, 0) so we measure EXACT pixel bounds
+  const builtSongs = songs.map((song, idx) => {
+    const orderPrefix = String(idx + 1).padStart(2, '0')
+    const numberedTitle = `${orderPrefix}  ${song.title || `Piesa ${idx + 1}`}`
+    const rawLayers = buildBoardSongDropLayers(
+      {
+        ...song,
+        title: numberedTitle,
+      },
+      boardId,
+      0,
+      0,
+      1
+    )
+    const span = measureLayersVerticalSpan(rawLayers, 0)
+    const measuredW = Math.max(cardWidth, Math.min(680, Math.ceil(span.maxX + DEFAULT_CARD_PAD_X * 2)))
+    const measuredH = Math.max(
+      176,
+      Math.ceil(span.maxY - Math.min(0, span.minY) + DEFAULT_CARD_PAD_TOP + DEFAULT_CARD_PAD_BOTTOM)
+    )
+    return {
+      song,
+      idx,
+      rawLayers,
+      width: measuredW,
+      height: measuredH,
+    }
+  })
+
+  // Use a clean uniform card width across the entire setlist for razor-sharp visual alignment
+  const uniformWidth = Math.max(cardWidth, ...builtSongs.map((b) => b.width))
+
+  // Step 2: Position each song card geometrically according to chosen direction
+  const placements: { x: number; y: number; width: number; height: number; idx: number }[] = []
+
+  if (direction === 'horizontal') {
+    let curX = startX
+    for (const item of builtSongs) {
+      placements.push({ x: curX, y: contentStartY, width: uniformWidth, height: item.height, idx: item.idx })
+      curX += uniformWidth + gapX
+    }
+  } else if (direction === 'vertical') {
+    let curY = contentStartY
+    for (const item of builtSongs) {
+      placements.push({ x: startX, y: curY, width: uniformWidth, height: item.height, idx: item.idx })
+      curY += item.height + gapY
+    }
+  } else {
+    const cols = 2
+    let curY = contentStartY
+    for (let i = 0; i < builtSongs.length; i += cols) {
+      const rowSlice = builtSongs.slice(i, i + cols)
+      const rowMaxH = Math.max(...rowSlice.map((s) => s.height))
+      rowSlice.forEach((item, colIdx) => {
+        placements.push({
+          x: startX + colIdx * (uniformWidth + gapX),
+          y: curY,
+          width: uniformWidth,
+          height: rowMaxH,
+          idx: item.idx,
+        })
+      })
+      curY += rowMaxH + gapY
+    }
+  }
+
+  // Step 3: Emit frames (lowest z per card), content layers (grouped per song), and subtle flow arrows
+  for (let i = 0; i < builtSongs.length; i++) {
+    const item = builtSongs[i]
+    const box = placements[i]
+    const songGroupId = `${batchId}-song-${i}`
+
+    if (includeFrames) {
+      allLayers.push({
+        id: `${batchId}-frame-${i}`,
+        song_id: boardId,
+        type: 'SHAPE',
+        content: {
+          shapeType: 'rect',
+          stroke: '#D6D3C9',
+          strokeDark: '#363632',
+          strokeWidth: 1.5,
+          fill: 'rgba(253, 252, 250, 0.92)',
+          fillDark: 'rgba(30, 30, 27, 0.88)',
+          cornerRadius: 20,
+          isSongCard: true,
+        },
+        x: box.x,
+        y: box.y,
+        width: box.width,
+        height: box.height,
+        rotation: 0,
+        z_index: z++,
+        is_locked: false,
+        groupId: songGroupId,
+      })
+    }
+
+    const offsetX = box.x + (includeFrames ? DEFAULT_CARD_PAD_X : 0)
+    const offsetY = box.y + (includeFrames ? DEFAULT_CARD_PAD_TOP : 0)
+
+    for (const l of item.rawLayers) {
+      allLayers.push({
+        ...l,
+        id: `${batchId}-s${i}-${l.id}`,
+        song_id: boardId,
+        x: Math.round(l.x + offsetX),
+        y: Math.round(l.y + offsetY),
+        z_index: z++,
+        groupId: songGroupId,
+      })
+    }
+  }
+
+  // Step 4: Clean geometric flow connectors between sequential songs
+  if (includeConnectors && placements.length > 1) {
+    for (let i = 0; i < placements.length - 1; i++) {
+      const a = placements[i]
+      const b = placements[i + 1]
+
+      if (direction === 'horizontal') {
+        const arrowStartX = a.x + a.width + 14
+        const arrowLen = Math.max(24, b.x - arrowStartX - 14)
+        const arrowY = a.y + 42
+        allLayers.push({
+          id: `${batchId}-arrow-${i}`,
+          song_id: boardId,
+          type: 'SHAPE',
+          content: {
+            shapeType: 'arrow',
+            stroke: '#8BA5BE',
+            strokeDark: '#8BA5BE',
+            strokeWidth: 2,
+            fill: '#8BA5BE',
+          },
+          x: Math.round(arrowStartX),
+          y: Math.round(arrowY),
+          width: Math.round(arrowLen),
+          height: 0,
+          rotation: 0,
+          z_index: z++,
+          is_locked: false,
+        })
+      } else if (direction === 'vertical') {
+        const arrowX = a.x + a.width / 2
+        const arrowStartY = a.y + a.height + 12
+        const arrowLen = Math.max(20, b.y - arrowStartY - 12)
+        allLayers.push({
+          id: `${batchId}-arrow-${i}`,
+          song_id: boardId,
+          type: 'SHAPE',
+          content: {
+            shapeType: 'arrow',
+            stroke: '#8BA5BE',
+            strokeDark: '#8BA5BE',
+            strokeWidth: 2,
+            fill: '#8BA5BE',
+          },
+          x: Math.round(arrowX),
+          y: Math.round(arrowStartY),
+          width: 0,
+          height: Math.round(arrowLen),
+          rotation: 0,
+          z_index: z++,
+          is_locked: false,
+        })
+      } else if (i % 2 === 0 && a.y === b.y) {
+        // Horizontal connector within each 2-column row
+        const arrowStartX = a.x + a.width + 14
+        const arrowLen = Math.max(24, b.x - arrowStartX - 14)
+        const arrowY = a.y + 42
+        allLayers.push({
+          id: `${batchId}-arrow-${i}`,
+          song_id: boardId,
+          type: 'SHAPE',
+          content: {
+            shapeType: 'arrow',
+            stroke: '#8BA5BE',
+            strokeDark: '#8BA5BE',
+            strokeWidth: 2,
+            fill: '#8BA5BE',
+          },
+          x: Math.round(arrowStartX),
+          y: Math.round(arrowY),
+          width: Math.round(arrowLen),
+          height: 0,
+          rotation: 0,
+          z_index: z++,
+          is_locked: false,
+        })
+      }
+    }
+  }
+
+  const totalRight = Math.max(...placements.map((p) => p.x + p.width))
+  const totalBottom = Math.max(...placements.map((p) => p.y + p.height))
+
+  return {
+    layers: allLayers,
+    bounds: {
+      x: startX,
+      y: startY,
+      width: totalRight - startX,
+      height: totalBottom - startY,
+    },
+  }
 }
