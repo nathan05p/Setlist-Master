@@ -12,6 +12,7 @@
     "upload": "opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "test": "vitest run",
+    "e2e": "playwright test",
     "lint:count": "eslint --no-eslintrc -c .eslintrc.json --ext .ts,.tsx src"
   },
   "dependencies": {
@@ -39,6 +40,7 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^20",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
