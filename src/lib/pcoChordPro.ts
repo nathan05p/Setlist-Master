@@ -40,6 +40,10 @@ const SECTION_MAP: Record<string, string> = {
 const CHORD_TOKEN_RE =
   /^[A-G][#b]?(?:maj|min|m|dim|aug|sus|add)?[0-9]*(?:(?:add|sus|maj|min|dim|aug|#|\+|b|-)[0-9]*)*(?:\/[A-G][#b]?)?$/
 
+export function isChordToken(token: string): boolean {
+  return CHORD_TOKEN_RE.test(token)
+}
+
 /**
  * Normalizes a section header line like `[Strofa 1]` or `Refren:` into Planning Center's
  * native Chord Chart section format (e.g. `Verse 1`, `Chorus`, `Bridge`).
