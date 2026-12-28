@@ -18,4 +18,10 @@ describe('pairDrawnSongs', () => {
     expect([...byItem].map(([id, d]) => [id, d.key])).toEqual([['r1', 'k1']])
     expect(extras).toEqual([])
   })
+  it('pairs by song alone when the titles differ', () => {
+    const { byItem, extras } = pairDrawnSongs(
+      [{ key: 'k1', title: 'Oceans (live)', songId: 's1' }], [{ itemId: 'r1', songId: 's1', title: 'Oceans' }])
+    expect(byItem.get('r1')?.key).toBe('k1')
+    expect(extras).toEqual([])
+  })
 })
