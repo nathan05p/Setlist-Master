@@ -126,47 +126,82 @@ const progressionLine = (progression: string | null) =>
 
 const comparable = (text: string) => `\n${text.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim()}\n`.toLowerCase()
 
-/** Builds one chart from the old `lyrics` and `structure` fields */
+const chordsOf = (text: string) =>
+  chartSections(text).flatMap((s) => s.chords.filter(looksLikeChord))
+
+const plainWords = (text: string) =>
+  text
+    .split('\n')
+    .filter((line) => !isChordRow(line) && !headingName(line))
+    .join('\n')
+    .replace(/\[[^\]]*\]/g, '')
+
+const includesRun = (chords: string[], run: string[]) =>
+  chords.some((_, i) => run.every((chord, j) => chords[i + j] === chord))
+
+/**
+ * Builds one chart from the old `lyrics` and `structure` fields.
+ * A section of the lyrics that already has chords is never changed.
+ */
 export function composeChart(lyrics: string | null, structure: OldSection[] | null): string {
   const words = (lyrics ?? '').replace(/\r\n/g, '\n').trim()
-  if (chartSections(words).some((s) => s.chords.some(looksLikeChord))) return words
+  const sections = structure ?? []
 
   const known = comparable(words)
+  const knownPlain = comparable(plainWords(words))
   const newText = (section: OldSection) => {
-    const text = (section.lyrics ?? '').trim()
-    return text && !known.includes(comparable(text)) ? text : ''
+    const text = (section.lyrics ?? '').replace(/\r\n/g, '\n').trim()
+    const wanted = comparable(text)
+    // Text with its own chords is only "there" if the chords are there too
+    const present = known.includes(wanted) || (!chordsOf(text).length && knownPlain.includes(wanted))
+    return present ? '' : text
   }
-  const sections = structure ?? []
-  const placed = new Set<OldSection>()
-  const written = new Set<string>()
 
-  const out = words ? words.split('\n') : []
-  for (let i = 0; i < out.length; i++) {
-    const heading = headingName(out[i])
-    if (!heading) continue
-    const same = sections.filter((s) => sectionKey(s.name) === sectionKey(heading))
+  const blocks: { heading: string | null; lines: string[] }[] = [{ heading: null, lines: [] }]
+  for (const line of words ? words.split('\n') : []) {
+    if (headingName(line)) blocks.push({ heading: line, lines: [] })
+    else blocks[blocks.length - 1].lines.push(line)
+  }
+
+  const matched = new Set<OldSection>()
+  const written = new Set<string>()
+  for (const block of blocks) {
+    if (!block.heading) continue
+    const key = sectionKey(headingName(block.heading)!)
+    const same = sections.filter((s) => sectionKey(s.name) === key)
+    same.forEach((s) => matched.add(s))
+    if (chordsOf(block.lines.join('\n')).length) continue
+
     const rows = new Set(same.map((s) => progressionLine(s.progression)).filter(Boolean))
-    for (const section of same) {
-      placed.add(section)
-      const text = newText(section)
+    for (const text of same.map(newText)) {
       if (text && !written.has(text)) {
         written.add(text)
         rows.add(text)
       }
     }
-    out.splice(i + 1, 0, ...rows)
-    i += rows.size
+    block.lines.unshift(...rows)
   }
 
-  const rest = sections
-    .filter((s) => !placed.has(s))
-    // Next to existing words, a section with nothing to add would be an empty heading
-    .filter((s) => !words || progressionLine(s.progression) || newText(s))
-    .map((s) =>
-      [`[${s.name}]`, progressionLine(s.progression), newText(s).replace(/\r\n/g, '\n')]
-        .filter(Boolean)
-        .join('\n')
-    )
+  // Without headings there is no section to match, so compare the chords themselves
+  const loose = blocks.length === 1 ? chordsOf(words) : []
+  const rest: string[] = []
+  for (const section of sections) {
+    const text = newText(section)
+    let progression = ''
+    if (matched.has(section)) {
+      // Its section keeps its chords; only words found nowhere else still need a place
+      if (!text || written.has(text)) continue
+      written.add(text)
+    } else {
+      progression = progressionLine(section.progression)
+      const chords = chordsOf(progression)
+      if (!text && chords.length && includesRun(loose, chords)) progression = ''
+      // Next to existing words, a section with nothing to add would be an empty heading
+      if (words && !progression && !text) continue
+    }
+    rest.push([`[${section.name}]`, progression, text].filter(Boolean).join('\n'))
+  }
 
+  const out = blocks.flatMap((b) => (b.heading ? [b.heading, ...b.lines] : b.lines))
   return [out.join('\n'), ...rest].filter(Boolean).join('\n\n')
 }

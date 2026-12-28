@@ -44,9 +44,38 @@ describe('composeChart', () => {
     ])
     expect(chart.match(/\[G\] {3}\[D\]/g)).toHaveLength(2)
   })
-  it('leaves lyrics that already have chords as they are', () => {
-    expect(composeChart('[Verse 1]\n[G]Da', structure)).toBe('[Verse 1]\n[G]Da')
-    expect(composeChart('G   C\nDa', structure)).toBe('G   C\nDa')
+  it('leaves a section that already has chords and appends the missing ones', () => {
+    expect(composeChart('[Verse 1]\n[G]Da', structure)).toBe(
+      '[Verse 1]\n[G]Da\n\n[Bridge]\n[Em]   |   [D]   x2\nPunte'
+    )
+  })
+  it('does not touch a chorded section', () => {
+    expect(composeChart('[Verse 1]\nG   C\nDa', [{ name: 'Verse 1', progression: 'Am F', lyrics: '' }])).toBe(
+      '[Verse 1]\nG   C\nDa'
+    )
+  })
+  it('gives an unchorded section its progression beside a chorded one', () => {
+    expect(composeChart('[Verse 1]\n[G]Da\n\n[Chorus]\nNu', [{ name: 'Chorus', progression: 'D', lyrics: null }])).toBe(
+      '[Verse 1]\n[G]Da\n\n[Chorus]\n[D]\nNu'
+    )
+  })
+  it('judges each of two headings with the same name on its own', () => {
+    expect(composeChart('[Chorus]\n[G]unu\n\n[Chorus]\ndoi', [{ name: 'Chorus', progression: 'D', lyrics: null }])).toBe(
+      '[Chorus]\n[G]unu\n\n[Chorus]\n[D]\ndoi'
+    )
+  })
+  it('keeps new structure text of a chorded section without changing the section', () => {
+    expect(composeChart('[Verse 1]\n[G]Da', [{ name: 'Verse 1', progression: 'Am', lyrics: 'Alt vers' }])).toBe(
+      '[Verse 1]\n[G]Da\n\n[Verse 1]\nAlt vers'
+    )
+  })
+  it('sees plain structure text inside chorded lyrics', () => {
+    expect(composeChart('[Verse 1]\nG\nDoam[C]ne', [{ name: 'Verse 1', progression: '', lyrics: 'Doamne' }])).toBe(
+      '[Verse 1]\nG\nDoam[C]ne'
+    )
+  })
+  it('adds only what chorded lyrics without headings do not have yet', () => {
+    expect(composeChart('G   C\nDa', structure)).toBe('G   C\nDa\n\n[Bridge]\n[Em]   |   [D]   x2\nPunte')
   })
   it('works from the structure alone, and from nothing', () => {
     expect(composeChart(null, [structure[0]])).toBe('[Verse 1]\n[G]   [C]')
