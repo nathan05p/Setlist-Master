@@ -1,0 +1,134 @@
+import { expect, test } from '@playwright/test'
+import { OLD_USER, openAs } from './support'
+
+test('every place has an address and Back works', async ({ page }) => {
+  await openAs(page, OLD_USER, '/')
+  await expect(page).toHaveURL(/\/acasa$/)
+  await page.getByRole('button', { name: /Duminică, 3 aug/ }).first().click()
+  await expect(page).toHaveURL(/\/program\?id=sl1/)
+  await page.getByRole('link', { name: 'Acasă' }).click()
+  await page.getByRole('link', { name: 'Piese' }).click()
+  await expect(page).toHaveURL(/\/piese$/)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/acasa$/)
+})
+
+for (const [from, to] of [
+  ['/setlists', '/acasa'],
+  ['/songs', '/piese'],
+  ['/settings', '/mai-multe?sectiune=setari'],
+])
+  test(`${from} goes to ${to}`, async ({ page }) => {
+    await openAs(page, OLD_USER, from)
+    await expect(page).toHaveURL(to)
+  })
+
+test('the menu has three places and no Mesaje', async ({ page }) => {
+  await openAs(page, OLD_USER, '/acasa')
+  await expect(
+    page.getByRole('navigation', { name: 'Meniu principal' }).getByRole('link')
+  ).toHaveText(['Acasă', 'Piese', 'Mai multe'])
+  await expect(page.getByText('Mesaje')).toHaveCount(0)
+})
+
+test('the click generator opens outside the board', async ({ page }) => {
+  await openAs(page, OLD_USER, '/mai-multe?sectiune=click')
+  await expect(page.getByRole('dialog', { name: /click/i })).toBeVisible()
+  await page.getByRole('button', { name: 'Închide generatorul de click' }).click()
+  await expect(page).toHaveURL('/mai-multe')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('a visitor without a session gets the landing page', async ({ page }) => {
+  await page.goto('/acasa')
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('dialog')).toBeVisible()
+})
+
+test('signing in leads from the landing page to Acasă, signing out leads back', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Creează cont', exact: true }).click()
+  await page.getByRole('button', { name: 'Continuă ca invitat' }).click()
+  await expect(page).toHaveURL('/acasa')
+  await page.getByRole('link', { name: 'Mai multe' }).click()
+  await page.getByRole('button', { name: 'Deconectare' }).click()
+  await expect(page).toHaveURL('/')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('Live opens from its address, survives a reload and returns to the board', async ({ page }) => {
+  await openAs(page, OLD_USER, '/program?id=sl1&view=live')
+  const leave = page.getByRole('button', { name: 'Ieși din Live' })
+  await expect(leave).toBeVisible()
+  await expect(page.getByText('Oceans').first()).toBeVisible()
+  await page.reload()
+  await expect(leave).toBeVisible()
+  await leave.click()
+  await expect(page).toHaveURL('/program?id=sl1&view=tabla')
+  await expect(page.getByRole('heading', { level: 1, name: 'Duminică, 3 aug' })).toBeVisible()
+})
+
+test('after Live, Back goes where the board was opened from', async ({ page }) => {
+  await openAs(page, OLD_USER, '/acasa')
+  await page.getByRole('button', { name: /Duminică, 3 aug/ }).first().click()
+  await page.getByRole('link', { name: 'Live' }).click()
+  await expect(page).toHaveURL('/program?id=sl1&view=live')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('link', { name: 'Live' })).toBeVisible()
+  await expect(page).toHaveURL('/program?id=sl1&view=tabla')
+  await page.goBack()
+  await expect(page).toHaveURL('/acasa')
+})
+
+test('the address decides which program is open, not the last session', async ({ page }) => {
+  await openAs(page, OLD_USER, '/program?id=sl1')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Duminică, 3 aug')
+  await page.goto('/program?id=b1&view=tabla')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Repetiție joi')
+  await page.reload()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Repetiție joi')
+})
+
+for (const [path, message] of [
+  ['/program', 'Niciun program ales'],
+  ['/program?id=nu-exista', 'Programul nu mai există'],
+  ['/program?id=nu-exista&view=live', 'Programul nu mai există'],
+])
+  test(`${path} says so and leads to Acasă`, async ({ page }) => {
+    await openAs(page, OLD_USER, path)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(message)
+    await page.getByRole('link', { name: 'Acasă' }).click()
+    await expect(page).toHaveURL('/acasa')
+  })
+
+test('a song has an address, and a missing one says so', async ({ page }) => {
+  await openAs(page, OLD_USER, '/piesa?id=s2')
+  await expect(page.getByRole('heading', { name: 'Mărețul Har' })).toBeVisible()
+  await page.goto('/piesa?id=nu-exista')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Piesa nu mai există')
+})
+
+test('the song sheet opens from the row menu on the board', async ({ page }) => {
+  await openAs(page, OLD_USER, '/program?id=b1')
+  await page.getByRole('button', { name: 'Opțiuni pentru Cât de Mare Ești' }).click()
+  await page.getByRole('menuitem', { name: 'Vezi foaia' }).click()
+  await expect(page.getByLabel('Versurile piesei')).toHaveValue(/Stele multe s-au aprins/)
+})
+
+test('a new program opens on its board', async ({ page }) => {
+  await openAs(page, OLD_USER, '/acasa')
+  await page.getByRole('button', { name: 'Program nou' }).click()
+  await page.getByLabel('Numele programului').fill('Vineri seara')
+  await page.getByRole('button', { name: 'Creează programul' }).click()
+  await expect(page).toHaveURL(/\/program\?id=.+&view=tabla$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vineri seara')
+  await page.getByRole('link', { name: 'Acasă' }).click()
+  await expect(page.getByRole('button', { name: /^Nicio piesă încă Vineri seara/ })).toBeVisible()
+})
+
+test('a song opens the program it belongs to', async ({ page }) => {
+  await openAs(page, OLD_USER, '/piese')
+  await page.getByRole('button', { name: /Cât de Mare Ești/ }).click()
+  await page.getByRole('button', { name: 'Pe tablă' }).click()
+  await expect(page).toHaveURL('/program?id=sl2&view=tabla')
+})

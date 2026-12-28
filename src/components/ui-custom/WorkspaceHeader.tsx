@@ -2,22 +2,18 @@
 
 import React, { useState } from 'react'
 import dynamic from 'next/dynamic'
-import { usePathname } from 'next/navigation'
+import Link from 'next/link'
 import {
-  Folder,
+  ChevronLeft,
   Minus,
+  Play,
   Plus,
   Undo2,
   Redo2,
   Download,
-  PanelLeft,
   PanelRight,
-  ChevronRight,
   Share2,
   MoreVertical,
-  Music,
-  Radio,
-  Pencil,
   Volume2,
   Timer,
   Mic,
@@ -28,7 +24,6 @@ import {
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
-import { SegmentedControl } from '@/components/ui-custom/SegmentedControl'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -47,23 +42,19 @@ import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
 import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
 import { useProfileStore } from '@/store/useProfileStore'
 import { usePcoStore } from '@/store/usePcoStore'
-import { useIsMobile } from '@/hooks/use-mobile'
+import { HOME_HREF } from '@/features/shell/routes'
 
 const ExportPdfDialog = dynamic(() => import('@/components/export/ExportPdfDialog'), { ssr: false })
 
-export function WorkspaceHeader() {
+interface WorkspaceHeaderProps {
+  liveHref: string
+}
+
+export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
   const {
-    currentView,
-    hasEnteredStudio,
-    forceDesktopCanvas,
-    mode,
-    setMode,
-    isLeftPanelOpen,
-    toggleLeftPanel,
     isRightPanelOpen,
     toggleRightPanel,
     autosaveStatus,
-    showWelcome,
     isAiStudioOpen,
     setAiStudioOpen,
     isSoundPaletteOpen,
@@ -76,7 +67,7 @@ export function WorkspaceHeader() {
   const { stageScale, setStageConfig, resetView } = useCanvasStore()
   const { undo, redo, canUndo, canRedo } = useBoardHistory()
   const { updateBoardDetails, updateSetlistDetails } = useLibraryStore()
-  const { board, setlist, song, title, details } = useBoardProgram()
+  const { board, setlist, title, details } = useBoardProgram()
 
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
@@ -87,18 +78,11 @@ export function WorkspaceHeader() {
   const { serverConnected, appId, appSecret } = usePcoStore()
   const isPcoConnected = serverConnected || !!(appId && appSecret)
   const { name: profileName, role: profileRole } = useProfileStore()
-  const isMobile = useIsMobile()
-  const isSharedView = usePathname().replace(/\/$/, '') === '/s'
-
-  if (isSharedView || currentView !== 'canvas' || mode === 'LIVE' || !hasEnteredStudio || (isMobile && !forceDesktopCanvas)) {
-    return null
-  }
 
   const zoomOut = () => setStageConfig({ scale: Math.max(0.25, stageScale - 0.1) })
   const zoomIn = () => setStageConfig({ scale: Math.min(3, stageScale + 0.1) })
   const zoomPercent = Math.round(stageScale * 100)
 
-  const parentName = board ? 'Table' : 'Programe'
   const setDetails = (value: string) => {
     if (board) updateBoardDetails(board.id, value)
     else if (setlist) updateSetlistDetails(setlist.id, value)
@@ -109,119 +93,40 @@ export function WorkspaceHeader() {
       className="flex flex-col w-full bg-[#FDFCFA]/95 backdrop-blur-xl border-b border-[#DFDDD5] z-30 flex-shrink-0"
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
-      {/* Row 1: Utility & Breadcrumb Bar */}
-      <div className="flex items-center justify-between gap-2 px-3 sm:px-4 h-12 border-b border-[#EAE8E1] overflow-hidden">
-        <div className="flex items-center gap-2 text-sm min-w-0 flex-1 overflow-hidden">
-          <button
-            onClick={toggleLeftPanel}
-            className={cn(
-              'p-2 rounded-xl transition-all active:scale-95 flex-shrink-0',
-              isLeftPanelOpen
-                ? 'bg-[#ECE9E2] text-[#1F1F1D]'
-                : 'text-[#706E67] hover:bg-[#F0EDE6] hover:text-[#1A1A18]'
-            )}
-            title="Arată/Ascunde panoul din stânga"
-          >
-            <PanelLeft className="w-4 h-4" />
-          </button>
+      {/* Row 1: Way back, title and Live */}
+      <div className="flex h-[60px] items-center justify-between gap-2 border-b border-[#EAE8E1] px-2 sm:gap-3 sm:px-4">
+        <Link
+          href={HOME_HREF}
+          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl pl-1.5 pr-3 text-[14px] font-bold text-[#354659] transition-colors hover:bg-[#F0EDE6]"
+        >
+          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
+          Acasă
+        </Link>
 
-          {/* Brand Emblem */}
-          <button
-            onClick={showWelcome}
-            className="flex items-center gap-2 px-1.5 sm:px-2 py-1 rounded-xl hover:bg-[#F0EDE6] transition-colors group flex-shrink-0"
-            title="Înapoi la ecranul de bun venit"
-          >
-            <span className="w-6 h-6 rounded-lg bg-[#1F1F1D] text-[#FAF9F6] flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform">
-              <Music className="w-3.5 h-3.5" />
-            </span>
-            <span className="font-extrabold text-xs tracking-tight text-[#1A1A18] hidden lg:inline">
-              SetlistMaster
-            </span>
-          </button>
-
-          <div className="h-4 w-px bg-[#DFDDD5] hidden sm:block flex-shrink-0" />
-
-          {/* Breadcrumb */}
-          <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#706E67] min-w-0 overflow-hidden whitespace-nowrap">
-            <Folder className="w-3.5 h-3.5 text-[#5C5A54] hidden md:block flex-shrink-0" />
-            <span className="hidden md:inline flex-shrink-0">{parentName}</span>
-            <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8] hidden md:block flex-shrink-0" />
-            <span className="text-[#1A1A18] truncate max-w-[140px] lg:max-w-none">{title}</span>
-            {song && !board && (
-              <>
-                <ChevronRight className="w-3.5 h-3.5 text-[#B5B2A8] hidden lg:block flex-shrink-0" />
-                <span className="hidden lg:inline text-[#354659] font-bold truncate max-w-[200px]">
-                  {song.title}
-                </span>
-              </>
-            )}
-          </div>
+        <div className="flex min-w-0 flex-1 flex-col justify-center">
+          <h1 className="truncate text-[17px] font-extrabold leading-tight tracking-tight text-[#1A1A18] sm:text-lg">
+            {title}
+          </h1>
+          {(board || setlist) && (
+            <Input
+              aria-label="Detalii despre program"
+              value={details}
+              onChange={(e) => setDetails(e.target.value)}
+              placeholder="Adaugă detalii"
+              className="-ml-2 hidden h-6 w-full max-w-[420px] rounded-lg border-transparent bg-transparent px-2 text-[13px] text-ellipsis text-[#5C5A54] shadow-none transition-colors placeholder:text-[#706E67] hover:border-[#DFDDD5] focus:border-[#354659] focus:bg-white sm:block"
+            />
+          )}
         </div>
 
         {/* Right Utility Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
-          {/* Zoom Pill */}
-          <div className="flex items-center bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
-            <button
-              onClick={zoomOut}
-              className="p-1.5 hover:bg-white rounded-lg transition-colors text-[#706E67] hover:text-[#1A1A18]"
-              title="Micșorează"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={resetView}
-              className="w-11 text-center font-mono font-bold text-[#1A1A18] hover:text-[#354659] text-[12px]"
-              title="Click pentru reset 100%"
-            >
-              {zoomPercent}%
-            </button>
-            <button
-              onClick={zoomIn}
-              className="p-1.5 hover:bg-white rounded-lg transition-colors text-[#706E67] hover:text-[#1A1A18]"
-              title="Mărește"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          {/* Undo / Redo */}
-          <div className="hidden lg:flex items-center gap-0.5 bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
-            <button
-              onClick={undo}
-              disabled={!canUndo}
-              className={cn(
-                'p-1.5 rounded-lg transition-all',
-                !canUndo
-                  ? 'opacity-30 cursor-not-allowed'
-                  : 'hover:bg-white text-[#4A4944] hover:text-[#1A1A18] active:scale-95'
-              )}
-              title="Anulează (Ctrl+Z)"
-            >
-              <Undo2 className="w-3.5 h-3.5" />
-            </button>
-            <button
-              onClick={redo}
-              disabled={!canRedo}
-              className={cn(
-                'p-1.5 rounded-lg transition-all',
-                !canRedo
-                  ? 'opacity-30 cursor-not-allowed'
-                  : 'hover:bg-white text-[#4A4944] hover:text-[#1A1A18] active:scale-95'
-              )}
-              title="Refă (Ctrl+Y)"
-            >
-              <Redo2 className="w-3.5 h-3.5" />
-            </button>
-          </div>
-
           {/* Reflects real writes to this browser's storage */}
           <div
             role="status"
             title={
               autosaveStatus === 'error'
                 ? 'Browserul nu mai poate salva modificările'
-                : 'Tabla se salvează automat în acest browser'
+                : 'Programul se salvează automat în acest browser'
             }
             className={cn(
               'hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold',
@@ -251,19 +156,13 @@ export function WorkspaceHeader() {
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#556654] border-[1.5px] border-[#FDFCFA]" />
           </button>
 
-          {/* Toggle Right Panel */}
-          <button
-            onClick={toggleRightPanel}
-            className={cn(
-              'p-2 rounded-xl transition-all active:scale-95',
-              isRightPanelOpen
-                ? 'bg-[#ECE9E2] text-[#1F1F1D]'
-                : 'text-[#706E67] hover:bg-[#F0EDE6] hover:text-[#1A1A18]'
-            )}
-            title="Arată/Ascunde panoul din dreapta"
+          <Link
+            href={liveHref}
+            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1F1F1D] px-4 text-[14px] font-bold text-[#FAF9F6] transition-colors hover:bg-[#354659]"
           >
-            <PanelRight className="w-4 h-4" />
-          </button>
+            <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
+            Live
+          </Link>
         </div>
       </div>
 
@@ -287,27 +186,63 @@ export function WorkspaceHeader() {
         onOpenChange={setIsPcoChordUploadOpen}
       />
 
-      {/* Row 2: Mode, Active Board Title & Primary Export Actions */}
-      <div className="flex items-center px-3 sm:px-4 h-16 gap-2 sm:gap-3 overflow-hidden">
-        <div className="flex-1 flex items-center gap-2">
-          <SegmentedControl
-            options={[
-              {
-                label: 'Edit',
-                value: 'EDIT',
-                icon: <Pencil className="w-3.5 h-3.5" />,
-                activeClass: 'bg-white text-[#1A1A18] shadow-sm ring-1 ring-[#1A1A18]/10',
-              },
-              {
-                label: 'Live',
-                value: 'LIVE',
-                icon: <Radio className="w-3.5 h-3.5 text-[#B84A39]" />,
-                activeClass: 'bg-[#1F1F1D] text-[#FAF9F6] shadow-sm',
-              },
-            ]}
-            value={mode}
-            onChange={(val) => setMode(val as 'EDIT' | 'LIVE')}
-          />
+      {/* Row 2: Board tools, sharing and export */}
+      <div className="flex h-14 items-center gap-2 px-2 sm:gap-3 sm:px-4">
+        <div className="flex flex-1 items-center gap-2">
+          {/* Zoom Pill */}
+          <div className="flex items-center bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
+            <button
+              onClick={zoomOut}
+              className="p-1.5 hover:bg-white rounded-lg transition-colors text-[#706E67] hover:text-[#1A1A18]"
+              title="Micșorează"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={resetView}
+              className="w-11 text-center font-mono font-bold text-[#1A1A18] hover:text-[#354659] text-[12px]"
+              title="Click pentru reset 100%"
+            >
+              {zoomPercent}%
+            </button>
+            <button
+              onClick={zoomIn}
+              className="p-1.5 hover:bg-white rounded-lg transition-colors text-[#706E67] hover:text-[#1A1A18]"
+              title="Mărește"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          {/* Undo / Redo */}
+          <div className="flex items-center gap-0.5 bg-[#F0EDE6] rounded-xl p-0.5 border border-[#DFDDD5]">
+            <button
+              onClick={undo}
+              disabled={!canUndo}
+              className={cn(
+                'p-1.5 rounded-lg transition-all',
+                !canUndo
+                  ? 'opacity-30 cursor-not-allowed'
+                  : 'hover:bg-white text-[#4A4944] hover:text-[#1A1A18] active:scale-95'
+              )}
+              title="Anulează (Ctrl+Z)"
+            >
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={redo}
+              disabled={!canRedo}
+              className={cn(
+                'p-1.5 rounded-lg transition-all',
+                !canRedo
+                  ? 'opacity-30 cursor-not-allowed'
+                  : 'hover:bg-white text-[#4A4944] hover:text-[#1A1A18] active:scale-95'
+              )}
+              title="Refă (Ctrl+Y)"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
           {/* Studio Tools Bar: Ascultă, Click, Audio, AI, PCO */}
           <div className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-[#F0EDE6] border border-[#DFDDD5]">
@@ -391,25 +326,8 @@ export function WorkspaceHeader() {
           </div>
         </div>
 
-        {/* Center Title & Editable Subtitle */}
-        <div className="flex flex-col items-center justify-center min-w-0 shrink">
-          <h1 className="text-base sm:text-lg lg:text-xl font-extrabold font-heading text-[#1A1A18] tracking-tight truncate max-w-[200px] sm:max-w-[260px] lg:max-w-[340px]">
-            {title}
-          </h1>
-
-          {(board || setlist) && (
-            <Input
-              aria-label="Detalii despre program"
-              value={details}
-              onChange={(e) => setDetails(e.target.value)}
-              placeholder="Adaugă detalii"
-              className="hidden sm:block h-6 w-[200px] xl:w-[300px] text-xs font-medium text-center text-ellipsis text-[#5C5A54] placeholder:text-[#706E67] bg-transparent border-transparent hover:border-[#DFDDD5] focus:border-[#354659] focus:bg-white shadow-none px-2 rounded-lg transition-colors"
-            />
-          )}
-        </div>
-
         {/* Right Actions: Share + Export PDF */}
-        <div className="flex-1 flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-2">
           <div className="hidden sm:flex items-center gap-2">
             <Button
               variant="secondary"
@@ -420,8 +338,9 @@ export function WorkspaceHeader() {
               Partajează
             </Button>
             <Button
+              variant="secondary"
               onClick={() => setIsExportOpen(true)}
-              className="h-10 rounded-xl px-4 font-bold text-[13px] bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6]"
+              className="h-10 rounded-xl px-4 font-bold text-[13px] bg-[#F0EDE6] hover:bg-[#E5E2DA] text-[#1A1A18] border border-[#DFDDD5]"
             >
               <Download />
               Export PDF
@@ -432,7 +351,12 @@ export function WorkspaceHeader() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
-                  <Button variant="secondary" size="icon" className="h-9 w-9 rounded-xl bg-[#ECE9E2]">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    aria-label="Mai multe unelte"
+                    className="h-11 w-11 rounded-xl bg-[#ECE9E2]"
+                  >
                     <MoreVertical className="w-4 h-4" />
                   </Button>
                 }
@@ -489,6 +413,21 @@ export function WorkspaceHeader() {
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
+          {/* Toggle Right Panel */}
+          <button
+            onClick={toggleRightPanel}
+            aria-label="Panoul de aranjare și straturi"
+            aria-pressed={isRightPanelOpen}
+            className={cn(
+              'p-2 rounded-xl transition-all active:scale-95',
+              isRightPanelOpen
+                ? 'bg-[#ECE9E2] text-[#1F1F1D]'
+                : 'text-[#706E67] hover:bg-[#F0EDE6] hover:text-[#1A1A18]'
+            )}
+            title="Arată/Ascunde panoul din dreapta"
+          >
+            <PanelRight className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </header>

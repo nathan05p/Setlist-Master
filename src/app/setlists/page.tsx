@@ -1,5 +1,6 @@
-import { HubRoute } from '@/components/ui-custom/HubRoute'
+import { redirect } from 'next/navigation'
+import { HOME_HREF } from '@/features/shell/routes'
 
 export default function SetlistsPage() {
-  return <HubRoute tab="boards" />
+  redirect(HOME_HREF)
 }

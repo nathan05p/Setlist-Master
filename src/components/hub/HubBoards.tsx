@@ -12,11 +12,10 @@ import { useLibraryStore } from '@/store/useLibraryStore'
 interface HubBoardsProps {
   userName: string
   onCreate: () => void
-  onOpenBoard: (id: string) => void
-  onOpenSetlist: (id: string) => void
+  onOpen: (id: string) => void
 }
 
-export function HubBoards({ userName, onCreate, onOpenBoard, onOpenSetlist }: HubBoardsProps) {
+export function HubBoards({ userName, onCreate, onOpen }: HubBoardsProps) {
   const { boards, folders } = useLibraryStore()
 
   return (
@@ -31,7 +30,7 @@ export function HubBoards({ userName, onCreate, onOpenBoard, onOpenSetlist }: Hu
           className="inline-flex h-11 items-center gap-2 self-start rounded-full bg-[#1F1F1D] px-5 text-[14px] font-bold text-[#FAF9F6] transition-colors hover:bg-[#354659]"
         >
           <Plus aria-hidden="true" className="h-4 w-4" />
-          Tablă nouă
+          Program nou
         </button>
       </div>
 
@@ -43,7 +42,7 @@ export function HubBoards({ userName, onCreate, onOpenBoard, onOpenSetlist }: Hu
             name={board.name}
             details={board.details}
             songIds={[]}
-            onOpen={() => onOpenBoard(board.id)}
+            onOpen={() => onOpen(board.id)}
           />
         ))}
         {folders.flatMap((folder) =>
@@ -54,7 +53,7 @@ export function HubBoards({ userName, onCreate, onOpenBoard, onOpenSetlist }: Hu
               name={sl.name}
               details={sl.details || folder.name}
               songIds={sl.songIds || []}
-              onOpen={() => onOpenSetlist(sl.id)}
+              onOpen={() => onOpen(sl.id)}
             />
           ))
         )}
@@ -89,7 +88,7 @@ function BoardCard({ id, name, details, songIds, onOpen }: BoardCardProps) {
           : 'Piesele rămân în bibliotecă. Acțiunea nu poate fi anulată.',
       onConfirm: () => {
         deleteBoard(id)
-        showToast(`„${name}” a fost ștearsă.`)
+        showToast(`„${name}” a fost șters.`)
       },
     })
 
@@ -123,14 +122,14 @@ function BoardCard({ id, name, details, songIds, onOpen }: BoardCardProps) {
             <span className="m-auto text-center text-[14px] text-[#5C5A54]">
               {layerCount > 0
                 ? `${layerCount} ${layerCount === 1 ? 'element' : 'elemente'} pe tablă`
-                : 'Tablă goală'}
+                : 'Nicio piesă încă'}
             </span>
           )}
         </span>
         <span className="block w-full px-1 pb-1 pr-12 pt-3">
           <span className="block truncate text-[16px] font-extrabold">{name}</span>
           <span className="mt-0.5 block truncate text-[13px] text-[#6C6961]">
-            {details || 'Tablă liberă'}
+            {details || 'Program'}
           </span>
         </span>
       </button>

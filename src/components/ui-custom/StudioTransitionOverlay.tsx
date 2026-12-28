@@ -14,8 +14,7 @@ const EQ_BARS = [
 ]
 
 /**
- * Cinematic "Console Gatefold & Aperture Reveal" transition when entering
- * Studio Hub, Virtual Canvas, or Live Stage mode.
+ * Cinematic "Console Gatefold & Aperture Reveal" transition from the landing page into the app.
  */
 export function StudioTransitionOverlay() {
   const studioTransition = useWorkspaceStore((s) => s.studioTransition)
@@ -55,7 +54,6 @@ export function StudioTransitionOverlay() {
   if (!studioTransition) return null
 
   const isOpening = phase === 'opening'
-  const isBrass = studioTransition.accent === 'brass'
 
   return (
     <div
@@ -108,27 +106,21 @@ export function StudioTransitionOverlay() {
           isOpening ? 'opacity-0' : 'opacity-100'
         )}
         style={{
-          background: isBrass
-            ? 'radial-gradient(ellipse at center, rgba(142,115,52,0.34) 0%, rgba(53,70,89,0.14) 55%, transparent 78%)'
-            : 'radial-gradient(ellipse at center, rgba(139,165,190,0.28) 0%, rgba(142,115,52,0.14) 55%, transparent 78%)',
+          background:
+            'radial-gradient(ellipse at center, rgba(139,165,190,0.28) 0%, rgba(142,115,52,0.14) 55%, transparent 78%)',
         }}
       />
 
       {/* Expanding Concentric Acoustic Pulse Ring */}
       <div
-        className={cn(
-          'sl-studio-ring pointer-events-none absolute left-1/2 top-1/2 w-[360px] h-[360px] rounded-full border',
-          isBrass ? 'border-[#D9CCA8]/30' : 'border-[#8BA5BE]/30'
-        )}
+        className="sl-studio-ring pointer-events-none absolute left-1/2 top-1/2 w-[360px] h-[360px] rounded-full border border-[#8BA5BE]/30"
       />
 
       {/* Center Bus Hairline Seam Pulse on Reveal */}
       <div
         className={cn(
           'pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 h-px opacity-0',
-          isBrass
-            ? 'bg-gradient-to-r from-transparent via-[#D9CCA8]/90 to-transparent'
-            : 'bg-gradient-to-r from-transparent via-[#8BA5BE]/90 to-transparent',
+          'bg-gradient-to-r from-transparent via-[#8BA5BE]/90 to-transparent',
           isOpening && 'sl-seam-flash'
         )}
       />
@@ -150,9 +142,7 @@ export function StudioTransitionOverlay() {
                   'sl-eq-bar w-[3px] rounded-full',
                   bar.height,
                   idx % 2 === 0
-                    ? isBrass
-                      ? 'bg-[#D9CCA8]'
-                      : 'bg-[#8BA5BE]'
+                    ? 'bg-[#8BA5BE]'
                     : 'bg-[#FAF9F6]/80'
                 )}
                 style={{ animationDelay: bar.delay }}
@@ -162,20 +152,8 @@ export function StudioTransitionOverlay() {
         </div>
 
         <p className="text-[clamp(1.65rem,3.6vw,2.4rem)] font-extrabold tracking-[-0.04em] text-[#FAF9F6] leading-none">
-          {studioTransition.label}
+          Acasă
         </p>
-
-        <div className="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/[0.06] border border-white/10">
-          <span
-            className={cn(
-              'w-1.5 h-1.5 rounded-full animate-pulse',
-              isBrass ? 'bg-[#D9CCA8]' : 'bg-[#9BB099]'
-            )}
-          />
-          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#C8C5BA]">
-            {studioTransition.sublabel}
-          </span>
-        </div>
       </div>
     </div>
   )

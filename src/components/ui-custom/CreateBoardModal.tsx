@@ -87,7 +87,7 @@ export function CreateBoardModal({
       boardName.trim() ||
       (mode === 'pco' && selectedPlan
         ? `${selectedPlan.dates} • ${selectedPlan.serviceTypeName}`
-        : 'Tablă nouă')
+        : 'Program nou')
 
     if (!resolvedName) return
     setIsCreating(true)
@@ -141,7 +141,7 @@ export function CreateBoardModal({
       onOpenChange(false)
       onCreated?.(boardId)
     } catch (err: any) {
-      setPcoError(err?.message || 'Eroare la crearea tablei.')
+      setPcoError(err?.message || 'Programul nu a putut fi creat.')
     } finally {
       setIsCreating(false)
     }
@@ -152,19 +152,22 @@ export function CreateBoardModal({
       <DialogContent className="max-w-lg bg-[#FDFCFA] border-[#DFDDD5] rounded-[28px]">
         <DialogHeader>
           <DialogTitle className="text-lg font-extrabold text-[#1A1A18]">
-            Creează Tablă (Board) Nouă
+            Program nou
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           <div className="space-y-1.5">
-            <Label className="text-xs font-bold text-[#5C5A54]">Numele tablei</Label>
+            <Label htmlFor="program-name" className="text-xs font-bold text-[#5C5A54]">
+              Numele programului
+            </Label>
             <Input
+              id="program-name"
               autoFocus
               placeholder={
                 mode === 'pco' && selectedPlan
                   ? `${selectedPlan.dates} • ${selectedPlan.serviceTypeName}`
-                  : 'ex: Repetiție Joi • Aranjament Duminică'
+                  : 'ex: Duminică dimineața'
               }
               value={boardName}
               onChange={(e) => setBoardName(e.target.value)}
@@ -175,7 +178,7 @@ export function CreateBoardModal({
 
           <div className="space-y-2">
             <Label className="text-xs font-bold text-[#5C5A54]">
-              Ordinea pieselor pe tablă
+              Piesele din program
             </Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -191,11 +194,11 @@ export function CreateBoardModal({
                 <div className="flex items-center gap-2 mb-1">
                   <LayoutGrid className="w-4 h-4 text-[#1F1F1D]" />
                   <span className="text-xs font-extrabold text-[#1A1A18]">
-                    Tablă albă simplă
+                    Program gol
                   </span>
                 </div>
                 <p className="text-[12px] text-[#706E67] leading-snug">
-                  Începi curat și poți adăuga piese manual oricând din bara DAW.
+                  Începi fără piese și le adaugi când vrei.
                 </p>
               </button>
 
@@ -216,7 +219,7 @@ export function CreateBoardModal({
                   </span>
                 </div>
                 <p className="text-[12px] text-[#706E67] leading-snug">
-                  Adaugă automat ordinea pieselor (Key &amp; BPM) din PCO direct pe tablă.
+                  Aduce ordinea pieselor, tonalitățile și tempoul.
                 </p>
               </button>
             </div>
@@ -285,9 +288,9 @@ export function CreateBoardModal({
                 Se creează...
               </span>
             ) : mode === 'pco' ? (
-              'Creează Tablă cu Setlist PCO'
+              'Creează din Planning Center'
             ) : (
-              'Creează Tablă'
+              'Creează programul'
             )}
           </Button>
         </DialogFooter>

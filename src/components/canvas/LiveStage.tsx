@@ -263,7 +263,7 @@ export function LiveStage({
               <Music aria-hidden="true" className="mx-auto mb-3 h-9 w-9 opacity-60" />
               <h2 className="text-lg font-bold">Nu ai încă piese pe această tablă</h2>
               <p className="mt-2 text-sm opacity-80">
-                Adaugă piese în setlist sau așază versuri și acorduri pe tablă, apoi revino în Live.
+                Adaugă piese în program sau așază versuri și acorduri pe tablă, apoi revino în Live.
               </p>
               <button
                 type="button"

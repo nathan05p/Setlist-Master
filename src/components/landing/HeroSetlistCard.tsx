@@ -6,42 +6,22 @@ import {
   ChevronDown,
   Radio,
   Volume2,
-  VolumeX,
-  RefreshCw,
 } from 'lucide-react'
 import {
-  LandingSetlistOption,
+  LandingSetlist,
   LandingSetlistSong,
   playMetronomeTick,
 } from '@/lib/landingSetlist'
 import { cn } from '@/lib/utils'
 
 interface HeroSetlistCardProps {
-  options: LandingSetlistOption[]
-  selectedIdx: number
-  onSelectIdx: (idx: number) => void
-  onOpenSetlist: (option: LandingSetlistOption) => void
-  onOpenSong: (song: LandingSetlistSong, option: LandingSetlistOption) => void
-  onOpenLive: (option: LandingSetlistOption) => void
-  isSyncingPco?: boolean
-  onRefreshPco?: () => void
-  isCachedAccount: boolean
+  setlist: LandingSetlist
+  /** Every button of the card leads into the app */
+  onEnter: () => void
   animateIn?: boolean
 }
 
-export function HeroSetlistCard({
-  options,
-  selectedIdx,
-  onSelectIdx,
-  onOpenSetlist,
-  onOpenSong,
-  onOpenLive,
-  isSyncingPco = false,
-  onRefreshPco,
-  isCachedAccount,
-  animateIn = true,
-}: HeroSetlistCardProps) {
-  const activeOption = options[selectedIdx] || options[0]
+export function HeroSetlistCard({ setlist, onEnter, animateIn = true }: HeroSetlistCardProps) {
   const [expandedSongId, setExpandedSongId] = useState<string | null>(null)
   const [playingSongId, setPlayingSongId] = useState<string | null>(null)
   const [currentBeat, setCurrentBeat] = useState(0)
@@ -59,11 +39,6 @@ export function HeroSetlistCard({
   }
 
   useEffect(() => {
-    stopClick()
-    setExpandedSongId(null)
-  }, [activeOption?.id])
-
-  useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current)
     }
@@ -71,7 +46,6 @@ export function HeroSetlistCard({
 
   const toggleSongClick = (e: React.MouseEvent, song: LandingSetlistSong) => {
     e.stopPropagation()
-    if (!song.bpm) return
     if (playingSongId === song.id) {
       stopClick()
       return
@@ -108,10 +82,6 @@ export function HeroSetlistCard({
   const handleMouseLeave = () => {
     setTilt((prev) => ({ ...prev, rx: 0, ry: 0, hovering: false }))
   }
-
-  if (!activeOption) return null
-
-  const hasMultiple = options.length > 1
 
   return (
     <div
@@ -170,75 +140,30 @@ export function HeroSetlistCard({
         <div className="relative z-10 px-6 sm:px-7 pt-6 pb-4 border-b border-white/[0.09]">
           <div className="flex items-center justify-between gap-3 mb-2">
             <span className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#8BA5BE]">
-              <span
-                className={cn(
-                  'w-1.5 h-1.5 rounded-full',
-                  activeOption.source === 'pco' || isCachedAccount
-                    ? 'bg-[#9BB099]'
-                    : 'bg-[#D9CCA8]'
-                )}
-              />
-              {activeOption.sourceBadge}
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D9CCA8]" />
+              {setlist.badge}
             </span>
 
-            <div className="flex items-center gap-1.5">
-              {onRefreshPco && (
-                <button
-                  type="button"
-                  onClick={onRefreshPco}
-                  disabled={isSyncingPco}
-                  title="Sincronizează cu Planning Center"
-                  className="p-1.5 rounded-full text-[#C8C5BA] hover:text-[#FAF9F6] hover:bg-white/10 transition-colors"
-                >
-                  <RefreshCw className={cn('w-3.5 h-3.5', isSyncingPco && 'animate-spin')} />
-                </button>
-              )}
-              <span className="text-[12px] font-mono tabular-nums text-[#A5A29A]">
-                {activeOption.songs.length}{' '}
-                {activeOption.songs.length === 1 ? 'piesă' : 'piese'}
-              </span>
-            </div>
+            <span className="shrink-0 text-[12px] font-mono tabular-nums text-[#A5A29A]">
+              {setlist.songs.length} piese
+            </span>
           </div>
 
           <h2 className="text-[22px] sm:text-[24px] font-extrabold tracking-[-0.025em] text-[#FAF9F6] leading-tight">
-            {activeOption.label}
+            {setlist.label}
           </h2>
-          <p className="text-[12.5px] text-[#A5A29A] mt-1">{activeOption.subtitle}</p>
-
-          {hasMultiple && (
-            <div className="flex items-center gap-1.5 mt-4 overflow-x-auto pb-0.5">
-              {options.map((opt, idx) => {
-                const active = idx === selectedIdx
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onSelectIdx(idx)}
-                    className={cn(
-                      'shrink-0 px-3 py-1 rounded-full text-[12px] font-bold transition-all',
-                      active
-                        ? 'bg-[#FAF9F6] text-[#1F1F1D]'
-                        : 'bg-white/[0.07] text-[#C8C5BA] hover:bg-white/[0.14] hover:text-[#FAF9F6]'
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                )
-              })}
-            </div>
-          )}
+          <p className="text-[12.5px] text-[#A5A29A] mt-1">{setlist.subtitle}</p>
         </div>
 
         {/* Song Rows */}
         <ul
-          key={activeOption.id}
           className="relative z-10 divide-y divide-white/[0.07]"
           aria-label="Ordinea pieselor din program"
         >
-          {activeOption.songs.map((song, idx) => {
+          {setlist.songs.map((song, idx) => {
             const isExpanded = expandedSongId === song.id
             const isPlaying = playingSongId === song.id
-            const pulseDuration = song.bpm ? `${Math.max(0.32, 60 / song.bpm).toFixed(3)}s` : '1s'
+            const pulseDuration = `${Math.max(0.32, 60 / song.bpm).toFixed(3)}s`
             const beatsTotal = parseInt((song.meter || '4/4').split('/')[0], 10) || 4
 
             return (
@@ -270,12 +195,7 @@ export function HeroSetlistCard({
                       <p className="text-[14.5px] font-bold text-[#FAF9F6] leading-snug sm:truncate group-hover:text-white transition-colors">
                         {song.title}
                       </p>
-                      {(song.note || song.meter) && (
-                        <p className="text-[12px] text-[#A5A29A] mt-0.5 truncate">
-                          {song.note ? `${song.note} · ` : ''}
-                          {song.meter}
-                        </p>
-                      )}
+                      <p className="text-[12px] text-[#A5A29A] mt-0.5 truncate">{song.meter}</p>
                     </div>
                   </div>
 
@@ -289,13 +209,8 @@ export function HeroSetlistCard({
                     <button
                       type="button"
                       onClick={(e) => toggleSongClick(e, song)}
-                      disabled={!song.bpm}
                       title={
-                        song.bpm
-                          ? isPlaying
-                            ? 'Oprește click-ul'
-                            : `Ascultă tempo-ul la ${song.bpm} BPM`
-                          : 'Tempo nesetat'
+                        isPlaying ? 'Oprește click-ul' : `Ascultă tempo-ul la ${song.bpm} BPM`
                       }
                       className={cn(
                         'flex items-center gap-1.5 sm:gap-2 px-2.5 py-1.5 rounded-full border transition-all min-w-[68px] sm:min-w-[82px] justify-between',
@@ -305,32 +220,22 @@ export function HeroSetlistCard({
                       )}
                     >
                       <span className="font-mono text-[12px] font-bold tabular-nums">
-                        {song.bpm ? (
-                          <>
-                            {song.bpm}
-                            <span className="hidden sm:inline opacity-70"> BPM</span>
-                          </>
-                        ) : (
-                          '—'
-                        )}
+                        {song.bpm}
+                        <span className="hidden sm:inline opacity-70"> BPM</span>
                       </span>
-                      {song.bpm ? (
-                        isPlaying ? (
-                          <Volume2 className="w-3 h-3 shrink-0" />
-                        ) : (
-                          <span className="relative flex w-2 h-2 shrink-0">
-                            <span
-                              className="sl-bpm-pulse absolute inset-0 rounded-full bg-[#8BA5BE]/70"
-                              style={{ animationDuration: pulseDuration }}
-                            />
-                            <span
-                              className="sl-bpm-dot relative w-2 h-2 rounded-full bg-[#8BA5BE]"
-                              style={{ animationDuration: pulseDuration }}
-                            />
-                          </span>
-                        )
+                      {isPlaying ? (
+                        <Volume2 className="w-3 h-3 shrink-0" />
                       ) : (
-                        <VolumeX className="w-3 h-3 opacity-40 shrink-0" />
+                        <span className="relative flex w-2 h-2 shrink-0">
+                          <span
+                            className="sl-bpm-pulse absolute inset-0 rounded-full bg-[#8BA5BE]/70"
+                            style={{ animationDuration: pulseDuration }}
+                          />
+                          <span
+                            className="sl-bpm-dot relative w-2 h-2 rounded-full bg-[#8BA5BE]"
+                            style={{ animationDuration: pulseDuration }}
+                          />
+                        </span>
                       )}
                     </button>
 
@@ -353,15 +258,9 @@ export function HeroSetlistCard({
                   <div className="overflow-hidden">
                     <div className="px-6 sm:px-7 pb-4 pt-2 flex flex-wrap items-center justify-between gap-3 bg-[#354659]/18 border-t border-white/[0.06]">
                       <div className="flex flex-col gap-1.5 min-w-0">
-                        {song.progression ? (
-                          <span className="font-mono text-[12px] text-[#E6EBF0] tracking-wide">
-                            {song.progression}
-                          </span>
-                        ) : (
-                          <span className="text-[12px] text-[#A5A29A]">
-                            Acorduri și structură disponibile în Studio
-                          </span>
-                        )}
+                        <span className="font-mono text-[12px] text-[#E6EBF0] tracking-wide">
+                          {song.progression}
+                        </span>
                         {isPlaying && (
                           <div className="flex items-center gap-1.5" aria-live="polite">
                             {Array.from({ length: beatsTotal }).map((_, b) => {
@@ -389,7 +288,7 @@ export function HeroSetlistCard({
                         onClick={(e) => {
                           e.stopPropagation()
                           stopClick()
-                          onOpenSong(song, activeOption)
+                          onEnter()
                         }}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D] text-[12px] font-bold transition-colors"
                       >
@@ -410,7 +309,7 @@ export function HeroSetlistCard({
             type="button"
             onClick={() => {
               stopClick()
-              onOpenSetlist(activeOption)
+              onEnter()
             }}
             className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[#FAF9F6] hover:text-[#8BA5BE] transition-colors"
           >
@@ -422,7 +321,7 @@ export function HeroSetlistCard({
             type="button"
             onClick={() => {
               stopClick()
-              onOpenLive(activeOption)
+              onEnter()
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#354659] hover:bg-[#43586F] text-[#FAF9F6] text-[12px] font-bold transition-colors"
           >

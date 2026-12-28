@@ -97,7 +97,7 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
           {state.status === 'loading' && <p role="status">Se pregătește linkul…</p>}
           {state.status === 'empty' && (
             <p className="rounded-2xl bg-secondary p-4 leading-relaxed">
-              Tabla nu are încă nimic de partajat. Adaugă piese în setlist sau conținut pe tablă.
+              Tabla nu are încă nimic de partajat. Adaugă piese în program sau conținut pe tablă.
             </p>
           )}
           {state.status === 'error' && (

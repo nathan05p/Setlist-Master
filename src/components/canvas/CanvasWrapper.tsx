@@ -13,7 +13,6 @@ import { LyricBlockModal } from './LyricBlockModal'
 import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { CanvasAudioOverlay } from '@/components/audio/CanvasAudioOverlay'
 import { SoundPaletteDrawer } from '@/components/audio/SoundPaletteDrawer'
-import { ClickGeneratorModal } from '@/components/click/ClickGeneratorModal'
 import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
@@ -39,10 +38,13 @@ const CanvasBoard = dynamic(() => import('./CanvasBoard'), {
   ssr: false,
 })
 
-export default function CanvasWrapper() {
+interface CanvasWrapperProps {
+  onExitLive: () => void
+}
+
+export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   const {
     mode,
-    setMode,
     currentSongId,
     setCurrentSongId,
     liveTheme,
@@ -50,8 +52,6 @@ export default function CanvasWrapper() {
     setAiStudioOpen,
     isSoundPaletteOpen,
     setSoundPaletteOpen,
-    isClickModalOpen,
-    setClickModalOpen,
     isSmartChordsOpen,
     setSmartChordsOpen,
     isAudioStudioOpen,
@@ -100,7 +100,6 @@ export default function CanvasWrapper() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [mode, buildProgram, layers]
   )
-  const exitLive = useCallback(() => setMode('EDIT'), [setMode])
   const handleLiveSongChange = useCallback(
     (song: LiveSong) => {
       if (song.songId) setCurrentSongId(song.songId)
@@ -232,7 +231,7 @@ export default function CanvasWrapper() {
           format={currentSong?.display_format || boardDisplayFormat}
           onFormatChange={changeLiveFormat}
           onSongChange={handleLiveSongChange}
-          onExit={exitLive}
+          onExit={onExitLive}
         >
           <CanvasAudioOverlay isDarkSurface={liveTheme === 'dark'} />
         </LiveStage>
@@ -332,7 +331,7 @@ export default function CanvasWrapper() {
                       {currentBoard?.name || currentSetlist?.name || 'Tabla ta este pregătită'}
                     </h3>
                     <p className={cn('text-xs', isDarkCanvas ? 'text-[#9C9A91]' : 'text-[#706E67]')}>
-                      Alege de unde vrei să începi sau trage o piesă din stânga / din Setlist direct aici.
+                      Alege de unde vrei să începi.
                     </p>
                   </div>
                 </div>
@@ -341,7 +340,7 @@ export default function CanvasWrapper() {
                   <button
                     onClick={handleQuickAddActiveSong}
                     className={cn(
-                      'group flex flex-col items-start gap-2 p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
+                      'group flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2 p-3 sm:p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
                       isDarkCanvas
                         ? 'bg-white/5 border-[#2E2E2B] hover:border-white/30 hover:bg-white/10'
                         : 'bg-[#F5F4F0] border-[#DFDDD5] hover:border-[#1F1F1D]/40 hover:bg-[#EFECE6]'
@@ -363,7 +362,7 @@ export default function CanvasWrapper() {
                   <button
                     onClick={handleQuickAddChordRow}
                     className={cn(
-                      'group flex flex-col items-start gap-2 p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
+                      'group flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2 p-3 sm:p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
                       isDarkCanvas
                         ? 'bg-white/5 border-[#2E2E2B] hover:border-[#9BB4CC]/50 hover:bg-[#9BB4CC]/10'
                         : 'bg-[#F5F4F0] border-[#DFDDD5] hover:border-[#354659]/40 hover:bg-[#EFF1F4]'
@@ -381,7 +380,7 @@ export default function CanvasWrapper() {
                   <button
                     onClick={handleQuickAddSticky}
                     className={cn(
-                      'group flex flex-col items-start gap-2 p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
+                      'group flex items-center gap-3 sm:flex-col sm:items-start sm:gap-2 p-3 sm:p-3.5 rounded-2xl border text-left transition-all duration-200 hover:-translate-y-0.5 active:scale-95',
                       isDarkCanvas
                         ? 'bg-white/5 border-[#2E2E2B] hover:border-white/30 hover:bg-white/10'
                         : 'bg-[#F5F4F0] border-[#DFDDD5] hover:border-[#8E7334]/45 hover:bg-[#F4F0E5]'
@@ -402,7 +401,7 @@ export default function CanvasWrapper() {
                   const candidateSongs = boardProgram
                   if (candidateSongs.length === 0) return null
                   const setlistLabel =
-                    boardSetlist.sourceLabel || currentSetlist?.name || 'Setlist activ'
+                    boardSetlist.sourceLabel || currentSetlist?.name || 'Programul activ'
 
                   return (
                     <button
@@ -429,7 +428,7 @@ export default function CanvasWrapper() {
                         </div>
                         <div className="min-w-0">
                           <p className="text-xs font-extrabold truncate">
-                            Așază tot setlistul pe tablă
+                            Așază tot programul pe tablă
                           </p>
                           <p className="text-[11px] text-[#C8C5BA] truncate">
                             {setlistLabel} • {candidateSongs.length}{' '}
@@ -446,7 +445,7 @@ export default function CanvasWrapper() {
 
                 <div
                   className={cn(
-                    'mt-4 pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold',
+                    'mt-4 pt-3 border-t hidden sm:flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold',
                     isDarkCanvas ? 'border-white/10 text-[#A4A8A0]' : 'border-[#DFDDD5] text-[#6C6961]'
                   )}
                 >
@@ -574,10 +573,6 @@ export default function CanvasWrapper() {
       <SoundPaletteDrawer
         isOpen={isSoundPaletteOpen}
         onClose={() => setSoundPaletteOpen(false)}
-      />
-      <ClickGeneratorModal
-        isOpen={isClickModalOpen}
-        onClose={() => setClickModalOpen(false)}
       />
       <AudioStudioModal
         isOpen={isAudioStudioOpen}

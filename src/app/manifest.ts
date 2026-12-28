@@ -5,8 +5,8 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'SetlistMaster — Studio pentru Muzicieni',
     short_name: 'SetlistMaster',
     description:
-      'Workspace vizual interactiv pentru setlist-uri, acorduri, versuri, metronom și mod Live pe scenă.',
-    start_url: '/',
+      'Workspace vizual interactiv pentru programe, acorduri, versuri, metronom și mod Live pe scenă.',
+    start_url: '/acasa',
     display: 'standalone',
     orientation: 'any',
     background_color: '#F5F4F0',

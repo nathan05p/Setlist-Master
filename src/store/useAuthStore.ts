@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createClient } from '@/utils/supabase/client'
 import type { MusicianRole } from '@/store/useProfileStore'
+import { AUTH_STORAGE_KEY } from '@/lib/storageKeys'
 
 export interface AppAccount {
   id: string
@@ -403,7 +404,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'setlist-auth-store-v1',
+      name: AUTH_STORAGE_KEY,
       partialize: (state) => ({
         currentAccount: state.currentAccount,
         savedAccounts: state.savedAccounts,

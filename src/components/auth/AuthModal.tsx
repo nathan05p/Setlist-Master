@@ -161,8 +161,8 @@ export function AuthModal({
                 <HardDrive aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
               )}
               {isSupabaseReady
-                ? 'Contul este în cloud. Tablele rămân pe acest dispozitiv.'
-                : 'Contul și tablele rămân doar pe acest dispozitiv.'}
+                ? 'Contul este în cloud. Programele rămân pe acest dispozitiv.'
+                : 'Contul și programele rămân doar pe acest dispozitiv.'}
             </p>
           </DialogHeader>
 
@@ -246,7 +246,7 @@ export function AuthModal({
                     Nu există încă conturi salvate
                   </p>
                   <p className="text-[12.5px] text-[#6C6961] mt-1">
-                    Creează primul tău cont ca să accesezi tablele, mesajele și OpenDAW.
+                    Creează primul tău cont ca să îți păstrezi programele și piesele.
                   </p>
                   <button
                     type="button"
@@ -378,7 +378,7 @@ export function AuthModal({
                 disabled={authLoading}
                 className="w-full h-11 mt-2 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[13.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
-                <span>{authLoading ? 'Se verifică...' : 'Intră în Studio Hub'}</span>
+                <span>{authLoading ? 'Se verifică...' : 'Intră în cont'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
 
@@ -507,7 +507,7 @@ export function AuthModal({
                 disabled={authLoading}
                 className="w-full h-11 mt-1 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[13.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-60"
               >
-                <span>{authLoading ? 'Se creează contul...' : 'Creează cont & intră în Hub'}</span>
+                <span>{authLoading ? 'Se creează contul...' : 'Creează contul'}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </form>

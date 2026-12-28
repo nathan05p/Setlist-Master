@@ -17,7 +17,7 @@ const WAVE_BARS = [
 const FAN_CARDS = [
   {
     id: 'setlist',
-    title: 'Setlist',
+    title: 'Program',
     tag: '01',
     bg: '#1F1F1D',
     ink: '#FAF9F6',

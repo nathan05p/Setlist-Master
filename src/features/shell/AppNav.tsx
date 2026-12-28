@@ -1,0 +1,49 @@
+'use client'
+
+import Link from 'next/link'
+import { Ellipsis, House, Music2 } from 'lucide-react'
+import { BrandMark } from '@/components/landing/LandingMotion'
+import { cn } from '@/lib/utils'
+import { HOME_HREF, SONGS_HREF, moreHref } from './routes'
+
+const PLACES = [
+  { href: HOME_HREF, label: 'Acasă', icon: House, paths: ['/acasa'] },
+  { href: SONGS_HREF, label: 'Piese', icon: Music2, paths: ['/piese', '/piesa'] },
+  { href: moreHref(), label: 'Mai multe', icon: Ellipsis, paths: ['/mai-multe'] },
+]
+
+/** The three places of the app: a column on a large screen, a bar at the bottom of a phone. */
+export function AppNav({ path }: { path: string }) {
+  return (
+    <div className="shrink-0 bg-[#1F1F1D] pb-[env(safe-area-inset-bottom,0px)] text-[#FAF9F6] md:w-[208px] md:pt-[env(safe-area-inset-top,0px)]">
+      <div className="hidden items-center gap-2.5 px-5 pb-4 pt-6 md:flex">
+        <BrandMark tone="light" className="h-6 w-8" />
+        <span className="text-[14px] font-extrabold tracking-[-0.02em]">SetlistMaster</span>
+      </div>
+      <nav
+        aria-label="Meniu principal"
+        className="flex gap-1 px-2 py-1.5 md:flex-col md:px-3 md:py-2"
+      >
+        {PLACES.map(({ href, label, icon: Icon, paths }) => {
+          const isActive = paths.includes(path)
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={isActive ? 'page' : undefined}
+              className={cn(
+                'flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[12px] font-bold transition-colors md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3.5 md:text-[14px]',
+                isActive
+                  ? 'bg-[#354659] text-[#FAF9F6]'
+                  : 'text-[#C8C5BA] hover:bg-white/10 hover:text-[#FAF9F6]'
+              )}
+            >
+              <Icon aria-hidden="true" className="h-5 w-5 shrink-0 md:h-4 md:w-4" />
+              {label}
+            </Link>
+          )
+        })}
+      </nav>
+    </div>
+  )
+}

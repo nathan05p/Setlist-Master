@@ -10,6 +10,13 @@ import { useClickStore } from '@/store/useClickStore'
 import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { usePcoStore } from '@/store/usePcoStore'
+import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { fetchPcoPlans, fetchPlanDetails, fetchPcoSongLyrics } from '@/lib/pcoApi'
 import { buildBoardSongDropLayers } from '@/lib/smartChords'
 import { auditionChordText } from '@/lib/audio/soundEngine'
@@ -22,6 +29,8 @@ import {
   CalendarCheck2,
   ChevronDown,
   ChevronUp,
+  Ellipsis,
+  FileText,
   FolderKanban,
   GripVertical,
   LayoutGrid,
@@ -37,6 +46,8 @@ import {
 } from 'lucide-react'
 
 const QUICK_KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Am', 'Bm', 'Cm', 'Dm', 'Em', 'F#m', 'Gm']
+
+const MENU_ITEM = 'min-h-11 gap-2.5 rounded-xl px-3 text-[13px] font-semibold'
 
 interface CanvasSetlistWidgetProps {
   boardId: string
@@ -186,6 +197,12 @@ export function CanvasSetlistWidget({
     }
     const norm = item.title.trim().toLowerCase()
     return songs.find((s) => s.title.trim().toLowerCase() === norm) || null
+  }
+
+  const openSheet = (songId: string) => {
+    const { setCurrentSongId, setSongPreviewOpen } = useWorkspaceStore.getState()
+    setCurrentSongId(songId)
+    setSongPreviewOpen(true)
   }
 
   const buildDragPayload = (item: BoardSetlistItem): DraggingSongPreview => {
@@ -485,13 +502,6 @@ export function CanvasSetlistWidget({
                   const isOver = overRowIdx === idx && dragRowIdx !== idx
                   const isDraggingThis = dragRowIdx === idx
                   const libMatch = resolveLibraryMatch(item)
-                  const hasRichContent = !!(
-                    item.lyrics ||
-                    item.chordChart ||
-                    (item.structure && item.structure.length > 0) ||
-                    libMatch?.lyrics ||
-                    (libMatch?.structure && libMatch.structure.length > 0)
-                  )
                   return (
                     <div
                       key={item.id}
@@ -567,63 +577,62 @@ export function CanvasSetlistWidget({
                           </button>
                         </div>
 
-                        {/* Quick-Drop + Reorder + Delete hover controls */}
-                        <div className="flex items-center gap-0.5 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                        <div className="-my-1 flex shrink-0 items-center">
                           <button
                             type="button"
                             onClick={(e) => handleQuickDropToBoard(e, item)}
                             disabled={droppingItemId === item.id}
-                            className={cn(
-                              'p-1 rounded-md transition-colors',
-                              isDarkSurface
-                                ? 'text-[#C8C5BA] hover:bg-white/10 hover:text-white'
-                                : 'text-[#4A4944] hover:bg-[#E7E4DC] hover:text-[#1A1A18]'
-                            )}
-                            title="Plasează piesa cu versuri & structură pe tablă"
+                            aria-label={`Plasează pe tablă ${item.title}`}
+                            title="Plasează piesa cu versuri și structură pe tablă"
+                            className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-current/10"
                           >
                             {droppingItemId === item.id ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
+                              <Loader2 className="h-4 w-4 animate-spin" />
                             ) : (
-                              <ArrowRightFromLine className="w-3 h-3" />
+                              <ArrowRightFromLine className="h-4 w-4" />
                             )}
                           </button>
-                          {idx > 0 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                reorderItems(boardId, idx, idx - 1)
-                              }}
-                              className="p-0.5 rounded hover:bg-current/10"
-                              title="Mută mai sus"
-                            >
-                              <ArrowUp className="w-3 h-3" />
-                            </button>
-                          )}
-                          {idx < widget.items.length - 1 && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                reorderItems(boardId, idx, idx + 1)
-                              }}
-                              className="p-0.5 rounded hover:bg-current/10"
-                              title="Mută mai jos"
-                            >
-                              <ArrowDown className="w-3 h-3" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              removeItem(boardId, item.id)
-                            }}
-                            className="p-0.5 rounded text-[#9E473E] hover:bg-[#9E473E]/12"
-                            title="Elimină piesa"
-                          >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
+                          {/* Portal events bubble through React, and the row reacts to clicks */}
+                          <div onClick={(e) => e.stopPropagation()}>
+                            <DropdownMenu>
+                              <DropdownMenuTrigger
+                                aria-label={`Opțiuni pentru ${item.title}`}
+                                className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-current/10"
+                              >
+                                <Ellipsis className="h-4 w-4" />
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
+                                <DropdownMenuItem
+                                  disabled={!libMatch}
+                                  onClick={() => libMatch && openSheet(libMatch.id)}
+                                  className={MENU_ITEM}
+                                >
+                                  <FileText /> Vezi foaia
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={idx === 0}
+                                  onClick={() => reorderItems(boardId, idx, idx - 1)}
+                                  className={MENU_ITEM}
+                                >
+                                  <ArrowUp /> Mută mai sus
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  disabled={idx === widget.items.length - 1}
+                                  onClick={() => reorderItems(boardId, idx, idx + 1)}
+                                  className={MENU_ITEM}
+                                >
+                                  <ArrowDown /> Mută mai jos
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onClick={() => removeItem(boardId, item.id)}
+                                  className={MENU_ITEM}
+                                >
+                                  <Trash2 /> Elimină piesa
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+                          </div>
                         </div>
                       </div>
 
@@ -666,16 +675,6 @@ export function CanvasSetlistWidget({
                           </button>
                         )}
 
-                        {hasRichContent && (
-                          <span
-                            className={cn(
-                              'text-[11px] font-semibold px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-75 transition-opacity',
-                              isDarkSurface ? 'text-[#A8A59B]' : 'text-[#706E67]'
-                            )}
-                          >
-                            Drag pe tablă
-                          </span>
-                        )}
                       </div>
                     </div>
                   )
@@ -887,7 +886,7 @@ export function CanvasSetlistWidget({
                     }
                   })
                   setPlacingSetlist({
-                    setlistName: widget.sourceLabel || 'Setlist activ',
+                    setlistName: widget.sourceLabel || 'Programul activ',
                     songs: mapped,
                     direction: 'horizontal',
                     includeFrames: true,
@@ -901,7 +900,7 @@ export function CanvasSetlistWidget({
                     ? 'bg-[#D9CCA8] hover:bg-[#FAF9F6] text-[#141413]'
                     : 'bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6]'
                 )}
-                title="Alege direcția (stânga→dreapta sau una sub alta) și poziția pe tablă pentru toate piesele din setlist"
+                title="Alege direcția (stânga→dreapta sau una sub alta) și poziția pe tablă pentru toate piesele din program"
               >
                 <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
                 <span>Așază piesele pe tablă</span>
@@ -920,10 +919,10 @@ export function CanvasSetlistWidget({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
-                    Alege setlist predefinit
+                    Alege un program salvat
                   </span>
                   <button
-                aria-label="Închide lista de setlisturi"
+                aria-label="Închide lista de programe salvate"
                     type="button"
                     onClick={() => setShowLibrarySetlists(false)}
                     className="opacity-60 hover:opacity-100"
@@ -939,7 +938,7 @@ export function CanvasSetlistWidget({
                   if (allLibrarySetlists.length === 0) {
                     return (
                       <p className="text-[11px] opacity-70 py-2 text-center">
-                        Nu există setlist-uri salvate încă.
+                        Nu există programe salvate încă.
                       </p>
                     )
                   }
@@ -1033,7 +1032,7 @@ export function CanvasSetlistWidget({
                 )}
               >
                 <FolderKanban className="w-3.5 h-3.5 shrink-0" />
-                <span className="truncate">Setlist</span>
+                <span className="truncate">Programe</span>
               </button>
 
               <button

@@ -1388,7 +1388,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="text-xs font-extrabold truncate">
-                            Așază setlistul pe tablă
+                            Așază programul pe tablă
                           </p>
                           <span className="px-1.5 py-0.5 rounded-md bg-white/10 font-mono text-[11px] font-bold text-[#D9CCA8] shrink-0">
                             {placingSetlist.songs.length}{' '}

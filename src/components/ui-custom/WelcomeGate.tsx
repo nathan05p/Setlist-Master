@@ -1,24 +1,9 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useAuthStore } from '@/store/useAuthStore'
-import { useLibraryStore } from '@/store/useLibraryStore'
-import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
-import { ROLE_OPTIONS, useProfileStore } from '@/store/useProfileStore'
-import { usePcoStore } from '@/store/usePcoStore'
-import { checkPcoStatus, fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
-import {
-  LandingSetlistOption,
-  LandingSetlistSong,
-  PREVIEW_SETLIST,
-  buildLandingSetlistOptions,
-  formatNextSundayRo,
-} from '@/lib/landingSetlist'
-import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
-import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
-import { CreateBoardModal } from '@/components/ui-custom/CreateBoardModal'
-import { PlanningCenterDashboard } from '@/components/ui-custom/PlanningCenterDashboard'
+import { PREVIEW_SETLIST, formatNextSundayRo } from '@/lib/landingSetlist'
 import {
   BrandMark,
   DiamondCta,
@@ -43,146 +28,20 @@ import {
 import { cn } from '@/lib/utils'
 
 export function WelcomeGate() {
-  const {
-    hasEnteredStudio,
-    openHub,
-    openAuthModal,
-    openCanvas,
-    setCurrentSetlistId,
-    setCurrentSongId,
-    setCurrentBoardId,
-    setMode,
-  } = useWorkspaceStore()
-  const { currentAccount, savedAccounts } = useAuthStore()
-
-  const { folders, songs, boards } = useLibraryStore()
-  const { byBoard } = useBoardSetlistStore()
-  const { name: profileName, role: profileRole, hasCompletedSetup } = useProfileStore()
-  const {
-    appId,
-    appSecret,
-    serverConnected,
-    orgName,
-    plans,
-    currentPlanId,
-    currentPlanItems,
-    setServerStatus,
-    setPlansData,
-    setCurrentPlan,
-    setCurrentPlanData,
-  } = usePcoStore()
+  const openAuthModal = useWorkspaceStore((s) => s.openAuthModal)
+  const savedAccounts = useAuthStore((s) => s.savedAccounts)
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
+  // The date depends on the visitor's clock, so the server leaves the card out
   const [mounted, setMounted] = useState(false)
   const [introLifting, setIntroLifting] = useState(false)
   const [scrollProgress, setScrollProgress] = useState(0)
   const [navTheme, setNavTheme] = useState<'dark' | 'light'>('dark')
-  const [selectedSetlistIdx, setSelectedSetlistIdx] = useState(0)
-  const [isSyncingPco, setIsSyncingPco] = useState(false)
   const [showCredits, setShowCredits] = useState(false)
-
-  const [isProfileOpen, setIsProfileOpen] = useState(false)
-  const [isCreateBoardOpen, setIsCreateBoardOpen] = useState(false)
-  const [isPcoOpen, setIsPcoOpen] = useState(false)
-
-  const isPcoConnected = serverConnected || !!(appId && appSecret)
-  const isAuthenticated = !!currentAccount
-  const isCachedAccount = isAuthenticated || hasCompletedSetup || isPcoConnected
-
-  const syncUpcomingPcoPlan = useCallback(
-    async (force = false) => {
-      try {
-        setIsSyncingPco(true)
-        const status = await checkPcoStatus()
-        if (!status.configured) {
-          setServerStatus(false, null)
-          return
-        }
-        setServerStatus(true, status.orgName || null)
-
-        const shouldFetchPlans = force || plans.length === 0 || currentPlanItems.length === 0
-        if (!shouldFetchPlans) return
-
-        const data = await fetchPcoPlans()
-        setPlansData(data.serviceTypes, data.plans)
-
-        const upcoming = data.plans.find((p) => !p.isPast) || data.plans[0]
-        if (upcoming) {
-          setCurrentPlan(upcoming.id)
-          const details = await fetchPlanDetails(upcoming.serviceTypeId, upcoming.id)
-          setCurrentPlanData(details.items, details.teams, details.planNotes)
-        }
-      } catch {
-        // Silent background sync
-      } finally {
-        setIsSyncingPco(false)
-      }
-    },
-    [
-      plans.length,
-      currentPlanItems.length,
-      setServerStatus,
-      setPlansData,
-      setCurrentPlan,
-      setCurrentPlanData,
-    ]
-  )
 
   useEffect(() => {
     setMounted(true)
   }, [])
-
-  useEffect(() => {
-    if (!mounted || hasEnteredStudio) return
-    syncUpcomingPcoPlan(false)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mounted, hasEnteredStudio])
-
-  const setlistOptions = useMemo(() => {
-    if (!mounted) return []
-    // When NOT logged in, always display a clearly labeled example preview
-    if (!isAuthenticated) {
-      return [
-        {
-          ...PREVIEW_SETLIST,
-          sourceBadge: 'Exemplu · Previzualizare PCO',
-          label: formatNextSundayRo(),
-          subtitle: 'Program demonstrativ · Autentifică-te pentru planul tău',
-        },
-      ]
-    }
-    return buildLandingSetlistOptions({
-      folders,
-      songs,
-      byBoard,
-      boards,
-      pcoPlans: plans,
-      pcoCurrentPlanId: currentPlanId,
-      pcoCurrentPlanItems: currentPlanItems,
-      pcoOrgName: orgName,
-      hasCompletedSetup,
-      isPcoConnected,
-    })
-  }, [
-    mounted,
-    isAuthenticated,
-    folders,
-    songs,
-    byBoard,
-    boards,
-    plans,
-    currentPlanId,
-    currentPlanItems,
-    orgName,
-    hasCompletedSetup,
-    isPcoConnected,
-  ])
-
-  useEffect(() => {
-    if (selectedSetlistIdx >= setlistOptions.length && setlistOptions.length > 0) {
-      setSelectedSetlistIdx(0)
-    }
-  }, [selectedSetlistIdx, setlistOptions.length])
 
   const handleScroll = () => {
     const el = scrollRef.current
@@ -210,92 +69,10 @@ export function WelcomeGate() {
     }
   }
 
-  if (hasEnteredStudio) return null
+  // The shell takes over from here and leads to Acasă
+  const enter = (tab: 'signin' | 'signup' = 'signup') =>
+    openAuthModal(savedAccounts.length > 0 ? 'accounts' : tab)
 
-  const requireAuthThen = (action: () => void, tab: 'accounts' | 'signin' | 'signup' = 'signup') => {
-    if (!isAuthenticated) {
-      openAuthModal(savedAccounts.length > 0 ? 'accounts' : tab)
-      return
-    }
-    action()
-  }
-
-  const handleEnter = (action?: () => void) => {
-    if (!isAuthenticated) {
-      openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signup')
-      return
-    }
-    if (action) {
-      action()
-      openCanvas()
-      return
-    }
-    openHub('boards')
-  }
-
-  const handleOpenOption = (option: LandingSetlistOption) => {
-    if (!isAuthenticated) {
-      openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signup')
-      return
-    }
-    if (option.source === 'pco') {
-      setIsPcoOpen(true)
-      return
-    }
-    handleEnter(() => {
-      setMode('EDIT')
-      if (option.boardId) {
-        setCurrentBoardId(option.boardId)
-      } else if (option.setlistId) {
-        setCurrentSetlistId(option.setlistId)
-      }
-    })
-  }
-
-  const handleOpenSong = (song: LandingSetlistSong, option: LandingSetlistOption) => {
-    if (!isAuthenticated) {
-      openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signup')
-      return
-    }
-    if (option.source === 'pco') {
-      setIsPcoOpen(true)
-      return
-    }
-    handleEnter(() => {
-      setMode('EDIT')
-      if (song.boardId) {
-        setCurrentBoardId(song.boardId)
-      } else if (song.setlistId || option.setlistId) {
-        setCurrentSetlistId(song.setlistId || option.setlistId || null)
-      }
-      if (song.librarySongId) {
-        setCurrentSongId(song.librarySongId)
-      }
-    })
-  }
-
-  const handleOpenLive = (option: LandingSetlistOption) => {
-    if (!isAuthenticated) {
-      openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signup')
-      return
-    }
-    if (option.source === 'pco') {
-      setIsPcoOpen(true)
-      return
-    }
-    handleEnter(() => {
-      if (option.boardId) {
-        setCurrentBoardId(option.boardId)
-      } else if (option.setlistId) {
-        setCurrentSetlistId(option.setlistId)
-      }
-      setMode('LIVE')
-    })
-  }
-
-  const rawDisplayName = (currentAccount?.name || (profileName !== 'Music Director' ? profileName : '') || '').trim()
-  const firstName = rawDisplayName.split(/\s+/)[0] || ''
-  const activeRoleLabel = ROLE_OPTIONS.find((r) => r.id === profileRole)?.label || profileRole
   const isNavLight = navTheme === 'light'
 
   return (
@@ -376,63 +153,37 @@ export function WelcomeGate() {
             ))}
             <button
               type="button"
-              onClick={() => setIsPcoOpen(true)}
+              onClick={() => enter()}
               className={cn(
-                'inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-colors',
+                'px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-colors',
                 isNavLight
                   ? 'hover:bg-[#ECE9E2] text-[#354659]'
                   : 'hover:bg-white/10 text-[#8BA5BE]'
               )}
             >
-              <span>PCO</span>
-              {isPcoConnected && (
-                <span className="w-1.5 h-1.5 rounded-full bg-[#9BB099]" />
-              )}
+              PCO
             </button>
           </nav>
 
           {/* Right Account + Primary Auth / Hub CTA Pill */}
           <div className="pointer-events-auto flex items-center gap-2">
-            {isAuthenticated ? (
-              <button
-                type="button"
-                onClick={() => openAuthModal('accounts')}
-                title={`${currentAccount?.name} (${currentAccount?.role}) — Schimbă contul`}
-                className={cn(
-                  'hidden sm:inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-full transition-all duration-300',
-                  isNavLight
-                    ? 'sl-pill-nav-light text-[#1A1A18]'
-                    : 'sl-pill-nav-dark text-[#FAF9F6]'
-                )}
-              >
-                <MusicianAvatar size="sm" className="w-6 h-6" />
-                <span className="text-[12px] font-bold max-w-[100px] truncate">
-                  {firstName}
-                </span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signin')}
-                className={cn(
-                  'hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-[12px] font-bold transition-all duration-300',
-                  isNavLight
-                    ? 'sl-pill-nav-light text-[#1A1A18] hover:bg-white'
-                    : 'sl-pill-nav-dark text-[#FAF9F6] hover:bg-white/14'
-                )}
-              >
-                <Sliders className="w-3.5 h-3.5" />
-                <span>Autentificare</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => enter('signin')}
+              className={cn(
+                'hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-[12px] font-bold transition-all duration-300',
+                isNavLight
+                  ? 'sl-pill-nav-light text-[#1A1A18] hover:bg-white'
+                  : 'sl-pill-nav-dark text-[#FAF9F6] hover:bg-white/14'
+              )}
+            >
+              <Sliders className="w-3.5 h-3.5" />
+              <span>Autentificare</span>
+            </button>
 
             <button
               type="button"
-              onClick={() =>
-                isAuthenticated
-                  ? openHub('boards')
-                  : openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signup')
-              }
+              onClick={() => enter()}
               className={cn(
                 'sl-btn-sheen inline-flex items-center gap-1.5 h-10 px-4 sm:px-5 rounded-full text-[12px] font-bold transition-all hover:-translate-y-0.5 active:translate-y-0',
                 isNavLight
@@ -440,7 +191,7 @@ export function WelcomeGate() {
                   : 'bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D]'
               )}
             >
-              <span>{isAuthenticated ? 'Deschide Hub' : 'Creează cont'}</span>
+              <span>Creează cont</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -510,7 +261,7 @@ export function WelcomeGate() {
                     className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
                     style={{ animationDelay: '160ms' }}
                   >
-                    {isCachedAccount && firstName ? 'Duminica ta,' : 'Duminica,'}
+                    Duminica,
                   </span>
                 </span>
                 <span className="overflow-hidden block -mt-[0.1em] pb-[0.14em]">
@@ -519,7 +270,7 @@ export function WelcomeGate() {
                     style={{ animationDelay: '240ms' }}
                   >
                     <span className="relative inline-block text-[#8BA5BE]">
-                      {isCachedAccount && firstName ? 'gata de cântat' : 'orchestrată'}
+                      orchestrată
                       <SwooshUnderline color="#8E7334" className="mt-[2px]" />
                     </span>
                   </span>
@@ -541,9 +292,8 @@ export function WelcomeGate() {
                 )}
                 style={{ animationDelay: '400ms' }}
               >
-                {isCachedAccount && firstName
-                  ? `Salut, ${firstName}. Programul tău este păstrat local și pregătit pentru repetiție, acorduri și modul Live.`
-                  : 'Programe, acorduri interactive, idei audio și click live pentru echipa de închinare — minimalist, rapid și clar.'}
+                Programe, acorduri interactive, idei audio și click live pentru echipa de închinare —
+                minimalist, rapid și clar.
               </p>
 
               {/* CTA Row — Logical Auth-First Placement */}
@@ -554,45 +304,22 @@ export function WelcomeGate() {
                 )}
                 style={{ animationDelay: '470ms' }}
               >
-                {isAuthenticated ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => openHub('boards')}
-                      className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-7 rounded-full bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D] text-[14px] font-bold shadow-[0_14px_32px_-10px_rgba(0,0,0,0.45)] transition-all hover:-translate-y-0.5 active:translate-y-0"
-                    >
-                      <span>Deschide Studio Hub</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal('signup')}
+                  className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-7 rounded-full bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D] text-[14px] font-bold shadow-[0_14px_32px_-10px_rgba(0,0,0,0.45)] transition-all hover:-translate-y-0.5 active:translate-y-0"
+                >
+                  <span>Creează cont gratuit</span>
+                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setIsCreateBoardOpen(true)}
-                      className="sl-pill-nav-dark inline-flex items-center gap-2 h-12 px-6 rounded-full text-[#FAF9F6] hover:bg-white/14 text-[14px] font-bold transition-colors"
-                    >
-                      <span>Tablă nouă</span>
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal('signup')}
-                      className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-7 rounded-full bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D] text-[14px] font-bold shadow-[0_14px_32px_-10px_rgba(0,0,0,0.45)] transition-all hover:-translate-y-0.5 active:translate-y-0"
-                    >
-                      <span>Creează cont gratuit</span>
-                      <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => scrollToSection('flux')}
-                      className="sl-pill-nav-dark inline-flex items-center gap-2 h-12 px-6 rounded-full text-[#FAF9F6] hover:bg-white/14 text-[14px] font-bold transition-colors"
-                    >
-                      <span>Vezi demo interactiv</span>
-                    </button>
-                  </>
-                )}
+                <button
+                  type="button"
+                  onClick={() => scrollToSection('flux')}
+                  className="sl-pill-nav-dark inline-flex items-center gap-2 h-12 px-6 rounded-full text-[#FAF9F6] hover:bg-white/14 text-[14px] font-bold transition-colors"
+                >
+                  <span>Vezi demo interactiv</span>
+                </button>
               </div>
 
               {/* Status note */}
@@ -603,47 +330,26 @@ export function WelcomeGate() {
                 )}
                 style={{ animationDelay: '540ms' }}
               >
-                {isAuthenticated ? (
-                  <span className="inline-flex items-center gap-2">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#9BB099]" />
-                    <span>
-                      Conectat ca {currentAccount?.name}
-                      {isPcoConnected
-                        ? ` · Planning Center activ${orgName ? ` (${orgName})` : ''}`
-                        : ` · ${currentAccount?.role || activeRoleLabel}`}
-                    </span>
-                  </span>
-                ) : (
-                  <span>
-                    Ai deja cont?{' '}
-                    <button
-                      type="button"
-                      onClick={() => openAuthModal(savedAccounts.length > 0 ? 'accounts' : 'signin')}
-                      className="text-[#FAF9F6] font-semibold underline underline-offset-4 hover:text-[#8BA5BE]"
-                    >
-                      Autentifică-te
-                    </button>{' '}
-                    ca să creezi programe și să intri pe tablă.
-                  </span>
-                )}
+                <span>
+                  Ai deja cont?{' '}
+                  <button
+                    type="button"
+                    onClick={() => enter('signin')}
+                    className="text-[#FAF9F6] font-semibold underline underline-offset-4 hover:text-[#8BA5BE]"
+                  >
+                    Autentifică-te
+                  </button>{' '}
+                  ca să creezi programe și să cânți din ele.
+                </span>
               </div>
             </div>
 
             {/* Right Interactive Upcoming Setlist Card */}
             <div className="lg:col-span-6">
-              {mounted && setlistOptions.length > 0 && (
+              {mounted && (
                 <HeroSetlistCard
-                  options={setlistOptions}
-                  selectedIdx={selectedSetlistIdx}
-                  onSelectIdx={setSelectedSetlistIdx}
-                  onOpenSetlist={handleOpenOption}
-                  onOpenSong={handleOpenSong}
-                  onOpenLive={handleOpenLive}
-                  isSyncingPco={isSyncingPco}
-                  onRefreshPco={
-                    isPcoConnected ? () => syncUpcomingPcoPlan(true) : undefined
-                  }
-                  isCachedAccount={isCachedAccount}
+                  setlist={{ ...PREVIEW_SETLIST, label: formatNextSundayRo() }}
+                  onEnter={() => enter()}
                   animateIn={introLifting}
                 />
               )}
@@ -700,16 +406,13 @@ export function WelcomeGate() {
                 color: '#FAF9F6',
               },
               {
-                num: songs.length > 0 ? String(songs.length).padStart(2, '0') : '41+',
-                label:
-                  songs.length > 0
-                    ? 'Piese în biblioteca ta locală'
-                    : 'Acorduri smart cu redare reală',
+                num: '41+',
+                label: 'Acorduri smart cu redare reală',
                 color: '#8BA5BE',
               },
               {
-                num: String(Math.max(1, setlistOptions.length)).padStart(2, '0'),
-                label: 'Programe gata de deschis acum',
+                num: '01',
+                label: 'Un singur loc pentru programe',
                 color: '#D9CCA8',
               },
               {
@@ -747,7 +450,7 @@ export function WelcomeGate() {
           BAND 4: INTERACTIVE STUDIO | LIVE SPLIT COMPARISON
           ================================================================ */}
       <div data-nav-theme="dark">
-        <StudioLiveSplit rootRef={scrollRef} onOpenStudio={() => handleEnter()} />
+        <StudioLiveSplit rootRef={scrollRef} onOpenStudio={() => enter()} />
       </div>
 
       {/* ================================================================
@@ -798,8 +501,8 @@ export function WelcomeGate() {
                 </div>
                 <div className="mt-8 pt-5 border-t border-[#DFDDD5]">
                   <DiamondCta
-                    label={isPcoConnected ? 'Deschide PCO' : 'Conectează PCO'}
-                    onClick={() => setIsPcoOpen(true)}
+                    label="Conectează PCO"
+                    onClick={() => enter()}
                     tone="mint"
                   />
                 </div>
@@ -820,14 +523,13 @@ export function WelcomeGate() {
                     Cache inteligent local
                   </h3>
                   <p className="mt-3 text-[14.5px] leading-[1.6] text-[#C8C5BA]">
-                    Setlist-ul următor, tonalitățile și modificările tale se păstrează
+                    Programul următor, tonalitățile și modificările tale se păstrează
                     în browser pentru acces instant.
                   </p>
                 </div>
                 <div className="mt-8 pt-5 border-t border-white/12 flex items-center justify-between">
                   <span className="text-[12px] font-mono uppercase tracking-[0.08em] text-[#9BB099]">
-                    {setlistOptions.length}{' '}
-                    {setlistOptions.length === 1 ? 'program' : 'programe'} live
+                    Salvat local
                   </span>
                   <span className="w-2 h-2 rounded-full bg-[#9BB099]" />
                 </div>
@@ -855,7 +557,7 @@ export function WelcomeGate() {
                 <div className="mt-8 pt-5 border-t border-white/16">
                   <DiamondCta
                     label="Intră în Studio"
-                    onClick={() => handleEnter()}
+                    onClick={() => enter()}
                     tone="light"
                   />
                 </div>
@@ -869,7 +571,7 @@ export function WelcomeGate() {
           BAND 6: 2-COLUMN VERTICAL INFINITE MARQUEE
           ================================================================ */}
       <div data-nav-theme="dark">
-        <RepertoireMarquee rootRef={scrollRef} onOpenStudio={() => handleEnter()} />
+        <RepertoireMarquee rootRef={scrollRef} onOpenStudio={() => enter()} />
       </div>
 
       {/* ================================================================
@@ -901,26 +603,12 @@ export function WelcomeGate() {
               </div>
 
               <div className="flex flex-wrap items-center gap-3 shrink-0">
-                {!hasCompletedSetup && (
-                  <button
-                    type="button"
-                    onClick={() => setIsProfileOpen(true)}
-                    className="inline-flex items-center gap-2 h-12 px-5 rounded-full bg-white/10 hover:bg-white/16 border border-white/16 text-[#FAF9F6] text-[13px] font-bold transition-colors"
-                  >
-                    Configurează profilul
-                  </button>
-                )}
-
                 <button
                   type="button"
-                  onClick={() =>
-                    requireAuthThen(() => setIsCreateBoardOpen(true), 'signup')
-                  }
+                  onClick={() => enter()}
                   className="sl-btn-sheen group inline-flex items-center gap-2.5 h-12 px-7 rounded-full bg-[#FAF9F6] hover:bg-[#ECE9E2] text-[#1F1F1D] text-[14px] font-bold transition-all hover:-translate-y-0.5 active:translate-y-0"
                 >
-                  <span>
-                    {isAuthenticated ? 'Creează o tablă nouă' : 'Creează cont gratuit'}
-                  </span>
+                  <span>Creează cont gratuit</span>
                   <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
                 </button>
               </div>
@@ -964,7 +652,7 @@ export function WelcomeGate() {
                   <li>
                     <button
                       type="button"
-                      onClick={() => setIsPcoOpen(true)}
+                      onClick={() => enter()}
                       className="hover:text-[#8BA5BE] transition-colors"
                     >
                       Planning Center
@@ -985,11 +673,7 @@ export function WelcomeGate() {
               <div className="flex flex-col sm:items-end justify-between gap-4">
                 <div className="flex items-center gap-2 text-[#C8C5BA]">
                   <span className="w-1.5 h-1.5 rounded-full bg-[#9BB099]" />
-                  <span>
-                    {isCachedAccount
-                      ? 'Sesiune salvată local'
-                      : 'Mod invitat · Salvare locală automată'}
-                  </span>
+                  <span>Mod invitat · Salvare locală automată</span>
                 </div>
 
                 <button
@@ -1014,29 +698,6 @@ export function WelcomeGate() {
           </div>
         </footer>
       </div>
-
-      {/* Modals wired to real workspace state */}
-      <ProfileHubModal
-        open={isProfileOpen}
-        onOpenChange={setIsProfileOpen}
-        onOpenPcoDashboard={() => setIsPcoOpen(true)}
-      />
-
-      <CreateBoardModal
-        open={isCreateBoardOpen}
-        onOpenChange={setIsCreateBoardOpen}
-        onCreated={() => handleEnter()}
-      />
-
-      <PlanningCenterDashboard
-        open={isPcoOpen}
-        onOpenChange={(open) => {
-          setIsPcoOpen(open)
-          if (!open && isPcoConnected) {
-            syncUpcomingPcoPlan(false)
-          }
-        }}
-      />
     </div>
   )
 }

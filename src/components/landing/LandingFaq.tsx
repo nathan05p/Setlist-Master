@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 const FAQ_ITEMS = [
   {
     q: 'Am nevoie de cont ca să încep?',
-    a: 'Nu. Poți intra imediat ca invitat. Toate setlist-urile, tonalitățile, acordurile și modificările tale se salvează automat local în browser și rămân disponibile și fără internet.',
+    a: 'Nu. Poți intra imediat ca invitat. Toate programele, tonalitățile, acordurile și modificările tale se salvează automat local în browser și rămân disponibile și fără internet.',
   },
   {
     q: 'Cum funcționează sincronizarea cu Planning Center?',

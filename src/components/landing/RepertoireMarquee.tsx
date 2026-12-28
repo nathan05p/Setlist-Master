@@ -14,7 +14,7 @@ const COL_A = [
   { label: 'Click WAV', sub: 'Export audio', bg: '#ECE9E2', ink: '#1A1A18' },
   { label: 'Mod Live', sub: 'Contrast scenă', bg: '#2A2A27', ink: '#FAF9F6' },
   { label: 'Offline', sub: 'Cache local', bg: '#EFF1F4', ink: '#354659' },
-  { label: 'Setlist', sub: 'Drag & drop', bg: '#3E463D', ink: '#FAF9F6' },
+  { label: 'Program', sub: 'Drag & drop', bg: '#3E463D', ink: '#FAF9F6' },
 ]
 
 const COL_B = [

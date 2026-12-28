@@ -250,7 +250,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
           )}
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#1F1F1D] text-white flex items-center justify-center shadow-glow-accent">
+            <div className="w-10 h-10 shrink-0 rounded-2xl bg-[#1F1F1D] text-white flex items-center justify-center shadow-glow-accent">
               <Timer className="w-5 h-5" />
             </div>
             <div>

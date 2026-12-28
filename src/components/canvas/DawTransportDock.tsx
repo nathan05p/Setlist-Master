@@ -458,7 +458,7 @@ export function DawTransportDock({
           )}
         >
           <ListMusic className="w-3.5 h-3.5" />
-          <span className="hidden sm:inline">Setlist</span>
+          <span className="hidden sm:inline">Piese</span>
           {boardSetlist.items.length > 0 && (
             <span
               className={cn(

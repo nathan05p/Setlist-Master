@@ -4,59 +4,28 @@ import { createSafeStorage } from '@/lib/safeStorage'
 import { WORKSPACE_STORAGE_KEY } from '@/lib/storageKeys'
 
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-export type AppView = 'landing' | 'hub' | 'canvas'
-export type HubTab =
-  | 'boards'
-  | 'documents'
-  | 'audio'
-  | 'scores'
-  | 'lyrics'
-  | 'messages'
-  | 'daw'
-
 export interface StudioTransitionRequest {
   id: number
-  target: 'hub' | 'canvas'
-  label: string
-  sublabel: string
-  accent: 'slate' | 'brass'
   onMidpoint: () => void
 }
 
 interface WorkspaceState {
-  /** False until the last session has been read back, so the landing page never flashes first */
+  /** False until the last session has been read back; before that nothing can be called missing */
   isRestored: boolean
   markRestored: () => void
 
-  currentView: AppView
-  hubTab: HubTab
-  setHubTab: (tab: HubTab) => void
-  openHub: (tab?: HubTab) => void
-  openCanvas: () => void
-  openLanding: () => void
-
   studioTransition: StudioTransitionRequest | null
+  /** Covers the screen while `onMidpoint` changes it; with reduced motion it only changes it */
+  playStudioTransition: (onMidpoint: () => void) => void
   clearStudioTransition: (id: number) => void
-
-  // Kept for backward compatibility across existing components
-  hasEnteredStudio: boolean
-  enterStudio: () => void
-  showWelcome: () => void
 
   isAuthModalOpen: boolean
   authModalInitialTab: 'accounts' | 'signin' | 'signup'
   openAuthModal: (tab?: 'accounts' | 'signin' | 'signup') => void
   closeAuthModal: () => void
 
-  forceDesktopCanvas: boolean
-  setForceDesktopCanvas: (force: boolean) => void
-
   mode: 'EDIT' | 'LIVE'
   setMode: (mode: 'EDIT' | 'LIVE') => void
-
-  isLeftPanelOpen: boolean
-  setLeftPanelOpen: (isOpen: boolean) => void
-  toggleLeftPanel: () => void
 
   isRightPanelOpen: boolean
   setRightPanelOpen: (isOpen: boolean) => void
@@ -102,13 +71,6 @@ interface WorkspaceState {
 
 let transitionSeq = 0
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-  )
-}
-
 /** Every board (free board, setlist or song) is addressed by one id shared with its canvas layers. */
 export const selectActiveBoardId = (
   s: Pick<WorkspaceState, 'currentBoardId' | 'currentSetlistId' | 'currentSongId'>
@@ -120,82 +82,23 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       isRestored: false,
       markRestored: () => set({ isRestored: true }),
 
-      currentView: 'landing',
-      hubTab: 'boards',
       studioTransition: null,
+      playStudioTransition: (onMidpoint) => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          onMidpoint()
+          return
+        }
+        transitionSeq += 1
+        set({ studioTransition: { id: transitionSeq, onMidpoint } })
+      },
       clearStudioTransition: (id) =>
         set((state) => (state.studioTransition?.id === id ? { studioTransition: null } : state)),
-
-      setHubTab: (hubTab) => set({ hubTab }),
-      openHub: (tab) => {
-        const commit = () =>
-          set((state) => ({
-            currentView: 'hub',
-            hasEnteredStudio: true,
-            hubTab: tab || state.hubTab,
-          }))
-
-        if (get().currentView === 'landing' && !prefersReducedMotion()) {
-          transitionSeq += 1
-          set({
-            studioTransition: {
-              id: transitionSeq,
-              target: 'hub',
-              label: 'Studio Hub',
-              sublabel: '48kHz · WORKSPACE PREGĂTIT',
-              accent: 'slate',
-              onMidpoint: commit,
-            },
-          })
-          return
-        }
-        commit()
-      },
-      openCanvas: () => {
-        const commit = () =>
-          set({
-            currentView: 'canvas',
-            hasEnteredStudio: true,
-          })
-
-        if (get().currentView !== 'canvas' && !prefersReducedMotion()) {
-          const isLive = get().mode === 'LIVE'
-          transitionSeq += 1
-          set({
-            studioTransition: {
-              id: transitionSeq,
-              target: 'canvas',
-              label: isLive ? 'Mod Live · Scenă' : 'Studio Canvas',
-              sublabel: isLive
-                ? 'CONTRAST RIDICAT · GATA DE CÂNTAT'
-                : 'TABLĂ INTERACTIVĂ · SYNC LIVE',
-              accent: isLive ? 'brass' : 'slate',
-              onMidpoint: commit,
-            },
-          })
-          return
-        }
-        commit()
-      },
-      openLanding: () =>
-        set({
-          currentView: 'landing',
-          hasEnteredStudio: false,
-          studioTransition: null,
-        }),
-
-      hasEnteredStudio: false,
-      enterStudio: () => get().openCanvas(),
-      showWelcome: () => get().openHub('boards'),
 
       isAuthModalOpen: false,
       authModalInitialTab: 'accounts',
       openAuthModal: (tab = 'accounts') =>
         set({ isAuthModalOpen: true, authModalInitialTab: tab }),
       closeAuthModal: () => set({ isAuthModalOpen: false }),
-
-      forceDesktopCanvas: false,
-      setForceDesktopCanvas: (forceDesktopCanvas) => set({ forceDesktopCanvas }),
 
       mode: 'EDIT',
       setMode: (mode) => {
@@ -208,10 +111,6 @@ export const useWorkspaceStore = create<WorkspaceState>()(
           liveAutoScroll: mode === 'EDIT' ? false : get().liveAutoScroll,
         })
       },
-
-      isLeftPanelOpen: false,
-      setLeftPanelOpen: (isOpen) => set({ isLeftPanelOpen: isOpen }),
-      toggleLeftPanel: () => set((state) => ({ isLeftPanelOpen: !state.isLeftPanelOpen })),
 
       isRightPanelOpen: false,
       setRightPanelOpen: (isOpen) => set({ isRightPanelOpen: isOpen }),
@@ -269,17 +168,12 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       name: WORKSPACE_STORAGE_KEY,
       version: 1,
       storage: createSafeStorage(),
-      // The server always renders the landing page; restoring happens in an effect after hydration
+      // The server knows nothing of the session; restoring happens in an effect after hydration
       skipHydration: true,
       partialize: (state) => ({
-        currentView: state.currentView,
-        hasEnteredStudio: state.hasEnteredStudio,
-        hubTab: state.hubTab,
-        mode: state.mode,
         currentSongId: state.currentSongId,
         currentSetlistId: state.currentSetlistId,
         currentBoardId: state.currentBoardId,
-        forceDesktopCanvas: state.forceDesktopCanvas,
         liveTheme: state.liveTheme,
       }),
     }

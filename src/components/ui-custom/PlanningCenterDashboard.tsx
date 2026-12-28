@@ -5,6 +5,8 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { useRouter } from 'next/navigation'
+import { programHref } from '@/features/shell/routes'
 import { useClickStore } from '@/store/useClickStore'
 import { useProfileStore } from '@/store/useProfileStore'
 import {
@@ -87,7 +89,8 @@ export function PlanningCenterDashboard({
 
   const { folders, addFolder, addSetlistToFolder, addSong, updateSetlistDetails } =
     useLibraryStore()
-  const { setCurrentSetlistId, setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
+  const router = useRouter()
+  const { setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
     useWorkspaceStore()
   const { updateConfig, setNumerator } = useClickStore()
   const { role: userRole } = useProfileStore()
@@ -329,7 +332,6 @@ export function PlanningCenterDashboard({
       `Importat din Planning Center • ${currentPlan.serviceTypeName} (${songItems.length} piese)`
     )
 
-    let firstSongId: string | null = null
     for (const item of songItems) {
       const notesText = (item.notes || [])
         .map((n) => `[${n.category}] ${n.content}`)
@@ -343,7 +345,7 @@ export function PlanningCenterDashboard({
         .join('\n')
         .trim()
 
-      const createdId = addSong(
+      addSong(
         {
           user_id: 'pco-import',
           title: item.title,
@@ -360,11 +362,9 @@ export function PlanningCenterDashboard({
         },
         newSetlistId
       )
-      if (!firstSongId) firstSongId = createdId
     }
 
-    setCurrentSetlistId(newSetlistId)
-    if (firstSongId) setCurrentSongId(firstSongId)
+    router.push(programHref(newSetlistId, 'tabla'))
     setImportedBanner(`Importat „${setlistName}” (${songItems.length} piese) în SetlistMaster!`)
     setTimeout(() => {
       onOpenChange(false)

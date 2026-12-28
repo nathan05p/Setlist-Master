@@ -6,6 +6,8 @@ import { FileUp, Link2Off } from 'lucide-react'
 import { LiveStage } from '@/components/canvas/LiveStage'
 import type { LiveSong } from '@/lib/boardSongs'
 import { decodeShared, type SharedProgram } from '@/lib/shareLink'
+import { HOME_HREF } from '@/features/shell/routes'
+import { useAuthStore } from '@/store/useAuthStore'
 
 type State =
   | { status: 'loading' }
@@ -42,7 +44,10 @@ export function SharedStage() {
       s.status === 'ready' ? { ...s, shared: { ...s.shared, songs: s.shared.songs.map(change) } } : s
     )
 
-  const openApp = useCallback(() => router.push('/'), [router])
+  const openApp = useCallback(
+    () => router.push(useAuthStore.getState().currentAccount ? HOME_HREF : '/'),
+    [router]
+  )
 
   if (state.status === 'loading') {
     return (

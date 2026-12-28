@@ -125,7 +125,7 @@ export function SongPreviewDrawer() {
   return (
     <div
       className={cn(
-        'absolute top-3 left-3 bottom-3 w-[410px] max-w-[calc(100%-24px)] rounded-[28px] apple-glass border border-[#DFDDD5] shadow-apple-card z-40 flex flex-col overflow-hidden animate-dock-pop'
+        'absolute top-3 left-3 bottom-3 w-[410px] max-w-[calc(100%-24px)] rounded-[28px] apple-glass border border-[#DFDDD5] shadow-apple-card z-[60] flex flex-col overflow-hidden animate-dock-pop'
       )}
     >
       {/* Header */}

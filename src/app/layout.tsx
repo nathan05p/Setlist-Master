@@ -2,10 +2,10 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import { cn } from "@/lib/utils";
-import { WORKSPACE_STORAGE_KEY } from "@/lib/storageKeys";
+import { AUTH_STORAGE_KEY } from "@/lib/storageKeys";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { WorkspaceHeader } from "@/components/ui-custom/WorkspaceHeader";
-import { WorkspaceLayoutContent } from "@/components/ui-custom/WorkspaceLayoutContent";
+import { AppShell } from "@/features/shell/AppShell";
+import { HOME_HREF } from "@/features/shell/routes";
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ["latin", "latin-ext"],
@@ -27,7 +27,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "SetlistMaster — Studio pentru Muzicieni & Music Directors",
   description:
-    "Workspace vizual interactiv pentru setlist-uri, acorduri, versuri și mod Live pe scenă.",
+    "Workspace vizual interactiv pentru programe, acorduri, versuri și mod Live pe scenă.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
@@ -53,13 +53,10 @@ export const viewport: Viewport = {
   themeColor: "#1F1F1D",
 };
 
-/**
- * Runs before the first paint: someone returning to an open board should not see the landing page
- * while the app is still loading.
- */
-const RESTORE_SCRIPT = `try{
-var w=JSON.parse(localStorage.getItem('${WORKSPACE_STORAGE_KEY}')),a=JSON.parse(localStorage.getItem('setlist-auth-store-v1'));
-if(w&&w.state.currentView!=='landing'&&a&&a.state.currentAccount)document.documentElement.setAttribute('data-restoring','')
+/** Runs before the first paint: someone with a session goes straight past the landing page. */
+const RETURNING_USER_SCRIPT = `try{
+var a=JSON.parse(localStorage.getItem('${AUTH_STORAGE_KEY}'));
+if(location.pathname==='/'&&a&&a.state.currentAccount){document.documentElement.setAttribute('data-restoring','');location.replace('${HOME_HREF}')}
 }catch(e){}`;
 
 export default function RootLayout({
@@ -79,13 +76,12 @@ export default function RootLayout({
       )}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: RESTORE_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: RETURNING_USER_SCRIPT }} />
       </head>
       <body className="antialiased overflow-hidden bg-background text-foreground selection:bg-brand-accent/20 selection:text-brand-accent">
         <TooltipProvider>
           <div className="flex flex-col h-[100dvh] w-full bg-background overflow-hidden">
-            <WorkspaceHeader />
-            <WorkspaceLayoutContent>{children}</WorkspaceLayoutContent>
+            <AppShell>{children}</AppShell>
           </div>
         </TooltipProvider>
       </body>

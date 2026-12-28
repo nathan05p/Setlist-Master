@@ -1,0 +1,15 @@
+export const songsTexts = {
+  title: 'Piese',
+  search: 'Caută după titlu sau vers',
+  noResults: 'Nicio piesă găsită.',
+  noKey: 'fără tonalitate',
+  onBoard: 'Pe tablă',
+  larger: 'Mărește textul',
+  smaller: 'Micșorează textul',
+  lyricsLabel: 'Versurile piesei',
+  lyricsHint: 'Adaugă versurile piesei…',
+  saved: 'Se salvează automat pe acest dispozitiv',
+  missingTitle: 'Piesa nu mai există',
+  missingHint: 'A fost ștearsă sau a fost creată pe alt dispozitiv.',
+  back: 'Înapoi la piese',
+}

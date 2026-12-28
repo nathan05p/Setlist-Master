@@ -1012,17 +1012,6 @@
   }
 }
 
-@keyframes sl-studio-workspace-enter {
-  0% {
-    opacity: 0;
-    transform: translate3d(0, 10px, 0) scale(0.988);
-  }
-  100% {
-    opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-}
-
 .sl-shutter-top-in {
   animation: sl-shutter-top-in 0.34s cubic-bezier(0.76, 0, 0.24, 1) forwards;
 }
@@ -1048,9 +1037,6 @@
 .sl-studio-ring {
   animation: sl-studio-ring 0.86s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
-.sl-studio-reveal {
-  animation: sl-studio-workspace-enter 0.48s cubic-bezier(0.16, 1, 0.3, 1) both;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .sl-intro-overlay,
@@ -1063,8 +1049,7 @@
   .sl-sticker,
   .sl-marquee-up,
   .sl-marquee-down,
-  .sl-swoosh-path,
-  .sl-studio-reveal {
+  .sl-swoosh-path {
     animation: none !important;
     opacity: 1 !important;
     transform: none !important;
@@ -1072,7 +1057,7 @@
   }
 }
 
-/* Returning to an open board: keep the landing page out of sight until the session is restored */
+/* Someone with a session is on the way to /acasa: keep the landing page out of sight */
 html[data-restoring] .sl-landing {
   display: none;
 }

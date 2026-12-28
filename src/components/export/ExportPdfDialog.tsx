@@ -40,7 +40,7 @@ const LAYOUTS = [
   {
     id: 'songs' as const,
     label: 'Piesă cu piesă',
-    hint: 'Fiecare piesă începe pe pagina ei, în ordinea din setlist',
+    hint: 'Fiecare piesă începe pe pagina ei, în ordinea din program',
     icon: FileText,
   },
   {
