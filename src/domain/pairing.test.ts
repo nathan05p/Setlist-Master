@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest'
+import { pairDrawnSongs } from './pairing'
+
+describe('pairDrawnSongs', () => {
+  it('prefers the exact row, then pairs one to one by song or title', () => {
+    const { byItem, extras } = pairDrawnSongs(
+      [{ key: 'k1', title: 'Oceans', songId: 's1' }, { key: 'k2', title: 'Oceans', songId: 's1', programItemId: 'r1' },
+       { key: 'k3', title: 'Har' }, { key: 'k4', title: 'Altă piesă' }],
+      [{ itemId: 'r1', songId: 's1', title: 'Oceans' }, { itemId: 'r2', songId: 's1', title: 'Oceans' },
+       { itemId: 'r3', songId: 's9', title: 'har' }])
+    expect([...byItem].map(([id, d]) => [id, d.key])).toEqual([['r1', 'k2'], ['r2', 'k1'], ['r3', 'k3']])
+    expect(extras.map((d) => d.key)).toEqual(['k4'])
+  })
+  it('leaves a row unpaired and reuses a drawing whose row is gone', () => {
+    const { byItem, extras } = pairDrawnSongs(
+      [{ key: 'k1', title: 'Ţie  Doamne', programItemId: 'deleted' }],
+      [{ itemId: 'r1', title: 'ție doamne' }, { itemId: 'r2', title: 'ție doamne' }])
+    expect([...byItem].map(([id, d]) => [id, d.key])).toEqual([['r1', 'k1']])
+    expect(extras).toEqual([])
+  })
+})
