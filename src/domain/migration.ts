@@ -217,7 +217,8 @@ function rowNote(item: Raw, song: LibrarySong): string {
     parts.push(part)
   }
   if (title && normalizeTitle(title) !== normalizeTitle(song.title)) add(title)
-  if (meter && meter !== song.time_signature?.trim()) add(meter)
+  // The old widget stored 4/4 when no meter was known
+  if (meter && meter !== '4/4' && meter !== song.time_signature?.trim()) add(meter)
   return parts.join(' • ')
 }
 

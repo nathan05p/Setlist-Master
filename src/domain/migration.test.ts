@@ -279,12 +279,26 @@ describe('migrateToPrograms', () => {
     expect(songRows(programs[1])[0].note).toBe('Trupă')
   })
 
+  it('places the drawings of two songs with the same title on their own rows', () => {
+    const { programs, placements } = run({
+      library: library({
+        songs: [oldSong('a', 'Har', { transpose_steps: 0 }), oldSong('b', 'Har', { transpose_steps: 3 })],
+        folders: [folder('f1', 'B', [setlist('sl1', ['a', 'b'])])],
+      }),
+      drawn: { sl1: [{ key: 'kb', title: 'Har', songId: 'b' }, { key: 'ka', title: 'Har', songId: 'a' }] },
+    })
+    const [first, second] = programs[0].items
+    expect(placements).toEqual({ sl1: { ka: first.id, kb: second.id } })
+  })
+
   it('keeps a row title or meter that the final song does not have, in the row note', () => {
     const songs = [oldSong('s1', 'Oceans', { time_signature: '6/8' }), oldSong('s2', 'Har')]
     const note = (over: Partial<OldOrderItem>, id = 's1') =>
       songRows(run({ library: library({ songs }), order: { sl1: { items: [item('i1', id, over)] } } }).programs[0])[0].note
     expect(note({ title: ' oceans ', meter: ' 6/8 ' })).toBe('')
-    expect(note({ title: 'Oceans (seara)', meter: '4/4' })).toBe('Oceans (seara) • 4/4')
+    expect(note({ title: 'Oceans (seara)', meter: '3/4' })).toBe('Oceans (seara) • 3/4')
+    // The old widget wrote 4/4 when it knew no meter
+    expect(note({ title: 'Oceans (seara)', meter: ' 4/4 ' })).toBe('Oceans (seara)')
     // The arrangement already says it
     expect(note({ title: 'Acustic', note: 'Acustic', meter: '6/8' })).toBe('')
     const twice = run({

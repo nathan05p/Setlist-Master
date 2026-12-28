@@ -28,9 +28,11 @@ export function pairDrawnSongs(
 
   // Drawings tied to a row go first, so that another use of the same song cannot take them
   for (const row of rows) take(row, (d) => d.programItemId === row.itemId)
+  // Every song id before any title: two songs may share a title
+  for (const row of rows) take(row, (d) => !!row.songId && d.songId === row.songId)
   for (const row of rows) {
     const title = normalizeTitle(row.title)
-    take(row, (d) => (!!row.songId && d.songId === row.songId) || normalizeTitle(d.title) === title)
+    take(row, (d) => normalizeTitle(d.title) === title)
   }
 
   return { byItem, extras }

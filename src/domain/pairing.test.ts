@@ -24,4 +24,10 @@ describe('pairDrawnSongs', () => {
     expect(byItem.get('r1')?.key).toBe('k1')
     expect(extras).toEqual([])
   })
+  it('gives each of two songs with the same title its own drawing, whatever the order', () => {
+    const { byItem } = pairDrawnSongs(
+      [{ key: 'kb', title: 'Har', songId: 'b' }, { key: 'ka', title: 'Har', songId: 'a' }],
+      [{ itemId: 'r1', songId: 'a', title: 'Har' }, { itemId: 'r2', songId: 'b', title: 'Har' }])
+    expect([...byItem].map(([id, d]) => [id, d.key]).sort()).toEqual([['r1', 'ka'], ['r2', 'kb']])
+  })
 })
