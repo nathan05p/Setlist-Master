@@ -28,6 +28,27 @@ describe('chartSections', () => {
   })
 })
 
+describe('chord rows', () => {
+  it.each([
+    ['C(add9)  G\nDa', ['C(add9)', 'G']],
+    ['Am7(b5) D7\nDa', ['Am7(b5)', 'D7']],
+    ['Am7(b5) E7(#9)\nla', ['Am7(b5)', 'E7(#9)']],
+    ['[Verse 1]\nC(add9)\nDa', ['C(add9)']],
+    ['G D (x2)', ['G', 'D']],
+    ['(G D)\nDa', ['G', 'D']],
+    ['(C(add9) G)\nDa', ['C(add9)', 'G']],
+    ['(G) D\nDa', ['G', 'D']],
+    ['N.C. G', ['G']],
+    ['G | N.C.', ['G']],
+  ])('reads %j as chords', (chart, chords) => {
+    expect(chartSections(chart)[0].chords).toEqual(chords)
+  })
+  it('does not add a progression to a section whose chords have extensions', () => {
+    const lyrics = '[Verse 1]\nC(add9)  G\nDa'
+    expect(composeChart(lyrics, [{ name: 'Verse 1', progression: 'D', lyrics: null }])).toBe(lyrics)
+  })
+})
+
 describe('composeChart', () => {
   const structure = [
     { name: 'Verse 1', progression: 'G  C', lyrics: '' },
@@ -96,5 +117,21 @@ describe('composeChart', () => {
   it('writes headings that read back as headings, whatever the section is called', () => {
     const chart = composeChart(null, [{ name: 'Refren final x2', progression: 'C(add9) G', lyrics: '' }])
     expect(chartSections(chart).map((s) => [s.name, s.chords])).toEqual([['Refren final x2', ['C(add9)', 'G']]])
+  })
+  it.each([
+    ['G-D-Em-C', ['G', 'D', 'Em', 'C']],
+    ['G - D', ['G', 'D']],
+    ['G–D | Cm7-5', ['G', 'D', 'Cm7-5']],
+    ['(G D)', ['G', 'D']],
+  ])('keeps every chord of the progression %j', (progression, chords) => {
+    const chart = composeChart(null, [{ name: 'Pre-Chorus', progression, lyrics: 'Numele-Ți' }])
+    const [section] = chartSections(chart)
+    expect([section.name, section.chords]).toEqual(['Pre-Chorus', chords])
+    expect(chart).toContain('Numele-Ți')
+  })
+  it('leaves hyphenated words in a progression whole', () => {
+    expect(composeChart(null, [{ name: 'Tag', progression: 'G Numele-Ți Pre-Chorus', lyrics: null }])).toBe(
+      '[Tag]\n[G]   Numele-Ți   Pre-Chorus'
+    )
   })
 })

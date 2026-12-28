@@ -17,12 +17,18 @@ export interface OldSection {
   lyrics: string | null
 }
 
-const ROW_MARK_RE = /^(?:[|:]+|[-–—·/%]|x\d+|\d+x)$/i
+const ROW_MARK_RE = /^(?:[|:]+|[-–—·/%]|x\d+|\d+x|n\.?c\.?)$/i
 
 // Also accepts "C(add9)", which the chord token pattern alone does not
 const looksLikeChord = (token: string) => isChordToken(token.replace(/\([^)]*\)/g, ''))
 
-const unwrap = (token: string) => token.replace(/^\(|\)$/g, '')
+/** Drops the parentheses around chords, as in "(G D)", but not the one closing "Am7(b5)" */
+function unwrap(token: string): string {
+  if (/^\((?:[^()]|\([^()]*\))*\)$/.test(token)) return token.slice(1, -1)
+  const extra = token.split('(').length - token.split(')').length
+  if (extra > 0) return token.replace(/^\(/, '')
+  return extra < 0 ? token.replace(/\)$/, '') : token
+}
 
 function headingName(line: string): string | null {
   const known = formatSectionHeader(line, false)
@@ -39,7 +45,7 @@ function isChordRow(line: string): boolean {
   const tokens = line.trim().split(/\s+/)
   return (
     tokens.some((t) => looksLikeChord(unwrap(t))) &&
-    tokens.every((t) => ROW_MARK_RE.test(t) || looksLikeChord(unwrap(t)))
+    tokens.every((t) => ROW_MARK_RE.test(unwrap(t)) || looksLikeChord(unwrap(t)))
   )
 }
 
@@ -90,7 +96,7 @@ export function chartSections(chart: string): ChartSection[] {
     if (isChordRow(line)) {
       const next = rows[i + 1] ?? ''
       // Columns only mean something for a row of pure chords above plain words
-      const pure = line.trim().split(/\s+/).every((t) => !ROW_MARK_RE.test(t))
+      const pure = line.trim().split(/\s+/).every((t) => !ROW_MARK_RE.test(unwrap(t)))
       if (pure && next.trim() && !next.includes('[') && !headingName(next) && !isChordRow(next)) {
         line = mergeRow(line, next)
         i += 1
@@ -113,15 +119,22 @@ const sectionKey = (name: string) =>
     .trim()
     .toLowerCase()
 
+function bracketProgressionToken(token: string): string {
+  const bare = unwrap(token.replace(/^\[|\]$/g, ''))
+  if (looksLikeChord(bare)) return `[${bare}]`
+  // "G-D-Em-C": split only when every part is a chord, so hyphenated words stay whole
+  const parts = token.split(/([-–—])/)
+  const chords = parts.filter((_, i) => i % 2 === 0).map(unwrap)
+  if (!chords.every(looksLikeChord)) return token
+  return parts.map((part, i) => (i % 2 ? part : `[${chords[i / 2]}]`)).join('')
+}
+
 const progressionLine = (progression: string | null) =>
   (progression ?? '')
     .replace(/\|/g, ' | ')
     .split(/[\s,]+/)
     .filter(Boolean)
-    .map((t) => {
-      const bare = t.replace(/^\[|\]$/g, '')
-      return looksLikeChord(bare) ? `[${bare}]` : t
-    })
+    .map(bracketProgressionToken)
     .join('   ')
 
 const comparable = (text: string) => `\n${text.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').trim()}\n`.toLowerCase()
