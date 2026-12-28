@@ -142,6 +142,29 @@ describe('migrateToPrograms', () => {
     expect(songs).toHaveLength(3)
   })
 
+  it('rule 3: resolves a drawing without an id to its library song before pairing', () => {
+    const songs = [oldSong('s', 'Ție Doamne'), oldSong('h', 'Har')]
+    for (const [id, title] of [['s', 'Ţie Doamne'], ['h', 'har']]) {
+      const { programs, placements } = run({
+        library: library({ songs, folders: [folder('f1', 'B', [setlist('sl1', [])])] }),
+        order: { sl1: { items: [item('r', id, { title: 'Alt nume' })] } },
+        drawn: { sl1: [{ key: 'k', title }] },
+      })
+      expect(rows(programs[0])).toEqual([id])
+      expect(placements).toEqual({ sl1: { k: 'r' } })
+    }
+  })
+
+  it('tells which row each drawing belongs to', () => {
+    const { programs, placements } = run({
+      library: withBoards([{ id: 'b1', name: 'Joi' }]),
+      order: { sl1: { items: [item('i1', 's1', { chordChart: '[E]Alt' })] } },
+      drawn: { sl1: [{ key: 'a', title: 'Oceans', songId: 's1' }, { key: 'b', title: 'Sfânt' }, { key: 'c', title: '' }] },
+    })
+    const added = programs[0].items[1].id
+    expect(placements).toEqual({ sl1: { a: 'i1', b: added } })
+  })
+
   it('rule 4: creates songs missing from the library, once per title', () => {
     const made = item('i1', undefined, { title: 'Nouă', songKey: 'A', pcoSongId: '77', arrangementId: '8' })
     const { programs, songs } = run({ order: { sl1: { items: [made, { ...made, id: 'i2' }] } } })
@@ -202,21 +225,47 @@ describe('migrateToPrograms', () => {
     expect(run({ library: library({ songs: [chorded] }) }).songs[0].chart).toBe('[Verse 1]\n[G]Deja')
   })
 
-  it('rule 6: keeps words and chords that a row holds next to its chart', () => {
-    const own = item('i1', 's1', { chordChart: '[Verse 1]\nG  D', lyrics: '[Verse 1]\nVersuri doar aici' })
-    const { songs } = run({ order: { sl1: { items: [own] } } })
-    expect(songs.at(-1)!.chart).toContain('G  D')
-    expect(songs.at(-1)!.chart).toContain('Versuri doar aici')
-    const swapped = item('i1', 's1', { chordChart: 'Doar text', lyrics: '[A]Cu acorduri' })
-    const chart = run({ order: { sl1: { items: [swapped] } } }).songs.at(-1)!.chart
-    expect(chart).toContain('[A]Cu acorduri')
-    expect(chart).toContain('Doar text')
+  const added = (over: Partial<OldOrderItem>, songs = [oceans()]) =>
+    run({ library: library({ songs }), order: { sl1: { items: [item('i1', 's1', over)] } } }).songs.at(-1)!.chart
+
+  it('rule 6: an arrangement keeps the structure sections the board shows under its chart', () => {
+    const withBridge = { ...oceans(), structure: [...oceans().structure!, { id: 'y', name: 'Bridge', progression: 'Bm G', lyrics: 'Vorbe punte' }] }
+    const chart = added({ chordChart: '[Verse 1]\n[D]Mare [A]har' }, [withBridge])
+    expect(chartSections(chart).map((s) => [s.name, s.chords])).toEqual([['Verse 1', ['D', 'A']], ['Bridge', ['Bm', 'G']]])
+    expect(chart).toContain('Vorbe punte')
   })
 
-  it('rule 6: keeps chords that the lyrics of a row have and its chart does not, without repeating rows', () => {
-    const own = item('i1', 's1', { chordChart: '[Verse 1]\n[G]Vers  unu\nG  D', lyrics: '[Verse 1]\nG  D\n[F#m]Vers unu' })
-    const chart = run({ order: { sl1: { items: [own] } } }).songs.at(-1)!.chart
-    expect(chart).toBe('[Verse 1]\n[G]Vers  unu\nG  D\n\n[Versuri]\n[F#m]Vers unu')
+  it('rule 6: does not repeat lyrics that the chart of the row already has', () => {
+    const chart = '[Verse 1]\n[D]Mare  [A]har,\n[G]Oh\n[Chorus]\n[G]Oh [D]Slavă'
+    expect(added({ chordChart: chart, lyrics: '[Verse 1]\nMare har\nOh\n\n[Chorus]\nOh slavă' }, [oldSong('s1', 'Oceans')])).toBe(chart)
+    const other = added({ chordChart: chart, lyrics: 'Oh slavă\nMare har' })
+    expect(other).toBe(chart)
+  })
+
+  it('rule 6: keeps a section whose lines or heading appear only elsewhere in the chart', () => {
+    const chart = added({
+      chordChart: '[Verse 1]\nMare har ce sfânt\n[Tag]\nHar\nOh\n(x3)',
+      lyrics: '[Verse 1]\n[G]Mare har ce sfânt\n[D]Oh',
+    })
+    expect(chart).toContain('[Tag]\nHar\nOh\n(x3)')
+    expect(chart).toContain('[G]Mare har ce sfânt')
+  })
+
+  it('rule 6: keeps a progression whose chords appear only in another order or section', () => {
+    const chart = added({ chordChart: '[Verse 1]\nG D Em C', lyrics: '[Chorus]\nC G D Em\nSlava Lui' })
+    expect(chartSections(chart).map((s) => [s.name, s.chords])).toEqual(
+      expect.arrayContaining([['Verse 1', ['G', 'D', 'Em', 'C']], ['Chorus', ['C', 'G', 'D', 'Em']]])
+    )
+    expect(chart).toContain('Slava Lui')
+    const reordered = added({ chordChart: '[Verse 1]\n[G]Unu [D]doi', lyrics: '[Verse 1]\n[D]Unu [G]doi' })
+    expect(reordered).toContain('[D]Unu [G]doi')
+    expect(reordered).toContain('[G]Unu [D]doi')
+  })
+
+  it('rule 6: lyrics lead when only they have chords', () => {
+    const chart = added({ chordChart: 'Doar text', lyrics: '[A]Cu acorduri' })
+    expect(chart).toContain('[A]Cu acorduri')
+    expect(chart).toContain('Doar text')
   })
 
   it('rule 7: the old row note is the arrangement name, not a note', () => {
@@ -228,6 +277,28 @@ describe('migrateToPrograms', () => {
     expect(songRows(programs[0])[0].note).toBe('')
     // A second, different name for the same content has nowhere else to go
     expect(songRows(programs[1])[0].note).toBe('Trupă')
+  })
+
+  it('keeps a row title or meter that the final song does not have, in the row note', () => {
+    const songs = [oldSong('s1', 'Oceans', { time_signature: '6/8' }), oldSong('s2', 'Har')]
+    const note = (over: Partial<OldOrderItem>, id = 's1') =>
+      songRows(run({ library: library({ songs }), order: { sl1: { items: [item('i1', id, over)] } } }).programs[0])[0].note
+    expect(note({ title: ' oceans ', meter: ' 6/8 ' })).toBe('')
+    expect(note({ title: 'Oceans (seara)', meter: '4/4' })).toBe('Oceans (seara) • 4/4')
+    // The arrangement already says it
+    expect(note({ title: 'Acustic', note: 'Acustic', meter: '6/8' })).toBe('')
+    const twice = run({
+      library: library({ songs }),
+      order: { sl1: { items: [item('i0', 's1', { note: 'A', meter: '6/8' }), item('i1', 's1', { note: 'B', meter: 'B' })] } },
+    })
+    expect(songRows(twice.programs[0])[1].note).toBe('B')
+  })
+
+  it('reads numbers written as text', () => {
+    const songs = [oldSong('s1', 'Oceans', { tempo: '66 bpm' as unknown as number, transpose_steps: '-2' as unknown as number })]
+    const { songs: made, programs } = run({ library: library({ songs }) })
+    expect(made[0]).toMatchObject({ tempo: 66, transpose_steps: -2 })
+    expect(songRows(programs[0])[0].transpose).toBe(-2)
   })
 
   it('rule 8: keeps a real date and never guesses one from the name', () => {
@@ -263,8 +334,13 @@ describe('migrateToPrograms', () => {
     ])
   })
 
+  it('rule 10: keeps a board with only notes under an unknown id', () => {
+    const { programs } = run({ drawn: { default: [], s2: [] } })
+    expect(programs.map((p) => p.id)).toEqual(['sl1', 'default'])
+  })
+
   it('rule 11: drops untouched samples', () => {
-    expect(run({ library: null, openProgramId: 'sl1' })).toEqual({ programs: [], songs: [] })
+    expect(run({ library: null, openProgramId: 'sl1' })).toEqual({ programs: [], songs: [], placements: {} })
   })
 
   it('rule 11: keeps samples with something drawn, without lyrics', () => {
@@ -291,7 +367,7 @@ describe('migrateToPrograms', () => {
   })
 
   it('accepts empty data', () => {
-    expect(run({ library: { songs: [], folders: [], boards: [] } })).toEqual({ programs: [], songs: [] })
+    expect(run({ library: { songs: [], folders: [], boards: [] } })).toEqual({ programs: [], songs: [], placements: {} })
   })
 
   it('does not change its input', () => {

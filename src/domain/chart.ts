@@ -30,7 +30,7 @@ function unwrap(token: string): string {
   return extra < 0 ? token.replace(/\)$/, '') : token
 }
 
-function headingName(line: string): string | null {
+export function headingName(line: string): string | null {
   const known = formatSectionHeader(line, false)
   if (known) return known
   // Section names typed by the user ("Refren final x2") must not be read as a chord
@@ -114,7 +114,7 @@ export function chartSections(chart: string): ChartSection[] {
   return sections
 }
 
-const sectionKey = (name: string) =>
+export const sectionKey = (name: string) =>
   (formatSectionHeader(name, true) ?? formatSectionHeader(`[${name}]`, true) ?? name)
     .trim()
     .toLowerCase()
