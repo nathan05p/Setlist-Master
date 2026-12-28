@@ -261,30 +261,31 @@ export function PcoChordUploadModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-[1120px] w-[95vw] h-[90vh] p-0 bg-[#FAF9F6] text-[#2F312E] border border-[#D8DAD3] rounded-[28px] overflow-hidden flex flex-col shadow-2xl"
+        className="max-w-[1120px] w-[95vw] h-[90vh] p-0 bg-[#FAF9F6] text-[#1A1A18] border border-[#DFDDD5] rounded-[28px] overflow-hidden flex flex-col shadow-2xl"
       >
-        <DialogTitle className="sr-only">Export &amp; Upload Planning Center (ChordPro)</DialogTitle>
+        <DialogTitle className="sr-only">Trimite ChordPro în Planning Center</DialogTitle>
 
         {/* Header */}
-        <div className="h-14 px-5 bg-[#ECECE4] border-b border-[#D8DAD3] flex items-center justify-between gap-3 shrink-0">
+        <div className="h-14 px-5 bg-[#ECE9E2] border-b border-[#DFDDD5] flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#566246] text-[#F7CB15] flex items-center justify-center shadow-xs shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-[#3E463D] text-[#D9CCA8] flex items-center justify-center shadow-xs shrink-0">
               <FileCode2 className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-sm sm:text-base font-extrabold text-[#2F312E] truncate">
+              <h2 className="text-sm sm:text-base font-extrabold text-[#1A1A18] truncate">
                 Convertor &amp; Upload Planning Center (ChordPro)
               </h2>
-              <p className="text-[11px] text-[#747A74] truncate hidden sm:block">
+              <p className="text-[12px] text-[#6C6961] truncate hidden sm:block">
                 Transformă versurile și acordurile de pe tablă în formatul nativ PCO cu transpunere automată în Music Stand
               </p>
             </div>
           </div>
 
           <button
+                aria-label="Închide"
             type="button"
             onClick={() => onOpenChange(false)}
-            className="w-8 h-8 rounded-xl bg-white/80 hover:bg-white border border-[#D8DAD3] flex items-center justify-center text-[#747A74] hover:text-[#2F312E]"
+            className="w-8 h-8 rounded-xl bg-white/80 hover:bg-white border border-[#DFDDD5] flex items-center justify-center text-[#6C6961] hover:text-[#1A1A18]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -293,11 +294,11 @@ export function PcoChordUploadModal({
         {/* Main 2-Column Split */}
         <div className="flex-1 flex flex-col lg:flex-row overflow-hidden">
           {/* LEFT: Controls + Editable ChordPro */}
-          <div className="w-full lg:w-[52%] h-[55%] lg:h-full border-b lg:border-b-0 lg:border-r border-[#D8DAD3] flex flex-col overflow-hidden bg-[#F4F3EE]">
+          <div className="w-full lg:w-[52%] h-[55%] lg:h-full border-b lg:border-b-0 lg:border-r border-[#DFDDD5] flex flex-col overflow-hidden bg-[#F5F4F0]">
             {/* Source + Target Controls */}
-            <div className="p-4 space-y-3 border-b border-[#D8DAD3] bg-[#FAF9F6] shrink-0">
+            <div className="p-4 space-y-3 border-b border-[#DFDDD5] bg-[#FAF9F6] shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#ECECE4] border border-[#D8DAD3]">
+                <div className="flex items-center gap-1 p-1 rounded-xl bg-[#ECE9E2] border border-[#DFDDD5]">
                   {(
                     [
                       ['board', 'Din Tabla Curentă'],
@@ -310,10 +311,10 @@ export function PcoChordUploadModal({
                       type="button"
                       onClick={() => setSource(id)}
                       className={cn(
-                        'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all',
+                        'px-2.5 py-1 rounded-lg text-[12px] font-bold transition-all',
                         source === id
-                          ? 'bg-white text-[#2F312E] shadow-xs'
-                          : 'text-[#747A74] hover:text-[#2F312E]'
+                          ? 'bg-white text-[#1A1A18] shadow-xs'
+                          : 'text-[#6C6961] hover:text-[#1A1A18]'
                       )}
                     >
                       {label}
@@ -321,12 +322,12 @@ export function PcoChordUploadModal({
                   ))}
                 </div>
 
-                <label className="flex items-center gap-1.5 text-[11px] font-bold text-[#566246] cursor-pointer">
+                <label className="flex items-center gap-1.5 text-[12px] font-bold text-[#4A4944] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={normalizeHeaders}
                     onChange={(e) => setNormalizeHeaders(e.target.checked)}
-                    className="rounded accent-[#566246]"
+                    className="rounded accent-[#3E463D]"
                   />
                   Secțiuni standard PCO (Verse/Chorus)
                 </label>
@@ -335,14 +336,15 @@ export function PcoChordUploadModal({
               {/* Target Plan & Song Selector */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[10px] font-extrabold uppercase tracking-wider text-[#747A74]">
+                  <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C6961]">
                     Program Planning Center
                   </label>
                   <select
+                aria-label="Program Planning Center"
                     value={targetPlanId}
                     onChange={(e) => setTargetPlanId(e.target.value)}
                     disabled={isLoadingPlans}
-                    className="mt-1 w-full h-9 px-2.5 rounded-xl bg-white border border-[#D8DAD3] text-xs font-bold text-[#2F312E] focus:outline-none focus:border-[#566246]"
+                    className="mt-1 w-full h-9 px-2.5 rounded-xl bg-white border border-[#DFDDD5] text-xs font-bold text-[#1A1A18] focus:outline-none focus:border-[#3E463D]"
                   >
                     {plans.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -353,10 +355,11 @@ export function PcoChordUploadModal({
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-extrabold uppercase tracking-wider text-[#747A74]">
+                  <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C6961]">
                     Piesa țintă din Plan
                   </label>
                   <select
+                aria-label="Piesa din program"
                     value={targetItemId}
                     onChange={(e) => {
                       setTargetItemId(e.target.value)
@@ -365,7 +368,7 @@ export function PcoChordUploadModal({
                       if (found?.bpm) setMetaBpm(String(found.bpm))
                       if (found?.meter) setMetaMeter(found.meter)
                     }}
-                    className="mt-1 w-full h-9 px-2.5 rounded-xl bg-white border border-[#D8DAD3] text-xs font-bold text-[#2F312E] focus:outline-none focus:border-[#566246]"
+                    className="mt-1 w-full h-9 px-2.5 rounded-xl bg-white border border-[#DFDDD5] text-xs font-bold text-[#1A1A18] focus:outline-none focus:border-[#3E463D]"
                   >
                     {planSongs.length === 0 ? (
                       <option value="">(Nicio piesă în plan)</option>
@@ -384,31 +387,31 @@ export function PcoChordUploadModal({
               {/* Key, BPM, Meter */}
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="text-[10px] font-bold text-[#747A74] uppercase">Gamă (Key)</label>
+                  <label className="text-[11px] font-bold text-[#6C6961] uppercase">Tonalitate</label>
                   <Input
                     value={metaKey}
                     onChange={(e) => setMetaKey(e.target.value)}
                     placeholder="G"
-                    className="mt-0.5 h-8 rounded-lg bg-white border-[#D8DAD3] font-mono text-xs font-bold text-[#23748A]"
+                    className="mt-0.5 h-8 rounded-lg bg-white border-[#DFDDD5] font-mono text-xs font-bold text-[#354659]"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-[#747A74] uppercase">BPM</label>
+                  <label className="text-[11px] font-bold text-[#6C6961] uppercase">BPM</label>
                   <Input
                     type="number"
                     value={metaBpm}
                     onChange={(e) => setMetaBpm(e.target.value)}
                     placeholder="72"
-                    className="mt-0.5 h-8 rounded-lg bg-white border-[#D8DAD3] font-mono text-xs font-bold text-[#8F6E05]"
+                    className="mt-0.5 h-8 rounded-lg bg-white border-[#DFDDD5] font-mono text-xs font-bold text-[#6E5A28]"
                   />
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-[#747A74] uppercase">Măsură</label>
+                  <label className="text-[11px] font-bold text-[#6C6961] uppercase">Măsură</label>
                   <Input
                     value={metaMeter}
                     onChange={(e) => setMetaMeter(e.target.value)}
                     placeholder="4/4"
-                    className="mt-0.5 h-8 rounded-lg bg-white border-[#D8DAD3] font-mono text-xs font-bold"
+                    className="mt-0.5 h-8 rounded-lg bg-white border-[#DFDDD5] font-mono text-xs font-bold"
                   />
                 </div>
               </div>
@@ -417,31 +420,31 @@ export function PcoChordUploadModal({
             {/* Raw Editable ChordPro Textarea */}
             <div className="flex-1 flex flex-col p-3 overflow-hidden">
               <div className="flex items-center justify-between mb-1.5 px-1">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
                   Format PCO ChordPro (editabil live)
                 </span>
-                <span className="text-[10px] font-mono text-[#747A74]">
+                <span className="text-[11px] font-mono text-[#6C6961]">
                   Acorduri între [ ], ex: [G]Doamne [C/E]Numele-Ți
                 </span>
               </div>
-              <textarea
+              <textarea aria-label="Conținut ChordPro"
                 value={chordPro}
                 onChange={(e) => setChordPro(e.target.value)}
                 spellCheck={false}
                 placeholder={`Verse 1\n[G]Doamne, Numele-[C]Ți înalț\n[D]Doamne, laudă-[C]Ți cânt Ție`}
-                className="flex-1 w-full p-3.5 rounded-2xl bg-[#1D1F1B] text-[#F1F2EB] font-mono text-xs leading-relaxed border border-[#383B33] focus:outline-none focus:border-[#76BED0] resize-none"
+                className="flex-1 w-full p-3.5 rounded-2xl bg-[#1D1F1B] text-[#F2F1EC] font-mono text-xs leading-relaxed border border-[#383B33] focus:outline-none focus:border-[#8BA5BE] resize-none"
               />
             </div>
           </div>
 
           {/* RIGHT: Live Planning Center Music Stand Visual Preview */}
           <div className="flex-1 flex flex-col overflow-hidden bg-white">
-            <div className="px-4 py-2.5 border-b border-[#E5E6DF] bg-[#FAF9F6] flex items-center justify-between shrink-0">
-              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#2F312E]">
-                <Sparkles className="w-3.5 h-3.5 text-[#2E8FA8]" />
+            <div className="px-4 py-2.5 border-b border-[#E5E2DA] bg-[#FAF9F6] flex items-center justify-between shrink-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#1A1A18]">
+                <Sparkles className="w-3.5 h-3.5 text-[#354659]" />
                 Previzualizare Planning Center Music Stand
               </span>
-              <span className="text-[11px] font-mono font-bold text-[#566246]">
+              <span className="text-[12px] font-mono font-bold text-[#4A4944]">
                 {preview.sectionCount} secțiuni • {preview.chordCount} acorduri
               </span>
             </div>
@@ -449,19 +452,19 @@ export function PcoChordUploadModal({
             <div className="flex-1 overflow-y-auto p-6">
               <div className="max-w-lg mx-auto space-y-2">
                 {/* Sheet Header */}
-                <div className="pb-3 mb-4 border-b-2 border-[#2F312E]/15 flex items-baseline justify-between gap-2">
-                  <h3 className="text-lg font-extrabold text-[#2F312E]">
+                <div className="pb-3 mb-4 border-b-2 border-[#1F1F1D]/15 flex items-baseline justify-between gap-2">
+                  <h3 className="text-lg font-extrabold text-[#1A1A18]">
                     {selectedPcoSong?.title || activeSong?.title || 'Piesă fără titlu'}
                   </h3>
-                  <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#566246] shrink-0">
-                    {metaKey && <span className="px-2 py-0.5 rounded bg-[#E6F3F7] text-[#23748A]">Key: {metaKey}</span>}
+                  <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#4A4944] shrink-0">
+                    {metaKey && <span className="px-2 py-0.5 rounded bg-[#EFF1F4] text-[#354659]">Key: {metaKey}</span>}
                     {metaBpm && <span>{metaBpm} BPM</span>}
                     {metaMeter && <span>{metaMeter}</span>}
                   </div>
                 </div>
 
                 {preview.lines.length === 0 ? (
-                  <p className="text-xs text-[#878E88] italic py-8 text-center">
+                  <p className="text-xs text-[#6C6961] italic py-8 text-center">
                     Scrie versuri și acorduri în stânga pentru a vedea previzualizarea compatibilă PCO.
                   </p>
                 ) : (
@@ -471,7 +474,7 @@ export function PcoChordUploadModal({
                       return (
                         <div
                           key={i}
-                          className="pt-2 text-xs font-black uppercase tracking-wider text-[#2F312E] border-b border-[#E5E6DF] pb-0.5 inline-block"
+                          className="pt-2 text-xs font-black uppercase tracking-wider text-[#1A1A18] border-b border-[#E5E2DA] pb-0.5 inline-block"
                         >
                           {line.text}
                         </div>
@@ -481,7 +484,7 @@ export function PcoChordUploadModal({
                       return (
                         <div
                           key={i}
-                          className="text-xs italic text-[#8F6E05] bg-[#FEF7D6]/70 px-2.5 py-1 rounded-lg inline-block"
+                          className="text-xs italic text-[#6E5A28] bg-[#F4EFDE]/70 px-2.5 py-1 rounded-lg inline-block"
                         >
                           ({line.text})
                         </div>
@@ -491,10 +494,10 @@ export function PcoChordUploadModal({
                       <div key={i} className="flex flex-wrap items-end leading-tight pt-1">
                         {(line.segments || []).map((seg, sIdx) => (
                           <span key={sIdx} className="inline-flex flex-col mr-0.5">
-                            <span className="font-mono text-[11px] font-extrabold text-[#2E8FA8] min-h-[15px] pr-1">
+                            <span className="font-mono text-[12px] font-extrabold text-[#354659] min-h-[15px] pr-1">
                               {seg.chord || '\u00A0'}
                             </span>
-                            <span className="text-[14px] text-[#2F312E] whitespace-pre">
+                            <span className="text-[14px] text-[#1A1A18] whitespace-pre">
                               {seg.lyric || (seg.chord ? '   ' : '')}
                             </span>
                           </span>
@@ -514,32 +517,32 @@ export function PcoChordUploadModal({
             className={cn(
               'mx-5 mt-3 px-4 py-2.5 rounded-xl text-xs font-bold border',
               feedback.type === 'ok'
-                ? 'bg-[#EEF4EE] border-[#A4C2A5] text-[#465138]'
-                : 'bg-[#FDECE8] border-[#F55D3E]/40 text-[#B8321A]'
+                ? 'bg-[#EDF0EC] border-[#9BB099] text-[#3E463D]'
+                : 'bg-[#F7E9E5] border-[#A33E2F]/40 text-[#8A3226]'
             )}
           >
             {feedback.text}
           </div>
         )}
 
-        <div className="px-5 py-3.5 bg-[#ECECE4] border-t border-[#D8DAD3] flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div className="px-5 py-3.5 bg-[#ECE9E2] border-t border-[#DFDDD5] flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={handleCopy}
-              className="h-9 rounded-xl bg-white border-[#D8DAD3] text-xs font-bold flex items-center gap-1.5"
+              className="h-9 rounded-xl bg-white border-[#DFDDD5] text-xs font-bold flex items-center gap-1.5"
             >
-              {copied ? <Check className="w-3.5 h-3.5 text-[#566246]" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-[#4A4944]" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copiat!' : 'Copiază ChordPro'}
             </Button>
             <Button
               type="button"
               variant="outline"
               onClick={handleDownloadCho}
-              className="h-9 rounded-xl bg-white border-[#D8DAD3] text-xs font-bold flex items-center gap-1.5"
+              className="h-9 rounded-xl bg-white border-[#DFDDD5] text-xs font-bold flex items-center gap-1.5"
             >
-              <Download className="w-3.5 h-3.5 text-[#2E8FA8]" />
+              <Download className="w-3.5 h-3.5 text-[#354659]" />
               Descarcă .cho
             </Button>
           </div>
@@ -549,12 +552,12 @@ export function PcoChordUploadModal({
               type="button"
               onClick={handleAttachChoToPlan}
               disabled={isAttaching || !selectedPlan || !chordPro.trim()}
-              className="h-9 rounded-xl bg-[#2F312E] hover:bg-[#444742] text-white text-xs font-bold flex items-center gap-1.5"
+              className="h-9 rounded-xl bg-[#1F1F1D] hover:bg-[#444742] text-white text-xs font-bold flex items-center gap-1.5"
             >
               {isAttaching ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Paperclip className="w-3.5 h-3.5 text-[#F7CB15]" />
+                <Paperclip className="w-3.5 h-3.5 text-[#D9CCA8]" />
               )}
               Atașează .cho la Plan
             </Button>
@@ -568,12 +571,12 @@ export function PcoChordUploadModal({
                 !selectedPcoSong?.songId ||
                 !selectedPcoSong?.arrangementId
               }
-              className="h-9 px-4 rounded-xl bg-gradient-to-r from-[#566246] to-[#465138] hover:from-[#647252] hover:to-[#525E42] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+              className="h-9 px-4 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
             >
               {isSubmitting ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Send className="w-3.5 h-3.5 text-[#F7CB15]" />
+                <Send className="w-3.5 h-3.5 text-[#D9CCA8]" />
               )}
               Actualizează Chord Chart în PCO
             </Button>

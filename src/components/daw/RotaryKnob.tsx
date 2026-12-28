@@ -140,10 +140,10 @@ export function RotaryKnob({
           </g>
         </svg>
       </div>
-      <span className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-[#C8C5BA] leading-none">
+      <span className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#C8C5BA] leading-none">
         {label}
       </span>
-      <span className="text-[9px] font-mono tabular-nums text-[#8BA5BE] leading-none">
+      <span className="text-[11px] font-mono tabular-nums text-[#8BA5BE] leading-none">
         {displayVal}
         {unit}
       </span>

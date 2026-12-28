@@ -18,8 +18,10 @@ import {
   ArrowRightToLine,
   X,
 } from 'lucide-react'
+import { confirmDelete } from '@/components/ui/feedback'
+import { deleteBoard } from '@/lib/deleteBoard'
 import { cn } from '@/lib/utils'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter  } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -37,12 +39,10 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
     songs,
     folders,
     addSetlistToFolder,
-    removeSetlist,
     removeSongFromSetlist,
     removeSong,
     boards,
     addBoard,
-    removeBoard,
   } = useLibraryStore()
 
   const {
@@ -120,6 +120,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
         meter: song.time_signature,
         lyrics: song.lyrics,
         structure: song.structure,
+        librarySongId: song.id,
       },
       activeBoardId,
       baseX,
@@ -142,6 +143,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
       ...l,
       id: generateId(),
       song_id: currentSetlistId,
+      placementId: undefined,
       x: l.x + 40,
       y: l.y + 40,
     }))
@@ -219,18 +221,20 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
       {/* Search Header */}
       <div className="p-3.5 border-b border-[#DFDDD5]">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#85827A]" />
-          <input
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6C6961]" />
+          <input aria-label="Caută piese, game, programe"
             type="text"
             placeholder="Caută piese, game, programe..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-9 pl-9 pr-8 text-xs font-medium bg-[#FAF9F6] border border-[#DFDDD5] text-[#1A1A18] placeholder:text-[#85827A] focus:border-[#1F1F1D] focus:ring-2 focus:ring-[#1F1F1D]/10 rounded-xl transition-all outline-none shadow-xs"
+            className="w-full h-9 pl-9 pr-8 text-xs font-medium bg-[#FAF9F6] border border-[#DFDDD5] text-[#1A1A18] placeholder:text-[#6C6961] focus:border-[#1F1F1D] focus:ring-2 focus:ring-[#1F1F1D]/10 rounded-xl transition-all outline-none shadow-xs"
           />
           {searchQuery && (
             <button
+              type="button"
+              aria-label="Golește căutarea"
               onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-[#85827A] hover:text-[#1A1A18] hover:bg-[#ECE9E2]"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-full text-[#6C6961] hover:text-[#1A1A18] hover:bg-[#ECE9E2]"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -258,7 +262,14 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
                 songCount={(sl.songIds || []).length}
                 defaultOpen={fIdx === 0 && slIdx === 0}
                 query={searchQuery}
-                onDelete={() => removeSetlist(sl.id)}
+                onDelete={() =>
+                  confirmDelete({
+                    title: `Ștergi programul „${sl.name}”?`,
+                    description:
+                      'Se șterge și tabla programului. Piesele rămân în bibliotecă. Acțiunea nu poate fi anulată.',
+                    onConfirm: () => deleteBoard(sl.id),
+                  })
+                }
               >
                 {sl?.songIds?.map((songId) => (
                   <TreeSong
@@ -273,7 +284,14 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
                     }}
                     onQuickAdd={() => handleQuickDropSongToBoard(songId)}
                     onEdit={() => openEditSongModal(songId)}
-                    onDelete={() => removeSongFromSetlist(sl.id, songId)}
+                    onDelete={() =>
+                      confirmDelete({
+                        title: 'Scoți piesa din program?',
+                        description: `Piesa rămâne în bibliotecă și pe tablă, dar nu mai face parte din „${sl.name}”.`,
+                        confirmLabel: 'Scoate',
+                        onConfirm: () => removeSongFromSetlist(sl.id, songId),
+                      })
+                    }
                   />
                 ))}
 
@@ -281,11 +299,11 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
                   <button
                     type="button"
                     onClick={() => handleStartPlaceSetlist(sl.name, sl.songIds || [])}
-                    className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 mt-1.5 text-[11px] font-extrabold rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] shadow-xs transition-all active:scale-[0.99]"
+                    className="w-full flex items-center justify-center gap-1.5 px-2.5 py-2 mt-1.5 text-[12px] font-extrabold rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] shadow-xs transition-all active:scale-[0.99]"
                     title="Plasează toate piesele din acest setlist structurat pe tabla Studio (alegi direcția și poziția)"
                   >
                     <LayoutGrid className="w-3.5 h-3.5 text-[#D9CCA8] shrink-0" />
-                    <span className="truncate">Add Setlist Songs on Studio</span>
+                    <span className="truncate">Așază piesele pe tablă</span>
                   </button>
                 )}
 
@@ -309,7 +327,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
                 className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-[#706E67] hover:text-[#1A1A18] hover:bg-[#FAF9F6] rounded-xl transition-all mt-1"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Program (Setlist) nou</span>
+                <span>Program nou</span>
               </button>
             )}
           </TreeSection>
@@ -317,7 +335,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
 
         {/* All Songs Library */}
         <TreeSection
-          name="Toate Piesele"
+          name="Toate piesele"
           count={songs.length}
           icon={<Disc3 className="w-3.5 h-3.5 text-[#4A4944]" />}
           iconBg="bg-[#E2DFD7]"
@@ -336,14 +354,21 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
               }}
               onQuickAdd={() => handleQuickDropSongToBoard(song.id)}
               onEdit={() => openEditSongModal(song.id)}
-              onDelete={() => removeSong(song.id)}
+              onDelete={() =>
+                confirmDelete({
+                  title: `Ștergi „${song.title}” din bibliotecă?`,
+                  description:
+                    'Dispare din toate programele, cu versuri și acorduri. Acțiunea nu poate fi anulată.',
+                  onConfirm: () => removeSong(song.id),
+                })
+              }
             />
           ))}
         </TreeSection>
 
         {/* Custom Boards Section */}
         <TreeSection
-          name="Table (Boards)"
+          name="Table"
           count={boards.length}
           icon={<LayoutGrid className="w-3.5 h-3.5 text-[#354659]" />}
           iconBg="bg-[#E5E8EC]"
@@ -356,7 +381,13 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
               id={board.id}
               name={board.name}
               query={searchQuery}
-              onDelete={() => removeBoard(board.id)}
+              onDelete={() =>
+                confirmDelete({
+                  title: `Ștergi tabla „${board.name}”?`,
+                  description: 'Se șterge tot ce este pe ea. Acțiunea nu poate fi anulată.',
+                  onConfirm: () => deleteBoard(board.id),
+                })
+              }
               onAddToSetlist={
                 currentSetlistId ? () => handleAddBoardToSetlist(board.id) : undefined
               }
@@ -368,7 +399,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
               className="w-full flex items-center gap-2 px-2.5 py-1.5 text-xs font-semibold text-[#706E67] hover:text-[#1A1A18] hover:bg-[#FAF9F6] rounded-xl transition-all mt-0.5"
             >
               <Plus className="w-3.5 h-3.5" />
-              <span>Creează Tablă nouă</span>
+              <span>Tablă nouă</span>
             </button>
           )}
         </TreeSection>
@@ -381,7 +412,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
           className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-[#FAF9F6] bg-[#1F1F1D] hover:bg-[#30302D] rounded-2xl transition-all shadow-glow-accent hover:-translate-y-0.5 active:scale-[0.98]"
         >
           <Plus className="w-4 h-4" strokeWidth={2.5} />
-          Piesă Nouă
+          Piesă nouă
         </button>
       </div>
 
@@ -394,26 +425,26 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
 
       {/* New Setlist Modal */}
       <Dialog open={isAddSetlistOpen} onOpenChange={setIsAddSetlistOpen}>
-        <DialogContent className="max-w-md bg-[#FAF9F6] border-[#D8DAD3]">
+        <DialogContent className="max-w-md bg-[#FAF9F6] border-[#DFDDD5]">
           <DialogHeader>
-            <DialogTitle className="text-lg font-extrabold text-[#2F312E]">
+            <DialogTitle className="text-lg font-extrabold text-[#1A1A18]">
               Program (Setlist) nou
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-3">
             <div className="space-y-1.5">
-              <Label className="text-xs font-bold text-[#566246]">Numele programului</Label>
+              <Label className="text-xs font-bold text-[#4A4944]">Numele programului</Label>
               <Input
                 autoFocus
                 placeholder="ex: Duminică, 17 aug • Seara"
                 value={newSetlistName}
                 onChange={(e) => setNewSetlistName(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && handleAddSetlist()}
-                className="h-11 rounded-xl bg-white border-[#D8DAD3]"
+                className="h-11 rounded-xl bg-white border-[#DFDDD5]"
               />
             </div>
           </div>
-          <DialogFooter className="rounded-b-3xl bg-[#ECECE4]/60">
+          <DialogFooter className="rounded-b-3xl bg-[#ECE9E2]/60">
             <Button variant="outline" className="rounded-xl" onClick={() => setIsAddSetlistOpen(false)}>
               Anulează
             </Button>
@@ -422,7 +453,7 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
               onClick={handleAddSetlist}
               disabled={!newSetlistName.trim()}
             >
-              Creează Program
+              Creează programul
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -435,112 +466,84 @@ export function WorkspaceLeftPanel({ isOpen }: { isOpen: boolean }) {
   )
 }
 
-function ContextMenuAction({
+function RowActions({
   onQuickAdd,
+  onCopy,
   onEdit,
   onDelete,
   isActive,
 }: {
   onQuickAdd?: () => void
+  onCopy?: () => void
   onEdit?: () => void
   onDelete?: () => void
   isActive?: boolean
 }) {
-  const [isOpen, setIsOpen] = useState(false)
   return (
-    <Dialog open={isOpen} onOpenChange={setIsOpen}>
-      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
-        {onQuickAdd && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onQuickAdd()
-            }}
-            className={cn(
-              'p-1 rounded-lg transition-colors',
-              isActive
-                ? 'hover:bg-white/20 text-[#FAF9F6]'
-                : 'hover:bg-[#EFF1F4] text-[#354659]'
-            )}
-            title="Pune direct pe tablă"
-          >
-            <ArrowRightToLine className="w-3.5 h-3.5" />
-          </button>
-        )}
-        {onEdit && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onEdit()
-            }}
-            className={cn(
-              'p-1 rounded-lg transition-colors',
-              isActive
-                ? 'hover:bg-white/20 text-[#F2F1EC]'
-                : 'hover:bg-[#E2DFD7] text-[#4A4944]'
-            )}
-            title="Editează detalii piesă"
-          >
-            <Edit2 className="w-3 h-3" />
-          </button>
-        )}
-        {onDelete && (
-          <DialogTrigger
-            render={
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setIsOpen(true)
-                }}
-                className={cn(
-                  'p-1 rounded-lg transition-colors',
-                  isActive
-                    ? 'hover:bg-[#9E473E] text-white'
-                    : 'hover:bg-[#F5E8E6] text-[#85827A] hover:text-[#9E473E]'
-                )}
-                title="Șterge"
-              />
-            }
-          >
-            <Trash2 className="w-3 h-3" />
-          </DialogTrigger>
-        )}
-      </div>
-
-      <DialogContent onClick={(e) => e.stopPropagation()} className="max-w-sm bg-[#FAF9F6] border-[#D8DAD3]">
-        <DialogHeader>
-          <DialogTitle className="font-extrabold text-[#2F312E]">Confirmare ștergere</DialogTitle>
-        </DialogHeader>
-        <p className="text-sm text-[#747A74]">
-          Ești sigur că vrei să elimini acest element din listă?
-        </p>
-        <DialogFooter className="rounded-b-3xl bg-[#ECECE4]/60">
-          <Button
-            variant="outline"
-            className="rounded-xl"
-            onClick={(e) => {
-              e.stopPropagation()
-              setIsOpen(false)
-            }}
-          >
-            Anulează
-          </Button>
-          <Button
-            className="rounded-xl font-bold bg-[#9E473E] hover:bg-[#873B33] text-white"
-            onClick={(e) => {
-              e.stopPropagation()
-              setIsOpen(false)
-              if (onDelete) onDelete()
-            }}
-          >
-            Șterge
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+    <div
+      className={cn(
+        // With a mouse the actions float over the row on hover, so titles keep their full width
+        'z-10 flex items-center flex-shrink-0 rounded-xl transition-opacity [@media(hover:hover)]:absolute [@media(hover:hover)]:inset-y-0 [@media(hover:hover)]:right-0 [@media(hover:hover)]:px-1.5 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-within:opacity-100',
+        isActive ? 'bg-[#1F1F1D]' : 'bg-[#FAF9F6]'
+      )}
+    >
+      {onQuickAdd && (
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          title="Pune pe tablă"
+          aria-label="Pune pe tablă"
+          className={cn(
+            'relative p-1.5 rounded-lg transition-colors',
+            isActive ? 'hover:bg-white/20' : 'text-[#354659] hover:bg-[#E3E7EC]'
+          )}
+        >
+          <ArrowRightToLine className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {onCopy && (
+        <button
+          type="button"
+          onClick={onCopy}
+          title="Copiază elementele în programul curent"
+          aria-label="Copiază elementele în programul curent"
+          className={cn(
+            'relative p-1.5 rounded-lg transition-colors',
+            isActive ? 'hover:bg-white/20' : 'text-[#4A4944] hover:bg-[#E2DFD7]'
+          )}
+        >
+          <Copy className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {onEdit && (
+        <button
+          type="button"
+          onClick={onEdit}
+          title="Editează piesa"
+          aria-label="Editează piesa"
+          className={cn(
+            'relative p-1.5 rounded-lg transition-colors',
+            isActive ? 'hover:bg-white/20' : 'text-[#4A4944] hover:bg-[#E2DFD7]'
+          )}
+        >
+          <Edit2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+      {onDelete && (
+        <button
+          type="button"
+          onClick={onDelete}
+          title="Șterge"
+          aria-label="Șterge"
+          className={cn(
+            'relative p-1.5 rounded-lg transition-colors',
+            isActive ? 'hover:bg-[#8A3226]' : 'text-[#6C6961] hover:bg-[#F5E8E6] hover:text-[#8A3226]'
+          )}
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </button>
+      )}
+    </div>
   )
 }
 
@@ -575,17 +578,17 @@ function TreeSection({
           <span className={cn('w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0', iconBg)}>
             {icon}
           </span>
-          <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54] group-hover:text-[#1A1A18] truncate">
+          <span className="text-[13px] font-extrabold text-[#4A4944] group-hover:text-[#1A1A18] truncate">
             {name}
           </span>
         </div>
         <div className="flex items-center gap-1.5 flex-shrink-0">
-          <span className="px-1.5 py-0.5 rounded-md bg-[#E2DFD7] text-[10px] font-bold text-[#5C5A54]">
+          <span className="px-1.5 py-0.5 rounded-md bg-[#E2DFD7] text-[11px] font-bold text-[#5C5A54]">
             {count}
           </span>
           <ChevronRight
             className={cn(
-              'w-3.5 h-3.5 text-[#85827A] transition-transform duration-200',
+              'w-3.5 h-3.5 text-[#6C6961] transition-transform duration-200',
               (isOpen || forceOpen) && 'rotate-90 text-[#1F1F1D]'
             )}
           />
@@ -629,34 +632,38 @@ function TreeSetlist({
   return (
     <div className="space-y-0.5">
       <div
-        onClick={() => {
-          setIsOpen(!isOpen)
-          useWorkspaceStore.getState().setCurrentSetlistId(id)
-        }}
         className={cn(
-          'group w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold rounded-xl transition-all duration-150 cursor-pointer',
+          'group relative w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs font-bold rounded-xl transition-colors duration-150',
           isActive
             ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-sm'
             : 'text-[#1A1A18] hover:bg-[#FAF9F6] hover:shadow-xs'
         )}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          aria-expanded={isOpen || forceOpen}
+          onClick={() => {
+            setIsOpen(!isOpen)
+            useWorkspaceStore.getState().setCurrentSetlistId(id)
+          }}
+          className="flex flex-1 items-center gap-2 min-w-0 text-left after:absolute after:inset-0 after:rounded-xl"
+        >
           <CalendarDays
             className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-[#FAF9F6]' : 'text-[#4A4944]')}
           />
           <span className="truncate">{name}</span>
-        </div>
+        </button>
 
         <div className="flex items-center gap-1 flex-shrink-0">
           <span
             className={cn(
-              'px-1.5 py-0.5 rounded-md text-[10px] font-bold group-hover:hidden',
+              'px-1.5 py-0.5 rounded-md text-[11px] font-bold group-hover:hidden',
               isActive ? 'bg-white/15 text-[#FAF9F6]' : 'bg-[#E2DFD7] text-[#5C5A54]'
             )}
           >
             {songCount}
           </span>
-          {onDelete && <ContextMenuAction onDelete={onDelete} isActive={isActive} />}
+          {onDelete && <RowActions onDelete={onDelete} isActive={isActive} />}
         </div>
       </div>
 
@@ -716,15 +723,18 @@ function TreeSong({
         })
       }}
       onDragEnd={() => useCanvasStore.getState().setDraggingSong(null)}
-      onClick={onClick}
       className={cn(
-        'group w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-xs rounded-xl transition-all duration-150 cursor-pointer',
+        'group relative w-full flex items-center justify-between gap-1.5 px-2.5 py-2 text-xs rounded-xl transition-colors duration-150',
         isActive
           ? 'bg-[#1F1F1D] text-[#FAF9F6] font-semibold shadow-sm'
           : 'text-[#1A1A18] hover:bg-[#FAF9F6] hover:shadow-xs'
       )}
     >
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex items-center gap-2 min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-xl"
+      >
         <span
           className={cn(
             'w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors',
@@ -742,31 +752,17 @@ function TreeSong({
           )}
         </span>
 
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold leading-tight">{song.title}</p>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            {song.original_key && (
-              <span
-                className={cn(
-                  'px-1.5 py-0 rounded text-[9px] font-mono font-bold',
-                  isActive
-                    ? 'bg-white/15 text-[#FAF9F6]'
-                    : 'bg-[#EFF1F4] text-[#354659]'
-                )}
-              >
-                {song.original_key}
-              </span>
-            )}
-            {song.tempo && (
-              <span className={cn('text-[10px] font-medium', isActive ? 'text-[#D8DAD3]' : 'text-[#878E88]')}>
-                {song.tempo} bpm
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold leading-tight">{song.title}</span>
+          <span
+            className={cn('mt-0.5 block text-xs', isActive ? 'text-[#D8D5CA]' : 'text-[#5C5A54]')}
+          >
+            {[song.original_key, song.tempo && `${song.tempo} BPM`].filter(Boolean).join(' · ')}
+          </span>
+        </span>
+      </button>
 
-      <ContextMenuAction
+      <RowActions
         onQuickAdd={onQuickAdd}
         onEdit={onEdit}
         onDelete={onDelete}
@@ -796,39 +792,24 @@ function TreeBoard({
 
   return (
     <div
-      onClick={() => useWorkspaceStore.getState().setCurrentBoardId(id)}
       className={cn(
-        'group w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs rounded-xl transition-all cursor-pointer',
+        'group relative w-full flex items-center justify-between gap-2 px-2.5 py-2 text-xs rounded-xl transition-colors',
         isActive
           ? 'bg-[#1F1F1D] text-[#FAF9F6] font-bold shadow-sm'
           : 'text-[#1A1A18] hover:bg-[#FAF9F6] hover:shadow-xs font-medium'
       )}
     >
-      <div className="flex items-center gap-2 truncate">
+      <button
+        type="button"
+        onClick={() => useWorkspaceStore.getState().setCurrentBoardId(id)}
+        className="flex flex-1 min-w-0 items-center gap-2 text-left after:absolute after:inset-0 after:rounded-xl"
+      >
         <LayoutGrid
           className={cn('w-3.5 h-3.5 flex-shrink-0', isActive ? 'text-[#FAF9F6]' : 'text-[#354659]')}
         />
         <span className="truncate">{name}</span>
-      </div>
-      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-        {onAddToSetlist && (
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation()
-              onAddToSetlist()
-            }}
-            className={cn(
-              'p-1 rounded-lg transition-colors',
-              isActive ? 'hover:bg-white/20 text-white' : 'hover:bg-[#E2DFD7] text-[#4A4944]'
-            )}
-            title="Copiază elementele în Setlist-ul curent"
-          >
-            <Copy className="w-3 h-3" />
-          </button>
-        )}
-        <ContextMenuAction onDelete={onDelete} isActive={isActive} />
-      </div>
+      </button>
+      <RowActions onCopy={onAddToSetlist} onDelete={onDelete} isActive={isActive} />
     </div>
   )
 }

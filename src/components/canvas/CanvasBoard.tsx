@@ -1,12 +1,18 @@
 'use client'
 
-import React, { useEffect, useRef, useState, useCallback } from 'react'
-import { Stage, Layer, Text, Rect, Line, Group, Transformer, Ellipse, Arrow } from 'react-konva'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Stage, Layer, Transformer } from 'react-konva'
+import { isKeyboardFocused } from '@/lib/keyboard'
 import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
-import { parseChord, formatChord } from '@/lib/chordEngine'
+import { createChordLabeler, getBoardSongs } from '@/lib/boardSongs'
+import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
+import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
+import { BoardLayerNode, resolveAdaptiveColor } from './BoardLayerNode'
+import type { CanvasLayer } from '@/types/canvas'
+import type { Song } from '@/types/database'
 import {
   buildBoardSongDropLayers,
   buildStructuredSetlistLayers,
@@ -33,35 +39,13 @@ import {
   X,
 } from 'lucide-react'
 
-const DARK_INK_SET = new Set([
-  '#1c1c1c',
-  '#1e293b',
-  '#2f312e',
-  '#4a4a48',
-  '#000000',
-  '#000',
-  '#111827',
-  '#0f172a',
-  '#374151',
-  '#1a1a18',
-  '#1f1f1d',
-])
-const LIGHT_INK_SET = new Set(['#ffffff', '#fff', '#f8fafc', '#f1f5f9', '#f1f2eb', '#faf9f6', '#e2e8f0'])
-
-function resolveAdaptiveColor(rawColor: string | undefined, isDark: boolean, fallbackLight = '#2F312E', fallbackDark = '#F1F2EB'): string {
-  const c = (rawColor || '').toLowerCase()
-  if (!c) return isDark ? fallbackDark : fallbackLight
-  if (isDark && DARK_INK_SET.has(c)) return fallbackDark
-  if (!isDark && LIGHT_INK_SET.has(c)) return fallbackLight
-  return rawColor!
-}
-
 interface CanvasBoardProps {
-  songId?: string
   isDarkSurface?: boolean
+  /** Shows these layers instead of the open board's own, without editing (Live mode, shared links) */
+  presentation?: { layers: CanvasLayer[]; songs: Song[] }
 }
 
-export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps) {
+export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoardProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<any>(null)
   const trRef = useRef<any>(null)
@@ -86,6 +70,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
   }, [])
 
   const isDrawing = useRef(false)
+  const editSnapshotRef = useRef<CanvasLayer[] | null>(null)
   const currentLineId = useRef<string | null>(null)
   const lastPinchDist = useRef<number | null>(null)
   const lastPinchCenter = useRef<{ x: number; y: number } | null>(null)
@@ -124,16 +109,22 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     updatePlacingSetlist,
     draggingSong,
     setDraggingSong,
+    updateLayers,
     undo,
     redo,
     resetView,
   } = useCanvasStore()
 
-  const { currentSongId, currentSetlistId, currentBoardId, mode, liveTheme } = useWorkspaceStore()
-  const songs = useLibraryStore((state) => state.songs)
+  const { currentSongId, liveTheme } = useWorkspaceStore()
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
+  const mode = presentation ? 'LIVE' : 'EDIT'
+  const librarySongs = useLibraryStore((state) => state.songs)
+  const songs = presentation?.songs ?? librarySongs
 
-  const activeBoardId = songId || currentBoardId || currentSetlistId || currentSongId || 'default'
-  const layers = allLayers.filter((l) => l.song_id === activeBoardId)
+  const layers = useMemo(
+    () => presentation?.layers ?? allLayers.filter((l) => l.song_id === activeBoardId),
+    [presentation?.layers, allLayers, activeBoardId]
+  )
 
   const isDarkCanvas =
     isDarkSurface !== undefined
@@ -162,6 +153,43 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     ro.observe(el)
     return () => ro.disconnect()
   }, [])
+
+  // Remember the board as it was when inline editing started
+  useEffect(() => {
+    editSnapshotRef.current = editingLayerId
+      ? useCanvasStore.getState().layers.filter((l) => l.song_id === activeBoardId)
+      : null
+  }, [editingLayerId, activeBoardId])
+
+  // A selection only makes sense on the board it was made on; Delete must never reach another one
+  useEffect(() => {
+    selectLayers([])
+    setEditingLayerId(null)
+  }, [activeBoardId, selectLayers])
+
+  // Opening a board shows its content instead of wherever the previous board was scrolled to
+  const framedBoardRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (mode !== 'EDIT' || size.width === 0 || framedBoardRef.current === activeBoardId) return
+    framedBoardRef.current = activeBoardId
+    const songsOnBoard = getBoardSongs(layers, songs)
+    const target =
+      (songsOnBoard.find((s) => s.songId === currentSongId) ?? songsOnBoard[0])?.bounds ??
+      getLayersBounds(layers)
+    if (!target) {
+      resetView()
+      return
+    }
+    moveStageTo(
+      fitBounds(target, {
+        viewport: size,
+        inset: { top: 112, right: 48, bottom: 96, left: 48 },
+        minScale: 0.5,
+        readingScale: 1,
+      }),
+      0
+    )
+  }, [mode, size, activeBoardId, layers, songs, currentSongId, resetView])
 
   // Smooth staggered Konva spring-drop animation for newly added layers
   const animTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -253,8 +281,10 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       if (editingLayerId || isTypingTarget(e.target)) return
 
       // Spacebar temporary hand/pan mode
-      if (e.code === 'Space' && !e.repeat) {
+      if (e.code === 'Space') {
+        if (isKeyboardFocused(e.target)) return
         e.preventDefault()
+        if (e.repeat) return
         setIsSpacePressed(true)
         return
       }
@@ -272,12 +302,19 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         const k = e.key.toLowerCase()
         if (k === 'z' && !e.shiftKey) {
           e.preventDefault()
-          undo()
+          if (mode === 'EDIT') undo(activeBoardId)
           return
         }
         if ((k === 'z' && e.shiftKey) || k === 'y') {
           e.preventDefault()
-          redo()
+          if (mode === 'EDIT') redo(activeBoardId)
+          return
+        }
+        if (k === 'a' && mode === 'EDIT' && !isKeyboardFocused(e.target)) {
+          e.preventDefault()
+          selectLayers(
+            layers.filter((l) => l.song_id === activeBoardId && !l.is_locked).map((l) => l.id)
+          )
           return
         }
         if (k === 'd' && selectedLayerIds.length > 0) {
@@ -340,17 +377,20 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         if (e.key === 'ArrowLeft') dx = -step
         if (e.key === 'ArrowRight') dx = step
 
-        selectedLayerIds.forEach((id) => {
-          const layer = layers.find((l) => l.id === id)
-          if (layer && !layer.is_locked) {
-            updateLayer(layer.id, { x: layer.x + dx, y: layer.y + dy })
-          }
-        })
+        updateLayers(
+          layers
+            .filter((l) => selectedLayerIds.includes(l.id) && !l.is_locked)
+            .map((l) => ({ id: l.id, attrs: { x: l.x + dx, y: l.y + dy } }))
+        )
         return
       }
 
-      // Tab navigation between chords
-      if (e.key === 'Tab') {
+      // With a chord selected, Tab walks through the chords; otherwise it moves focus as usual
+      if (
+        e.key === 'Tab' &&
+        !isKeyboardFocused(e.target) &&
+        layers.some((l) => l.id === selectedLayerIds[0] && l.type === 'CHORD')
+      ) {
         const chordLayers = layers
           .filter((l) => l.type === 'CHORD')
           .sort((a, b) => (Math.abs(a.y - b.y) < 20 ? a.x - b.x : a.y - b.y))
@@ -397,7 +437,8 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     resetView,
     setCurrentTool,
     removeLayers,
-    updateLayer,
+    updateLayers,
+    activeBoardId,
   ])
 
   // Single, unified, silky-smooth Wheel handler (Pan & Ctrl+Zoom)
@@ -410,6 +451,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       const pointer = stage.getPointerPosition()
       if (!pointer) return
 
+      cancelStageMotion()
       const oldScale = stageScale
 
       if (e.evt.ctrlKey || e.evt.metaKey) {
@@ -523,13 +565,11 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
       : [layer.id]
 
     if (idsToMove.length > 1 && idsToMove.includes(layer.id)) {
-      pushHistory()
-      idsToMove.forEach((id) => {
-        const l = layers.find((ll) => ll.id === id)
-        if (l) {
-          updateLayer(id, { x: l.x + dx, y: l.y + dy }, true)
-        }
-      })
+      updateLayers(
+        layers
+          .filter((l) => idsToMove.includes(l.id))
+          .map((l) => ({ id: l.id, attrs: { x: l.x + dx, y: l.y + dy } }))
+      )
     } else {
       updateLayer(layer.id, { x: finalX, y: finalY })
     }
@@ -950,11 +990,16 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
     }
   }
 
-  // Active musical context for reactive chord transposing & display format
-  const activeSong = songs.find((s) => s.id === currentSongId)
-  const effectiveKey = activeSong?.original_key || boardKey || 'C'
-  const effectiveTranspose = activeSong ? activeSong.transpose_steps || 0 : boardTranspose || 0
-  const effectiveFormat = activeSong?.display_format || boardDisplayFormat || 'letters'
+  // Each chord follows the key and notation of the song it belongs to on the board
+  const getChordLabel = useMemo(
+    () =>
+      createChordLabeler(layers, songs, currentSongId, {
+        boardKey,
+        boardTranspose,
+        boardDisplayFormat,
+      }),
+    [layers, songs, currentSongId, boardKey, boardTranspose, boardDisplayFormat]
+  )
 
   // Cursor style
   const getCursorStyle = () => {
@@ -1082,6 +1127,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                 lyrics,
                 chordChart,
                 structure,
+                librarySongId: payload.librarySongId,
               },
               activeBoardId,
               pos.x,
@@ -1111,6 +1157,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                 meter: song.time_signature,
                 lyrics: song.lyrics,
                 structure: song.structure,
+                librarySongId: song.id,
               },
               activeBoardId,
               pos.x,
@@ -1191,7 +1238,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
               {draggingSong.songKey && (
                 <span
                   className={cn(
-                    'px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0',
+                    'px-1.5 py-0.5 rounded text-[11px] font-mono font-bold shrink-0',
                     isDarkCanvas
                       ? 'bg-[#22272D] text-[#9BB4CC]'
                       : 'bg-[#EFF1F4] text-[#354659]'
@@ -1207,7 +1254,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                   <span
                     key={sec.id || i}
                     className={cn(
-                      'px-1.5 py-0.5 rounded text-[9.5px] font-semibold',
+                      'px-1.5 py-0.5 rounded text-[11px] font-semibold',
                       isDarkCanvas ? 'bg-white/10 text-[#C8C5BA]' : 'bg-[#EFECE6] text-[#5C5A54]'
                     )}
                   >
@@ -1215,7 +1262,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                   </span>
                 ))
               ) : (
-                <span className="text-[10px] opacity-65">
+                <span className="text-[11px] opacity-80">
                   {draggingSong.lyrics || draggingSong.chordChart
                     ? 'Versuri & structură pregătite'
                     : draggingSong.pcoSongId
@@ -1224,7 +1271,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                 </span>
               )}
             </div>
-            <div className="mt-2 pt-1.5 border-t border-current/10 text-[10px] font-semibold opacity-60">
+            <div className="mt-2 pt-1.5 border-t border-current/10 text-[11px] font-semibold opacity-80">
               Lasă aici pentru drop pe tablă
             </div>
           </div>
@@ -1275,7 +1322,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                     ? `Plasează versurile: "${placingLyrics.title}"`
                     : `Plasează progresia: ${placingChords?.join('  •  ')}`}
                 </p>
-                <p className="text-[11px] text-[#C8C5BA]">
+                <p className="text-[12px] text-[#C8C5BA]">
                   Dă click oriunde pe tablă pentru a plasa curat
                 </p>
               </div>
@@ -1323,7 +1370,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
           }[] = [
             { id: 'horizontal', label: 'Stânga → Dreapta', icon: ArrowRight },
             { id: 'vertical', label: 'Una sub alta', icon: ArrowDown },
-            { id: 'grid', label: 'Grid 2 col', icon: LayoutGrid },
+            { id: 'grid', label: 'Două coloane', icon: LayoutGrid },
           ]
 
           return (
@@ -1341,14 +1388,14 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <p className="text-xs font-extrabold truncate">
-                            Add Setlist Songs on Studio
+                            Așază setlistul pe tablă
                           </p>
-                          <span className="px-1.5 py-0.5 rounded-md bg-white/10 font-mono text-[10px] font-bold text-[#D9CCA8] shrink-0">
+                          <span className="px-1.5 py-0.5 rounded-md bg-white/10 font-mono text-[11px] font-bold text-[#D9CCA8] shrink-0">
                             {placingSetlist.songs.length}{' '}
                             {placingSetlist.songs.length === 1 ? 'piesă' : 'piese'}
                           </span>
                         </div>
-                        <p className="text-[10.5px] text-[#C8C5BA] truncate">
+                        <p className="text-[11px] text-[#C8C5BA] truncate">
                           {placingSetlist.setlistName} — dă click oriunde pe tablă pentru a alege poziția
                         </p>
                       </div>
@@ -1376,7 +1423,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                             type="button"
                             onClick={() => updatePlacingSetlist({ direction: opt.id })}
                             className={cn(
-                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all',
+                              'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[12px] font-bold transition-all',
                               active
                                 ? 'bg-[#FAF9F6] text-[#1F1F1D] shadow-sm'
                                 : 'text-[#C8C5BA] hover:text-white'
@@ -1395,7 +1442,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                         updatePlacingSetlist({ includeFrames: !placingSetlist.includeFrames })
                       }
                       className={cn(
-                        'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors',
+                        'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[12px] font-bold border transition-colors',
                         placingSetlist.includeFrames
                           ? 'bg-[#D9CCA8]/20 border-[#D9CCA8]/45 text-[#D9CCA8]'
                           : 'bg-white/[0.04] border-white/10 text-[#A5A29A] hover:text-white'
@@ -1414,7 +1461,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                         })
                       }
                       className={cn(
-                        'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-bold border transition-colors',
+                        'inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[12px] font-bold border transition-colors',
                         placingSetlist.includeConnectors
                           ? 'bg-[#8BA5BE]/20 border-[#8BA5BE]/45 text-[#8BA5BE]'
                           : 'bg-white/[0.04] border-white/10 text-[#A5A29A] hover:text-white'
@@ -1438,7 +1485,7 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                         )
                         void commitSetlistAt(origin.x, origin.y, true)
                       }}
-                      className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D9CCA8] hover:bg-[#FAF9F6] text-[#141413] text-[11px] font-extrabold transition-colors"
+                      className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#D9CCA8] hover:bg-[#FAF9F6] text-[#141413] text-[12px] font-extrabold transition-colors"
                       title="Plasează automat lângă elementele deja existente pe tablă fără suprapunere"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
@@ -1485,14 +1532,14 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
                         }}
                       >
                         <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="px-1 py-0.5 rounded bg-[#354659] text-[#FAF9F6] font-mono text-[8.5px] font-bold shrink-0">
+                          <span className="px-1 py-0.5 rounded bg-[#354659] text-[#FAF9F6] font-mono text-[11px] font-bold shrink-0">
                             {String(card.index + 1).padStart(2, '0')}
                           </span>
-                          <span className="text-[10px] font-extrabold truncate">
+                          <span className="text-[11px] font-extrabold truncate">
                             {card.title}
                           </span>
                         </div>
-                        <div className="flex items-center gap-1.5 text-[8.5px] font-mono opacity-75">
+                        <div className="flex items-center gap-1.5 text-[11px] font-mono opacity-75">
                           {card.songKey && <span>{card.songKey}</span>}
                           {card.bpm && <span>• {card.bpm} BPM</span>}
                           <span>• {card.sectionsCount} secț.</span>
@@ -1553,277 +1600,31 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
         <Layer>
           {layers.map((layer) => {
             const canInteract = !isViewPanMode && currentTool === 'pointer'
-            const isDraggable = canInteract && !layer.is_locked
-
-            if (layer.type === 'TEXT') {
-              const resolvedFill = resolveAdaptiveColor(layer.content.fill, isDarkCanvas)
-              return (
-                <Text
-                  key={layer.id}
-                  id={`layer-${layer.id}`}
-                  x={layer.x}
-                  y={layer.y}
-                  rotation={layer.rotation || 0}
-                  text={layer.id === editingLayerId ? '' : layer.content.text || ''}
-                  fontSize={layer.content.fontSize || 18}
-                  lineHeight={layer.content.lineHeight || 1.6}
-                  fill={resolvedFill}
-                  fontFamily={layer.content.fontFamily || 'Plus Jakarta Sans'}
-                  fontStyle={layer.content.fontStyle || 'normal'}
-                  listening={!isViewPanMode}
-                  draggable={isDraggable}
-                  onDragMove={(e) => handleDragMove(e, layer)}
-                  onDragEnd={(e) => handleDragEnd(e, layer)}
-                  onClick={(e) => handleSelectLayer(layer, e)}
-                  onTap={(e) => handleSelectLayer(layer, e)}
-                  onDblClick={(e) => {
-                    if (canInteract && !layer.is_locked) {
-                      e.cancelBubble = true
-                      setEditingLayerId(layer.id)
-                    }
-                  }}
-                  onDblTap={(e) => {
-                    if (canInteract && !layer.is_locked) {
-                      e.cancelBubble = true
-                      setEditingLayerId(layer.id)
-                    }
-                  }}
-                />
-              )
+            const startEditing = (e: any) => {
+              if (!canInteract || layer.is_locked) return
+              e.cancelBubble = true
+              setEditingLayerId(layer.id)
             }
-
-            if (layer.type === 'CHORD') {
-              let displayStr = layer.content.chord || ''
-              if (displayStr) {
-                const parsed = parseChord(displayStr)
-                if (parsed) {
-                  const songMatch = songs.find((s) => s.id === layer.song_id)
-                  const tSteps = songMatch ? songMatch.transpose_steps || 0 : effectiveTranspose
-                  const tKey = songMatch?.original_key || effectiveKey
-                  const fmt = layer.content.display_format || (songMatch?.display_format || effectiveFormat)
-                  displayStr = formatChord(parsed, tSteps, tKey, fmt)
-                }
-              }
-
-              const chordFill =
-                isDarkCanvas && (layer.content.fill === '#2563eb' || layer.content.fill === '#2E8FA8' || layer.content.fill === '#354659' || !layer.content.fill)
-                  ? '#9BB4CC'
-                  : resolveAdaptiveColor(layer.content.fill || '#354659', isDarkCanvas, '#354659', '#9BB4CC')
-              const fs = layer.content.fontSize || 22
-              const pillWidth = Math.max(displayStr.length * fs * 0.68 + 16, 36)
-              const pillHeight = fs * 1.45
-
-              return (
-                <Group
-                  key={layer.id}
-                  id={`layer-${layer.id}`}
-                  x={layer.x}
-                  y={layer.y}
-                  rotation={layer.rotation || 0}
-                  listening={!isViewPanMode}
-                  draggable={isDraggable}
-                  onDragMove={(e) => handleDragMove(e, layer)}
-                  onDragEnd={(e) => handleDragEnd(e, layer)}
-                  onClick={(e) => handleSelectLayer(layer, e)}
-                  onTap={(e) => handleSelectLayer(layer, e)}
-                  onDblClick={(e) => {
-                    if (canInteract && !layer.is_locked) {
-                      e.cancelBubble = true
-                      setEditingLayerId(layer.id)
-                    }
-                  }}
-                  onDblTap={(e) => {
-                    if (canInteract && !layer.is_locked) {
-                      e.cancelBubble = true
-                      setEditingLayerId(layer.id)
-                    }
-                  }}
-                >
-                  {layer.id !== editingLayerId && (
-                    <>
-                      <Rect
-                        x={-8}
-                        y={-4}
-                        width={pillWidth}
-                        height={pillHeight}
-                        cornerRadius={10}
-                        fill={isDarkCanvas ? 'rgba(155, 180, 204, 0.14)' : 'rgba(53, 70, 89, 0.08)'}
-                        stroke={
-                          selectedLayerIds.includes(layer.id)
-                            ? isDarkCanvas ? '#F2F1EC' : '#1F1F1D'
-                            : isDarkCanvas
-                            ? 'rgba(155, 180, 204, 0.28)'
-                            : 'rgba(53, 70, 89, 0.2)'
-                        }
-                        strokeWidth={selectedLayerIds.includes(layer.id) ? 1.8 : 1}
-                      />
-                      <Text
-                        text={displayStr}
-                        fontSize={fs}
-                        fill={chordFill}
-                        fontFamily={layer.content.fontFamily || 'JetBrains Mono'}
-                        fontStyle={layer.content.fontStyle || 'bold'}
-                      />
-                    </>
-                  )}
-                </Group>
-              )
-            }
-
-            if (layer.type === 'SHAPE') {
-              const { shapeType, stroke, strokeDark, strokeWidth, fill, fillDark, cornerRadius, isSongCard } =
-                layer.content
-              const w = layer.width || 0
-              const h = layer.height || 0
-              const resolvedStroke =
-                isDarkCanvas && strokeDark
-                  ? strokeDark
-                  : resolveAdaptiveColor(stroke, isDarkCanvas, '#1e293b', '#e2e8f0')
-              const resolvedFill =
-                isDarkCanvas && fillDark ? fillDark : fill || 'transparent'
-
-              const shapeProps: any = {
-                stroke: resolvedStroke,
-                strokeWidth: strokeWidth || 2.5,
-                fill: resolvedFill,
-                cornerRadius:
-                  shapeType === 'rect' ? (cornerRadius ?? 12) : undefined,
-                ...(isSongCard
-                  ? {
-                      shadowColor: isDarkCanvas
-                        ? 'rgba(0, 0, 0, 0.36)'
-                        : 'rgba(26, 26, 24, 0.08)',
-                      shadowBlur: 22,
-                      shadowOffsetY: 8,
-                    }
-                  : {}),
-              }
-
-              let ShapeComponent: any = null
-              if (shapeType === 'rect') {
-                ShapeComponent = Rect
-                shapeProps.width = w
-                shapeProps.height = h
-              } else if (shapeType === 'ellipse') {
-                ShapeComponent = Ellipse
-                shapeProps.radiusX = Math.abs(w / 2)
-                shapeProps.radiusY = Math.abs(h / 2)
-                shapeProps.offsetX = -w / 2
-                shapeProps.offsetY = -h / 2
-              } else if (shapeType === 'arrow') {
-                ShapeComponent = Arrow
-                shapeProps.points = [0, 0, w, h]
-                shapeProps.pointerLength = 14
-                shapeProps.pointerWidth = 14
-                shapeProps.fill = resolvedStroke
-              }
-
-              if (!ShapeComponent) return null
-
-              return (
-                <ShapeComponent
-                  key={layer.id}
-                  id={`layer-${layer.id}`}
-                  x={layer.x}
-                  y={layer.y}
-                  rotation={layer.rotation || 0}
-                  listening={!isViewPanMode}
-                  draggable={isDraggable}
-                  onDragMove={(e: any) => handleDragMove(e, layer)}
-                  onDragEnd={(e: any) => handleDragEnd(e, layer)}
-                  onClick={(e: any) => handleSelectLayer(layer, e)}
-                  onTap={(e: any) => handleSelectLayer(layer, e)}
-                  {...shapeProps}
-                />
-              )
-            }
-
-            if (layer.type === 'DRAWING') {
-              const resolvedStroke = layer.content.isHighlighter
-                ? layer.content.stroke
-                : resolveAdaptiveColor(layer.content.stroke, isDarkCanvas, '#1e293b', '#f1f5f9')
-              return (
-                <Line
-                  key={layer.id}
-                  id={`layer-${layer.id}`}
-                  x={layer.x || 0}
-                  y={layer.y || 0}
-                  points={layer.content.points || []}
-                  stroke={resolvedStroke}
-                  strokeWidth={layer.content.strokeWidth || 4}
-                  tension={0.45}
-                  lineCap="round"
-                  lineJoin="round"
-                  globalCompositeOperation={layer.content.isEraser ? 'destination-out' : 'source-over'}
-                  listening={!isViewPanMode}
-                  draggable={isDraggable}
-                  onDragMove={(e) => handleDragMove(e, layer)}
-                  onDragEnd={(e) => handleDragEnd(e, layer)}
-                  onClick={(e) => handleSelectLayer(layer, e)}
-                  onTap={(e) => handleSelectLayer(layer, e)}
-                />
-              )
-            }
-
-            if (layer.type === 'NOTE') {
-              const noteW = layer.width || 180
-              const noteH = layer.height || 160
-              return (
-                <Group
-                  key={layer.id}
-                  id={`layer-${layer.id}`}
-                  x={layer.x}
-                  y={layer.y}
-                  rotation={layer.rotation || 0}
-                  listening={!isViewPanMode}
-                  draggable={isDraggable}
-                  onDragMove={(e) => handleDragMove(e, layer)}
-                  onDragEnd={(e) => handleDragEnd(e, layer)}
-                  onClick={(e) => handleSelectLayer(layer, e)}
-                  onTap={(e) => handleSelectLayer(layer, e)}
-                  onDblClick={(e) => {
-                    if (canInteract && !layer.is_locked) {
-                      e.cancelBubble = true
-                      setEditingLayerId(layer.id)
-                    }
-                  }}
-                  onDblTap={(e) => {
-                    if (canInteract && !layer.is_locked) {
-                      e.cancelBubble = true
-                      setEditingLayerId(layer.id)
-                    }
-                  }}
-                >
-                  <Rect
-                    width={noteW}
-                    height={noteH}
-                    fill={layer.content.fill || '#FEF08A'}
-                    shadowColor={isDarkCanvas ? 'rgba(0,0,0,0.45)' : 'rgba(15,23,42,0.12)'}
-                    shadowBlur={18}
-                    shadowOffsetY={6}
-                    cornerRadius={14}
-                    stroke={selectedLayerIds.includes(layer.id) ? '#2563eb' : 'rgba(0,0,0,0.06)'}
-                    strokeWidth={selectedLayerIds.includes(layer.id) ? 2 : 1}
-                  />
-                  <Text
-                    text={layer.id === editingLayerId ? '' : layer.content.text || ''}
-                    width={noteW - 24}
-                    height={noteH - 24}
-                    x={12}
-                    y={12}
-                    fontSize={14}
-                    lineHeight={1.5}
-                    fontFamily="Plus Jakarta Sans"
-                    fontStyle="500"
-                    fill="#1f2937"
-                    align="center"
-                    verticalAlign="middle"
-                  />
-                </Group>
-              )
-            }
-
-            return null
+            return (
+              <BoardLayerNode
+                key={layer.id}
+                layer={layer}
+                isDark={isDarkCanvas}
+                chordLabel={layer.type === 'CHORD' ? getChordLabel(layer) : undefined}
+                isSelected={selectedLayerIds.includes(layer.id)}
+                isEditing={layer.id === editingLayerId}
+                interaction={{
+                  listening: !isViewPanMode,
+                  draggable: canInteract && !layer.is_locked,
+                  onDragMove: (e: any) => handleDragMove(e, layer),
+                  onDragEnd: (e: any) => handleDragEnd(e, layer),
+                  onClick: (e: any) => handleSelectLayer(layer, e),
+                  onTap: (e: any) => handleSelectLayer(layer, e),
+                  onDblClick: startEditing,
+                  onDblTap: startEditing,
+                }}
+              />
+            )
           })}
 
           <Transformer
@@ -1840,38 +1641,35 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
               return newBox
             }}
             onTransformEnd={() => {
-              const nodes = trRef.current?.nodes() || []
-              nodes.forEach((node: any) => {
+              const updates: { id: string; attrs: Partial<CanvasLayer> }[] = []
+              ;(trRef.current?.nodes() || []).forEach((node: any) => {
                 const id = node.id().replace('layer-', '')
-                const layer = allLayers.find((l) => l.id === id)
-                if (layer) {
-                  const scaleX = node.scaleX()
-                  const scaleY = node.scaleY()
+                const layer = layers.find((l) => l.id === id)
+                if (!layer) return
+                const scaleX = node.scaleX()
+                const scaleY = node.scaleY()
+                const attrs = { x: node.x(), y: node.y(), rotation: node.rotation() }
 
-                  if (layer.type === 'TEXT' || layer.type === 'CHORD') {
-                    const newFontSize = Math.max(
-                      10,
-                      Math.round((layer.content.fontSize || 18) * ((scaleX + scaleY) / 2))
-                    )
-                    updateLayer(id, {
-                      x: node.x(),
-                      y: node.y(),
-                      rotation: node.rotation(),
-                      content: { ...layer.content, fontSize: newFontSize },
-                    })
-                  } else {
-                    updateLayer(id, {
-                      x: node.x(),
-                      y: node.y(),
-                      rotation: node.rotation(),
+                if (layer.type === 'TEXT' || layer.type === 'CHORD') {
+                  const fontSize = Math.max(
+                    10,
+                    Math.round((layer.content.fontSize || 18) * ((scaleX + scaleY) / 2))
+                  )
+                  updates.push({ id, attrs: { ...attrs, content: { ...layer.content, fontSize } } })
+                } else {
+                  updates.push({
+                    id,
+                    attrs: {
+                      ...attrs,
                       width: (layer.width || 180) * scaleX,
                       height: (layer.height || 160) * scaleY,
-                    })
-                  }
-                  node.scaleX(1)
-                  node.scaleY(1)
+                    },
+                  })
                 }
+                node.scaleX(1)
+                node.scaleY(1)
               })
+              updateLayers(updates)
             }}
           />
         </Layer>
@@ -1923,7 +1721,13 @@ export default function CanvasBoard({ songId, isDarkSurface }: CanvasBoardProps)
               }
             }}
             onBlur={() => {
-              pushHistory()
+              // Typing is applied live, so the undo step has to be the board from before the edit
+              const before = editSnapshotRef.current
+              const current = useCanvasStore.getState().layers.find((l) => l.id === editingLayer.id)
+              const previous = before?.find((l) => l.id === editingLayer.id)
+              if (before && current && previous && previous.content !== current.content) {
+                pushHistory(activeBoardId, before)
+              }
               setEditingLayerId(null)
             }}
           />

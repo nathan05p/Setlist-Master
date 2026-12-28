@@ -1,4 +1,7 @@
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
+import { createSafeStorage } from '@/lib/safeStorage'
+import { WORKSPACE_STORAGE_KEY } from '@/lib/storageKeys'
 
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 export type AppView = 'landing' | 'hub' | 'canvas'
@@ -21,6 +24,10 @@ export interface StudioTransitionRequest {
 }
 
 interface WorkspaceState {
+  /** False until the last session has been read back, so the landing page never flashes first */
+  isRestored: boolean
+  markRestored: () => void
+
   currentView: AppView
   hubTab: HubTab
   setHubTab: (tab: HubTab) => void
@@ -102,149 +109,179 @@ function prefersReducedMotion(): boolean {
   )
 }
 
-export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
-  currentView: 'landing',
-  hubTab: 'boards',
-  studioTransition: null,
-  clearStudioTransition: (id) =>
-    set((state) => (state.studioTransition?.id === id ? { studioTransition: null } : state)),
+/** Every board (free board, setlist or song) is addressed by one id shared with its canvas layers. */
+export const selectActiveBoardId = (
+  s: Pick<WorkspaceState, 'currentBoardId' | 'currentSetlistId' | 'currentSongId'>
+) => s.currentBoardId || s.currentSetlistId || s.currentSongId || 'default'
 
-  setHubTab: (hubTab) => set({ hubTab }),
-  openHub: (tab) => {
-    const commit = () =>
-      set((state) => ({
-        currentView: 'hub',
-        hasEnteredStudio: true,
-        hubTab: tab || state.hubTab,
-      }))
+export const useWorkspaceStore = create<WorkspaceState>()(
+  persist(
+    (set, get) => ({
+      isRestored: false,
+      markRestored: () => set({ isRestored: true }),
 
-    if (get().currentView === 'landing' && !prefersReducedMotion()) {
-      transitionSeq += 1
-      set({
-        studioTransition: {
-          id: transitionSeq,
-          target: 'hub',
-          label: 'Studio Hub',
-          sublabel: '48kHz · WORKSPACE PREGĂTIT',
-          accent: 'slate',
-          onMidpoint: commit,
-        },
-      })
-      return
-    }
-    commit()
-  },
-  openCanvas: () => {
-    const commit = () =>
-      set({
-        currentView: 'canvas',
-        hasEnteredStudio: true,
-      })
-
-    if (get().currentView !== 'canvas' && !prefersReducedMotion()) {
-      const isLive = get().mode === 'LIVE'
-      transitionSeq += 1
-      set({
-        studioTransition: {
-          id: transitionSeq,
-          target: 'canvas',
-          label: isLive ? 'Mod Live · Scenă' : 'Studio Canvas',
-          sublabel: isLive
-            ? 'CONTRAST RIDICAT · GATA DE CÂNTAT'
-            : 'TABLĂ INTERACTIVĂ · SYNC LIVE',
-          accent: isLive ? 'brass' : 'slate',
-          onMidpoint: commit,
-        },
-      })
-      return
-    }
-    commit()
-  },
-  openLanding: () =>
-    set({
       currentView: 'landing',
-      hasEnteredStudio: false,
+      hubTab: 'boards',
       studioTransition: null,
-    }),
+      clearStudioTransition: (id) =>
+        set((state) => (state.studioTransition?.id === id ? { studioTransition: null } : state)),
 
-  hasEnteredStudio: false,
-  enterStudio: () => get().openCanvas(),
-  showWelcome: () => get().openHub('boards'),
+      setHubTab: (hubTab) => set({ hubTab }),
+      openHub: (tab) => {
+        const commit = () =>
+          set((state) => ({
+            currentView: 'hub',
+            hasEnteredStudio: true,
+            hubTab: tab || state.hubTab,
+          }))
 
-  isAuthModalOpen: false,
-  authModalInitialTab: 'accounts',
-  openAuthModal: (tab = 'accounts') =>
-    set({ isAuthModalOpen: true, authModalInitialTab: tab }),
-  closeAuthModal: () => set({ isAuthModalOpen: false }),
+        if (get().currentView === 'landing' && !prefersReducedMotion()) {
+          transitionSeq += 1
+          set({
+            studioTransition: {
+              id: transitionSeq,
+              target: 'hub',
+              label: 'Studio Hub',
+              sublabel: '48kHz · WORKSPACE PREGĂTIT',
+              accent: 'slate',
+              onMidpoint: commit,
+            },
+          })
+          return
+        }
+        commit()
+      },
+      openCanvas: () => {
+        const commit = () =>
+          set({
+            currentView: 'canvas',
+            hasEnteredStudio: true,
+          })
 
-  forceDesktopCanvas: false,
-  setForceDesktopCanvas: (forceDesktopCanvas) => set({ forceDesktopCanvas }),
+        if (get().currentView !== 'canvas' && !prefersReducedMotion()) {
+          const isLive = get().mode === 'LIVE'
+          transitionSeq += 1
+          set({
+            studioTransition: {
+              id: transitionSeq,
+              target: 'canvas',
+              label: isLive ? 'Mod Live · Scenă' : 'Studio Canvas',
+              sublabel: isLive
+                ? 'CONTRAST RIDICAT · GATA DE CÂNTAT'
+                : 'TABLĂ INTERACTIVĂ · SYNC LIVE',
+              accent: isLive ? 'brass' : 'slate',
+              onMidpoint: commit,
+            },
+          })
+          return
+        }
+        commit()
+      },
+      openLanding: () =>
+        set({
+          currentView: 'landing',
+          hasEnteredStudio: false,
+          studioTransition: null,
+        }),
 
-  mode: 'EDIT',
-  setMode: (mode) => {
-    if (get().mode === mode) return
-    set({
-      mode,
-      isSongPreviewOpen: mode === 'LIVE' ? false : get().isSongPreviewOpen,
-      isSoundPaletteOpen: mode === 'LIVE' ? false : get().isSoundPaletteOpen,
-      isAiStudioOpen: mode === 'LIVE' ? false : get().isAiStudioOpen,
-      liveAutoScroll: mode === 'EDIT' ? false : get().liveAutoScroll,
-    })
-  },
+      hasEnteredStudio: false,
+      enterStudio: () => get().openCanvas(),
+      showWelcome: () => get().openHub('boards'),
 
-  isLeftPanelOpen: false,
-  setLeftPanelOpen: (isOpen) => set({ isLeftPanelOpen: isOpen }),
-  toggleLeftPanel: () => set((state) => ({ isLeftPanelOpen: !state.isLeftPanelOpen })),
+      isAuthModalOpen: false,
+      authModalInitialTab: 'accounts',
+      openAuthModal: (tab = 'accounts') =>
+        set({ isAuthModalOpen: true, authModalInitialTab: tab }),
+      closeAuthModal: () => set({ isAuthModalOpen: false }),
 
-  isRightPanelOpen: false,
-  setRightPanelOpen: (isOpen) => set({ isRightPanelOpen: isOpen }),
-  toggleRightPanel: () => set((state) => ({ isRightPanelOpen: !state.isRightPanelOpen })),
+      forceDesktopCanvas: false,
+      setForceDesktopCanvas: (forceDesktopCanvas) => set({ forceDesktopCanvas }),
 
-  autosaveStatus: 'saved',
-  setAutosaveStatus: (status) => set({ autosaveStatus: status }),
+      mode: 'EDIT',
+      setMode: (mode) => {
+        if (get().mode === mode) return
+        set({
+          mode,
+          isSongPreviewOpen: mode === 'LIVE' ? false : get().isSongPreviewOpen,
+          isSoundPaletteOpen: mode === 'LIVE' ? false : get().isSoundPaletteOpen,
+          isAiStudioOpen: mode === 'LIVE' ? false : get().isAiStudioOpen,
+          liveAutoScroll: mode === 'EDIT' ? false : get().liveAutoScroll,
+        })
+      },
 
-  currentSongId: '1',
-  setCurrentSongId: (id) => set({ currentSongId: id }),
+      isLeftPanelOpen: false,
+      setLeftPanelOpen: (isOpen) => set({ isLeftPanelOpen: isOpen }),
+      toggleLeftPanel: () => set((state) => ({ isLeftPanelOpen: !state.isLeftPanelOpen })),
 
-  currentSetlistId: 'sl1',
-  setCurrentSetlistId: (id) =>
-    set({
-      currentSetlistId: id,
-      currentBoardId: id ? null : get().currentBoardId,
-    }),
+      isRightPanelOpen: false,
+      setRightPanelOpen: (isOpen) => set({ isRightPanelOpen: isOpen }),
+      toggleRightPanel: () => set((state) => ({ isRightPanelOpen: !state.isRightPanelOpen })),
 
-  isSongPreviewOpen: false,
-  setSongPreviewOpen: (isOpen) => set({ isSongPreviewOpen: isOpen }),
+      autosaveStatus: 'saved',
+      setAutosaveStatus: (status) => set({ autosaveStatus: status }),
 
-  currentBoardId: null,
-  setCurrentBoardId: (id) =>
-    set({
-      currentBoardId: id,
-      currentSetlistId: id ? null : get().currentSetlistId,
+      currentSongId: '1',
+      setCurrentSongId: (id) => set({ currentSongId: id }),
+
+      currentSetlistId: 'sl1',
+      setCurrentSetlistId: (id) =>
+        set({
+          currentSetlistId: id,
+          currentBoardId: id ? null : get().currentBoardId,
+        }),
+
       isSongPreviewOpen: false,
+      setSongPreviewOpen: (isOpen) => set({ isSongPreviewOpen: isOpen }),
+
+      currentBoardId: null,
+      setCurrentBoardId: (id) =>
+        set({
+          currentBoardId: id,
+          currentSetlistId: id ? null : get().currentSetlistId,
+          isSongPreviewOpen: false,
+        }),
+
+      isAiStudioOpen: false,
+      setAiStudioOpen: (open) => set({ isAiStudioOpen: open }),
+
+      isSoundPaletteOpen: false,
+      setSoundPaletteOpen: (open) => set({ isSoundPaletteOpen: open }),
+
+      isClickModalOpen: false,
+      setClickModalOpen: (open) => set({ isClickModalOpen: open }),
+
+      isSmartChordsOpen: false,
+      setSmartChordsOpen: (open) => set({ isSmartChordsOpen: open }),
+
+      isAudioStudioOpen: false,
+      audioStudioTab: 'record',
+      openAudioStudio: (tab = 'record') => set({ isAudioStudioOpen: true, audioStudioTab: tab }),
+      closeAudioStudio: () => set({ isAudioStudioOpen: false }),
+
+      liveTheme: 'dark',
+      setLiveTheme: (liveTheme) => set({ liveTheme }),
+      liveAutoScroll: false,
+      setLiveAutoScroll: (liveAutoScroll) => set({ liveAutoScroll }),
+      liveScrollSpeed: 1,
+      setLiveScrollSpeed: (liveScrollSpeed) => set({ liveScrollSpeed }),
     }),
-
-  isAiStudioOpen: false,
-  setAiStudioOpen: (open) => set({ isAiStudioOpen: open }),
-
-  isSoundPaletteOpen: false,
-  setSoundPaletteOpen: (open) => set({ isSoundPaletteOpen: open }),
-
-  isClickModalOpen: false,
-  setClickModalOpen: (open) => set({ isClickModalOpen: open }),
-
-  isSmartChordsOpen: false,
-  setSmartChordsOpen: (open) => set({ isSmartChordsOpen: open }),
-
-  isAudioStudioOpen: false,
-  audioStudioTab: 'record',
-  openAudioStudio: (tab = 'record') => set({ isAudioStudioOpen: true, audioStudioTab: tab }),
-  closeAudioStudio: () => set({ isAudioStudioOpen: false }),
-
-  liveTheme: 'dark',
-  setLiveTheme: (liveTheme) => set({ liveTheme }),
-  liveAutoScroll: false,
-  setLiveAutoScroll: (liveAutoScroll) => set({ liveAutoScroll }),
-  liveScrollSpeed: 1,
-  setLiveScrollSpeed: (liveScrollSpeed) => set({ liveScrollSpeed }),
-}))
+    {
+      name: WORKSPACE_STORAGE_KEY,
+      version: 1,
+      storage: createSafeStorage(),
+      // The server always renders the landing page; restoring happens in an effect after hydration
+      skipHydration: true,
+      partialize: (state) => ({
+        currentView: state.currentView,
+        hasEnteredStudio: state.hasEnteredStudio,
+        hubTab: state.hubTab,
+        mode: state.mode,
+        currentSongId: state.currentSongId,
+        currentSetlistId: state.currentSetlistId,
+        currentBoardId: state.currentBoardId,
+        forceDesktopCanvas: state.forceDesktopCanvas,
+        liveTheme: state.liveTheme,
+      }),
+    }
+  )
+)

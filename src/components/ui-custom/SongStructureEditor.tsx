@@ -90,7 +90,7 @@ export function SongStructureEditor({ songId }: SongStructureEditorProps) {
                 onChange={(e) => handleUpdateProgression(section.id, e.target.value)}
                 className="flex-1 h-8 text-sm font-mono"
               />
-              <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity" onClick={() => handleRemoveSection(section.id)}>
+              <Button variant="ghost" size="icon" className="h-8 w-8 text-red-500 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 transition-opacity" onClick={() => handleRemoveSection(section.id)}>
                 <Trash2 className="w-4 h-4" />
               </Button>
             </div>

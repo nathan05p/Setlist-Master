@@ -58,6 +58,7 @@ import {
   exportSingleTrackToWav,
 } from './dawEngine'
 import { RotaryKnob } from './RotaryKnob'
+import { isKeyboardFocused } from '@/lib/keyboard'
 import { useHubStore } from '@/store/useHubStore'
 import { cn } from '@/lib/utils'
 
@@ -427,7 +428,7 @@ export function StudioDaw() {
         e.preventDefault()
         if (e.shiftKey) redo()
         else undo()
-      } else if (e.code === 'Space') {
+      } else if (e.code === 'Space' && !isKeyboardFocused(e.target)) {
         e.preventDefault()
         setIsPlaying((p) => !p)
       }
@@ -1731,7 +1732,7 @@ export function StudioDaw() {
       <header className="px-3.5 py-2.5 bg-[#1F1F1D] border-b border-white/10 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
         <div className="flex items-center gap-2.5">
           <div className="flex items-center gap-2 pr-2.5 border-r border-white/12">
-            <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/25 text-[#D9CCA8] font-mono text-[9px] font-bold uppercase tracking-[0.1em]">
+            <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/25 text-[#D9CCA8] font-mono text-[11px] font-bold uppercase tracking-[0.1em]">
               VIP
             </span>
             <span className="text-[13.5px] font-extrabold tracking-[-0.02em]">
@@ -1814,7 +1815,7 @@ export function StudioDaw() {
             </button>
           </div>
 
-          <div className="hidden sm:flex items-center gap-2.5 px-3 py-1 rounded-lg bg-[#111110] border border-white/10 font-mono text-[11.5px]">
+          <div className="hidden sm:flex items-center gap-2.5 px-3 py-1 rounded-lg bg-[#111110] border border-white/10 font-mono text-[11px]">
             <span className="text-[#D9CCA8] tabular-nums font-bold">
               {String(bar).padStart(2, '0')} : {String(beat).padStart(2, '0')}
             </span>
@@ -1839,7 +1840,7 @@ export function StudioDaw() {
               type="button"
               onClick={handleTapTempo}
               title="Tap Tempo"
-              className="text-[9.5px] text-[#8BA5BE] hover:text-white uppercase"
+              className="text-[11px] text-[#8BA5BE] hover:text-white uppercase"
             >
               BPM
             </button>
@@ -1858,7 +1859,7 @@ export function StudioDaw() {
             type="button"
             onClick={() => setMetronomeOn((m) => !m)}
             className={cn(
-              'px-2.5 h-8 rounded-lg text-[10.5px] font-bold border transition-colors',
+              'px-2.5 h-8 rounded-lg text-[11px] font-bold border transition-colors',
               metronomeOn
                 ? 'bg-[#8E7334]/20 border-[#8E7334]/45 text-[#D9CCA8]'
                 : 'bg-white/[0.04] border-white/10 text-[#A5A29A]'
@@ -1869,7 +1870,7 @@ export function StudioDaw() {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="hidden 2xl:inline-flex items-center gap-1 text-[10px] font-mono text-[#8A9688] mr-1">
+          <span className="hidden 2xl:inline-flex items-center gap-1 text-[11px] font-mono text-[#8A9688] mr-1">
             <Check className="w-3 h-3" /> {autosaveTime}
           </span>
           <div className="hidden md:flex items-center gap-0.5 bg-white/[0.06] rounded-lg p-0.5">
@@ -1895,7 +1896,7 @@ export function StudioDaw() {
             onClick={() => setShowSidePanel((v) => !v)}
             title="Toggle FX / Files / AI Inspector"
             className={cn(
-              'px-2.5 h-8 rounded-lg text-[10.5px] font-bold border inline-flex items-center gap-1',
+              'px-2.5 h-8 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1',
               showSidePanel
                 ? 'bg-[#354659] border-[#8BA5BE]/40 text-[#FAF9F6]'
                 : 'bg-white/[0.05] border-white/10 text-[#C8C5BA]'
@@ -1939,21 +1940,21 @@ export function StudioDaw() {
           <button
             type="button"
             onClick={() => handleAddTrack('midi', 'keys')}
-            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0"
+            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
           >
             <Plus className="w-3 h-3" /> MIDI Keys
           </button>
           <button
             type="button"
             onClick={() => handleAddTrack('midi', 'pluck')}
-            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0"
+            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
           >
             <Plus className="w-3 h-3" /> Pluck
           </button>
           <button
             type="button"
             onClick={() => handleAddTrack('stem')}
-            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0"
+            className="px-2.5 py-1 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
           >
             <Plus className="w-3 h-3" /> Stem
           </button>
@@ -1967,12 +1968,12 @@ export function StudioDaw() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="px-2.5 py-1 rounded bg-[#354659] hover:bg-[#43586F] text-[10.5px] font-bold inline-flex items-center gap-1 shrink-0"
+            className="px-2.5 py-1 rounded bg-[#354659] hover:bg-[#43586F] text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
           >
             <Upload className="w-3 h-3" /> Import Audio
           </button>
         </div>
-        <span className="text-[10px] font-mono text-[#A5A29A] shrink-0">
+        <span className="text-[11px] font-mono text-[#A5A29A] shrink-0">
           {tracks.length} ch · {sampleRate / 1000}kHz · {tuningHz}Hz · Ctrl+Shift+Space AI
         </span>
       </div>
@@ -2022,7 +2023,7 @@ export function StudioDaw() {
                           updateTrack(tr.id, { muted: !tr.muted })
                         }}
                         className={cn(
-                          'w-5 h-5 rounded text-[9px] font-mono font-bold',
+                          'w-5 h-5 rounded text-[11px] font-mono font-bold',
                           tr.muted ? 'bg-[#8E7334] text-[#FAF9F6]' : 'bg-white/[0.08] text-[#C8C5BA]'
                         )}
                       >
@@ -2035,7 +2036,7 @@ export function StudioDaw() {
                           updateTrack(tr.id, { solo: !tr.solo })
                         }}
                         className={cn(
-                          'w-5 h-5 rounded text-[9px] font-mono font-bold',
+                          'w-5 h-5 rounded text-[11px] font-mono font-bold',
                           tr.solo ? 'bg-[#8BA5BE] text-[#141413]' : 'bg-white/[0.08] text-[#C8C5BA]'
                         )}
                       >
@@ -2048,7 +2049,7 @@ export function StudioDaw() {
                           updateTrack(tr.id, { armed: !tr.armed })
                         }}
                         className={cn(
-                          'w-5 h-5 rounded text-[9px] font-mono font-bold',
+                          'w-5 h-5 rounded text-[11px] font-mono font-bold',
                           tr.armed ? 'bg-[#9E473E] text-white' : 'bg-white/[0.08] text-[#C8C5BA]'
                         )}
                       >
@@ -2062,7 +2063,7 @@ export function StudioDaw() {
                           updateTrack(tr.id, { showAutomation: !tr.showAutomation })
                         }}
                         className={cn(
-                          'w-5 h-5 rounded text-[9px] font-mono font-bold',
+                          'w-5 h-5 rounded text-[11px] font-mono font-bold',
                           tr.showAutomation ? 'bg-[#D9CCA8] text-[#141413]' : 'bg-white/[0.08] text-[#C8C5BA]'
                         )}
                       >
@@ -2071,6 +2072,7 @@ export function StudioDaw() {
                     </div>
 
                     <input
+                aria-label={`Volum ${tr.name}`}
                       type="range"
                       min={0}
                       max={1}
@@ -2085,8 +2087,9 @@ export function StudioDaw() {
 
                 {/* Automation Header Row */}
                 {tr.showAutomation && (
-                  <div className="h-[46px] px-3 bg-[#141413] border-t border-white/[0.06] flex items-center justify-between gap-1.5 text-[9.5px] font-mono">
+                  <div className="h-[46px] px-3 bg-[#141413] border-t border-white/[0.06] flex items-center justify-between gap-1.5 text-[11px] font-mono">
                     <select
+                aria-label={`Parametru automatizat pentru ${tr.name}`}
                       value={tr.automationParam}
                       onChange={(e) =>
                         updateTrack(tr.id, {
@@ -2137,7 +2140,7 @@ export function StudioDaw() {
                 <div
                   key={i}
                   style={{ width: `${beatWidthPx}px` }}
-                  className="shrink-0 border-l border-white/10 px-1.5 flex items-center text-[10px] font-mono text-[#A5A29A]"
+                  className="shrink-0 border-l border-white/10 px-1.5 flex items-center text-[11px] font-mono text-[#A5A29A]"
                 >
                   {i % beatsPerBar === 0
                     ? `B${Math.floor(i / beatsPerBar) + 1}`
@@ -2245,7 +2248,7 @@ export function StudioDaw() {
                             selected ? 'bg-[#354659]/60 shadow-lg z-10' : 'bg-white/[0.06]'
                           )}
                         >
-                          <div className="flex items-center justify-between gap-1 text-[10px] font-bold">
+                          <div className="flex items-center justify-between gap-1 text-[11px] font-bold">
                             <span className="truncate">{clip.name}</span>
                             <div className="flex items-center gap-0.5 shrink-0">
                               <button
@@ -2421,7 +2424,7 @@ export function StudioDaw() {
                         />
                       ))}
                       {sortedPts.length === 0 && (
-                        <span className="absolute inset-0 flex items-center px-3 text-[9.5px] font-mono text-[#A5A29A]/50 pointer-events-none">
+                        <span className="absolute inset-0 flex items-center px-3 text-[11px] font-mono text-[#A5A29A]/50 pointer-events-none">
                           Double-click pentru a adăuga puncte ({tr.automationParam.toUpperCase()})
                         </span>
                       )}
@@ -2450,7 +2453,7 @@ export function StudioDaw() {
                       type="button"
                       onClick={() => setSideTab(t.id)}
                       className={cn(
-                        'py-1.5 rounded-lg text-[10.5px] font-bold inline-flex items-center justify-center gap-1 transition-colors',
+                        'py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1 transition-colors',
                         sideTab === t.id
                           ? 'bg-[#FAF9F6] text-[#1F1F1D]'
                           : 'text-[#A5A29A] hover:bg-white/[0.08] hover:text-white'
@@ -2477,10 +2480,10 @@ export function StudioDaw() {
               {sideTab === 'fx' && selectedTrack && (
                 <>
                   <div className="flex items-center justify-between">
-                    <span className="text-[10.5px] font-mono uppercase text-[#8BA5BE] truncate">
+                    <span className="text-[11px] font-mono uppercase text-[#8BA5BE] truncate">
                       {selectedTrack.name}
                     </span>
-                    <span className="text-[9.5px] font-mono text-[#A5A29A]">
+                    <span className="text-[11px] font-mono text-[#A5A29A]">
                       {selectedTrack.effects.length} FX
                     </span>
                   </div>
@@ -2492,7 +2495,7 @@ export function StudioDaw() {
                         key={type}
                         type="button"
                         onClick={() => addEffectToTrack(selectedTrack.id, type)}
-                        className="py-1 rounded bg-white/[0.06] hover:bg-[#354659] text-[9.5px] font-bold uppercase tracking-wide transition-colors"
+                        className="py-1 rounded bg-white/[0.06] hover:bg-[#354659] text-[11px] font-bold uppercase tracking-wide transition-colors"
                       >
                         + {type}
                       </button>
@@ -2512,7 +2515,7 @@ export function StudioDaw() {
                         )}
                       >
                         <div className="flex items-center justify-between mb-2.5">
-                          <span className="text-[11.5px] font-bold text-[#FAF9F6]">
+                          <span className="text-[11px] font-bold text-[#FAF9F6]">
                             {fx.label}
                           </span>
                           <div className="flex items-center gap-1">
@@ -2584,8 +2587,8 @@ export function StudioDaw() {
                       onClick={() => handleAddHubAssetToTrack(a, idx)}
                       className="w-full p-2.5 rounded-xl bg-[#141413] border border-white/10 hover:border-[#D9CCA8] text-left transition-colors"
                     >
-                      <p className="text-[11.5px] font-bold truncate">{a.title}</p>
-                      <p className="text-[9.5px] font-mono text-[#A5A29A] mt-0.5">
+                      <p className="text-[11px] font-bold truncate">{a.title}</p>
+                      <p className="text-[11px] font-mono text-[#A5A29A] mt-0.5">
                         {a.kind.toUpperCase()} · {a.bpm} BPM · Key {a.songKey}
                       </p>
                     </button>
@@ -2601,7 +2604,7 @@ export function StudioDaw() {
                       <div
                         key={idx}
                         className={cn(
-                          'p-2.5 rounded-xl text-[11.5px] leading-relaxed',
+                          'p-2.5 rounded-xl text-[11px] leading-relaxed',
                           entry.role === 'user'
                             ? 'bg-[#354659] text-[#FAF9F6] ml-4'
                             : 'bg-[#141413] border border-white/10 text-[#C8C5BA] mr-2'
@@ -2612,14 +2615,15 @@ export function StudioDaw() {
                     ))}
                   </div>
                   <form onSubmit={handleAiSubmit} className="flex items-center gap-1.5">
-                    <input
+                    <input aria-label="Ex: adaugă reverb"
                       type="text"
                       value={aiPrompt}
                       onChange={(e) => setAiPrompt(e.target.value)}
                       placeholder="Ex: adaugă reverb..."
-                      className="flex-1 h-8 px-2.5 rounded-lg bg-[#141413] border border-white/14 text-[11.5px] text-[#FAF9F6] focus:outline-none focus:border-[#D9CCA8]"
+                      className="flex-1 h-8 px-2.5 rounded-lg bg-[#141413] border border-white/14 text-[11px] text-[#FAF9F6] focus:outline-none focus:border-[#D9CCA8]"
                     />
                     <button
+                aria-label="Trimite"
                       type="submit"
                       className="w-8 h-8 rounded-lg bg-[#D9CCA8] text-[#141413] flex items-center justify-center shrink-0"
                     >
@@ -2668,21 +2672,21 @@ export function StudioDaw() {
               <button
                 type="button"
                 onClick={() => transposeMidiClip(-1)}
-                className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[10px] font-mono font-bold inline-flex items-center gap-0.5"
+                className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-mono font-bold inline-flex items-center gap-0.5"
               >
                 <ArrowUpDown className="w-2.5 h-2.5" /> −1
               </button>
               <button
                 type="button"
                 onClick={() => transposeMidiClip(1)}
-                className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[10px] font-mono font-bold inline-flex items-center gap-0.5"
+                className="px-2 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] text-[11px] font-mono font-bold inline-flex items-center gap-0.5"
               >
                 <ArrowUpDown className="w-2.5 h-2.5" /> +1
               </button>
               <button
                 type="button"
                 onClick={() => setGridMode((g) => (g === '16' ? '12' : '16'))}
-                className="px-2 py-0.5 rounded bg-[#354659] text-[10px] font-mono font-bold"
+                className="px-2 py-0.5 rounded bg-[#354659] text-[11px] font-mono font-bold"
               >
                 {gridMode === '16' ? '1/16' : 'TRIP'}
               </button>
@@ -2699,7 +2703,7 @@ export function StudioDaw() {
                   <div key={row.midi} className="flex items-center gap-1">
                     <span
                       className={cn(
-                        'w-10 text-[9.5px] font-mono text-right pr-2 rounded-l',
+                        'w-10 text-[11px] font-mono text-right pr-2 rounded-l',
                         row.black ? 'text-[#8BA5BE] bg-black/30' : 'text-[#FAF9F6]/85'
                       )}
                     >
@@ -2744,7 +2748,7 @@ export function StudioDaw() {
 
                 {/* Velocity Lane (interactive click/drag per step) */}
                 <div className="flex items-end gap-1 pt-2 border-t border-white/[0.08]">
-                  <span className="w-10 text-[9px] font-mono text-[#D9CCA8] text-right pr-2">
+                  <span className="w-10 text-[11px] font-mono text-[#D9CCA8] text-right pr-2">
                     VEL
                   </span>
                   <div
@@ -2810,7 +2814,7 @@ export function StudioDaw() {
                     <span className="text-[12.5px] font-bold">
                       {selectedClip.name}
                     </span>
-                    <span className="text-[10px] font-mono text-[#A5A29A]">
+                    <span className="text-[11px] font-mono text-[#A5A29A]">
                       {selectedClipTrack?.name} · GAIN {Math.round(selectedClip.gain * 100)}%
                     </span>
                   </div>
@@ -2819,7 +2823,7 @@ export function StudioDaw() {
                       type="button"
                       onClick={handleSplitClipAtPlayhead}
                       title="Taie clipul la poziția playhead-ului (sau la jumătate dacă playhead-ul e în afara clipului)"
-                      className="px-2.5 py-1 rounded-lg text-[10.5px] font-bold border bg-[#354659]/60 border-[#8BA5BE]/50 text-[#FAF9F6] hover:bg-[#354659] inline-flex items-center gap-1 transition-colors"
+                      className="px-2.5 py-1 rounded-lg text-[11px] font-bold border bg-[#354659]/60 border-[#8BA5BE]/50 text-[#FAF9F6] hover:bg-[#354659] inline-flex items-center gap-1 transition-colors"
                     >
                       <Scissors className="w-3 h-3" /> Split
                     </button>
@@ -2837,7 +2841,7 @@ export function StudioDaw() {
                         type="button"
                         onClick={() => applyClipDsp(btn.id)}
                         className={cn(
-                          'px-2.5 py-1 rounded-lg text-[10.5px] font-bold border transition-colors',
+                          'px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-colors',
                           btn.id === 'reset'
                             ? 'bg-white/[0.04] border-white/15 text-[#A5A29A] hover:text-white'
                             : 'bg-[#141413] border-white/12 text-[#FAF9F6] hover:border-[#D9CCA8] hover:text-[#D9CCA8]'
@@ -2898,10 +2902,10 @@ export function StudioDaw() {
                         <div className="flex items-center gap-2.5 my-2 h-20">
                           <div className="flex-1 min-w-0 flex flex-col justify-center gap-2">
                             <div>
-                              <span className="text-[9px] font-mono text-[#C8C5BA] block">
+                              <span className="text-[11px] font-mono text-[#C8C5BA] block">
                                 VOL {Math.round(tr.volume * 100)}%
                               </span>
-                              <input
+                              <input aria-label={`Volum ${tr.name}`}
                                 type="range"
                                 min={0}
                                 max={1}
@@ -2914,10 +2918,11 @@ export function StudioDaw() {
                               />
                             </div>
                             <div>
-                              <span className="text-[9px] font-mono text-[#A5A29A] block">
+                              <span className="text-[11px] font-mono text-[#A5A29A] block">
                                 PAN {Math.round(tr.pan * 100)}
                               </span>
                               <input
+                aria-label={`Panoramă ${tr.name}`}
                                 type="range"
                                 min={-1}
                                 max={1}
@@ -2941,14 +2946,14 @@ export function StudioDaw() {
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between text-[9.5px] font-mono text-[#A5A29A]">
+                        <div className="flex items-center justify-between text-[11px] font-mono text-[#A5A29A]">
                           <span>{tr.effects.filter((f) => f.enabled).length} FX</span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => updateTrack(tr.id, { solo: !tr.solo })}
                               className={cn(
-                                'px-1 rounded text-[9px] font-bold',
+                                'px-1 rounded text-[11px] font-bold',
                                 tr.solo
                                   ? 'bg-[#D9CCA8] text-[#141413]'
                                   : 'bg-white/[0.06] text-[#A5A29A] hover:text-white'
@@ -2980,14 +2985,15 @@ export function StudioDaw() {
                       <span className="text-[11px] font-extrabold tracking-wide text-[#FAF9F6]">
                         MASTER
                       </span>
-                      <span className="text-[9px] font-mono text-[#D9CCA8]">BUS</span>
+                      <span className="text-[11px] font-mono text-[#D9CCA8]">BUS</span>
                     </div>
                     <div className="space-y-2 my-2">
                       <div>
-                        <label className="text-[9.5px] font-mono text-[#C8C5BA] block mb-1">
+                        <label className="text-[11px] font-mono text-[#C8C5BA] block mb-1">
                           GAIN {Math.round(masterVolume * 100)}%
                         </label>
                         <input
+                aria-label="Volum master"
                           type="range"
                           min={0}
                           max={1.2}
@@ -3001,7 +3007,7 @@ export function StudioDaw() {
                         type="button"
                         onClick={() => setMasterLimiter((l) => !l)}
                         className={cn(
-                          'w-full py-1 rounded text-[10px] font-mono font-bold border',
+                          'w-full py-1 rounded text-[11px] font-mono font-bold border',
                           masterLimiter
                             ? 'bg-[#D9CCA8] text-[#141413] border-[#D9CCA8]'
                             : 'bg-white/[0.06] text-[#A5A29A] border-white/10'
@@ -3010,7 +3016,7 @@ export function StudioDaw() {
                         LIMITER {masterLimiter ? 'ON' : 'OFF'}
                       </button>
                     </div>
-                    <span className="text-[9.5px] font-mono text-[#8BA5BE]">
+                    <span className="text-[11px] font-mono text-[#8BA5BE]">
                       {sampleRate / 1000}kHz · {latencyMode.toUpperCase()}
                     </span>
                   </div>
@@ -3133,8 +3139,9 @@ export function StudioDaw() {
         <div className="fixed inset-0 z-[160] bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-[400px] rounded-[24px] bg-[#1F1F1D] border border-white/14 p-6 text-[#FAF9F6] shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-[18px] font-extrabold">Output & Audio Settings</h3>
+              <h3 className="text-[18px] font-extrabold">Setări audio</h3>
               <button
+                aria-label="Închide setările"
                 type="button"
                 onClick={() => setIsSettingsOpen(false)}
                 className="p-1.5 rounded-full hover:bg-white/10"
@@ -3143,7 +3150,7 @@ export function StudioDaw() {
               </button>
             </div>
             <div>
-              <label className="text-[10.5px] font-mono uppercase text-[#A5A29A] block mb-1.5">
+              <label className="text-[11px] font-mono uppercase text-[#A5A29A] block mb-1.5">
                 Sample Rate
               </label>
               <div className="grid grid-cols-2 gap-2">
@@ -3165,7 +3172,7 @@ export function StudioDaw() {
               </div>
             </div>
             <div>
-              <label className="text-[10.5px] font-mono uppercase text-[#A5A29A] block mb-1.5">
+              <label className="text-[11px] font-mono uppercase text-[#A5A29A] block mb-1.5">
                 Master Tuning (A4)
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -3187,7 +3194,7 @@ export function StudioDaw() {
               </div>
             </div>
             <div>
-              <label className="text-[10.5px] font-mono uppercase text-[#A5A29A] block mb-1.5">
+              <label className="text-[11px] font-mono uppercase text-[#A5A29A] block mb-1.5">
                 Buffer / Latency Mode
               </label>
               <div className="grid grid-cols-3 gap-2">

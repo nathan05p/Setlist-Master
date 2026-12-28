@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CanvasLayer } from '@/types/canvas'
+import { createSafeStorage } from '@/lib/safeStorage'
 import type { SongSection } from '@/types/database'
 import type { SetlistLayoutDirection, SetlistSongLayoutItem } from '@/lib/smartChords'
 
@@ -55,10 +56,15 @@ export interface DockConfig {
   compact: boolean
 }
 
-interface CanvasState {
-  layers: CanvasLayer[]
+/** Undo/redo stacks for a single board. Snapshots only ever contain that board's layers. */
+export interface BoardHistory {
   past: CanvasLayer[][]
   future: CanvasLayer[][]
+}
+
+interface CanvasState {
+  layers: CanvasLayer[]
+  history: Record<string, BoardHistory>
   selectedLayerIds: string[]
   recentlyAddedIds: string[]
   stageScale: number
@@ -86,7 +92,10 @@ interface CanvasState {
   addLayer: (layer: CanvasLayer) => void
   addLayers: (newLayers: CanvasLayer[]) => void
   updateLayer: (id: string, attrs: Partial<CanvasLayer>, skipHistory?: boolean) => void
-  pushHistory: () => void
+  /** Apply several edits as one undo step */
+  updateLayers: (updates: { id: string; attrs: Partial<CanvasLayer> }[]) => void
+  /** Store a snapshot for `boardId`; pass `snapshot` when the edit has already been applied */
+  pushHistory: (boardId: string, snapshot?: CanvasLayer[]) => void
   removeLayer: (id: string) => void
   removeLayers: (ids: string[]) => void
   duplicateLayers: (ids: string[]) => void
@@ -105,8 +114,8 @@ interface CanvasState {
   setDockConfig: (config: Partial<DockConfig>) => void
   resetDockPosition: () => void
   setBoardMusicSettings: (settings: Partial<{ boardKey: string; boardTranspose: number; boardDisplayFormat: 'letters' | 'nashville' | 'solfege' }>) => void
-  undo: () => void
-  redo: () => void
+  undo: (boardId: string) => void
+  redo: (boardId: string) => void
   setPlacingLyrics: (lyrics: { text: string; songId: string; title: string; splitSections?: boolean } | null) => void
   setPlacingChords: (chords: string[] | null) => void
   setPlacingSetlist: (payload: PlacingSetlistPayload | null) => void
@@ -116,11 +125,33 @@ interface CanvasState {
   ungroupLayers: (ids: string[]) => void
 }
 
-const pushToPast = (layers: CanvasLayer[], past: CanvasLayer[][]) => {
-  const newPast = [...past, layers]
-  if (newPast.length > 50) newPast.shift()
-  return newPast
+const HISTORY_LIMIT = 50
+const EMPTY_HISTORY: BoardHistory = { past: [], future: [] }
+
+const pushToPast = (snapshot: CanvasLayer[], past: CanvasLayer[][]) =>
+  [...past, snapshot].slice(-HISTORY_LIMIT)
+
+const boardLayersOf = (layers: CanvasLayer[], boardId: string) =>
+  layers.filter((l) => l.song_id === boardId)
+
+/** Records the current content of every board touched by an edit, leaving the others alone. */
+const recordHistory = (
+  state: Pick<CanvasState, 'layers' | 'history'>,
+  boardIds: Iterable<string>
+): Record<string, BoardHistory> => {
+  const history = { ...state.history }
+  for (const boardId of new Set(boardIds)) {
+    const current = history[boardId] || EMPTY_HISTORY
+    history[boardId] = {
+      past: pushToPast(boardLayersOf(state.layers, boardId), current.past),
+      future: [],
+    }
+  }
+  return history
 }
+
+const boardIdsOf = (layers: CanvasLayer[], ids: string[]) =>
+  layers.filter((l) => ids.includes(l.id)).map((l) => l.song_id)
 
 const defaultDockConfig: DockConfig = {
   x: null,
@@ -135,8 +166,7 @@ export const useCanvasStore = create<CanvasState>()(
   persist(
     (set) => ({
       layers: [],
-      past: [],
-      future: [],
+      history: {},
       selectedLayerIds: [],
       recentlyAddedIds: [],
       stageScale: 1,
@@ -160,24 +190,24 @@ export const useCanvasStore = create<CanvasState>()(
       setLayers: (layers) =>
         set((state) => ({
           layers,
-          past: pushToPast(state.layers, state.past),
-          future: [],
+          history: recordHistory(
+            state,
+            [...state.layers, ...layers].map((l) => l.song_id)
+          ),
         })),
 
       addLayer: (layer) =>
         set((state) => ({
           layers: [...state.layers, layer],
           recentlyAddedIds: [...state.recentlyAddedIds, layer.id],
-          past: pushToPast(state.layers, state.past),
-          future: [],
+          history: recordHistory(state, [layer.song_id]),
         })),
 
       addLayers: (newLayers) =>
         set((state) => ({
           layers: [...state.layers, ...newLayers],
           recentlyAddedIds: [...state.recentlyAddedIds, ...newLayers.map((l) => l.id)],
-          past: pushToPast(state.layers, state.past),
-          future: [],
+          history: recordHistory(state, newLayers.map((l) => l.song_id)),
         })),
 
       updateLayer: (id, attrs, skipHistory = false) =>
@@ -187,29 +217,45 @@ export const useCanvasStore = create<CanvasState>()(
           )
           return skipHistory
             ? { layers: newLayers }
-            : { layers: newLayers, past: pushToPast(state.layers, state.past), future: [] }
+            : { layers: newLayers, history: recordHistory(state, boardIdsOf(state.layers, [id])) }
         }),
 
-      pushHistory: () =>
-        set((state) => ({
-          past: pushToPast(state.layers, state.past),
-          future: [],
-        })),
+      updateLayers: (updates) =>
+        set((state) => {
+          if (updates.length === 0) return state
+          const byId = new Map(updates.map((u) => [u.id, u.attrs]))
+          return {
+            layers: state.layers.map((l) => (byId.has(l.id) ? { ...l, ...byId.get(l.id) } : l)),
+            history: recordHistory(state, boardIdsOf(state.layers, [...byId.keys()])),
+          }
+        }),
+
+      pushHistory: (boardId, snapshot) =>
+        set((state) => {
+          const current = state.history[boardId] || EMPTY_HISTORY
+          return {
+            history: {
+              ...state.history,
+              [boardId]: {
+                past: pushToPast(snapshot ?? boardLayersOf(state.layers, boardId), current.past),
+                future: [],
+              },
+            },
+          }
+        }),
 
       removeLayer: (id) =>
         set((state) => ({
           layers: state.layers.filter((layer) => layer.id !== id),
           selectedLayerIds: state.selectedLayerIds.filter((sId) => sId !== id),
-          past: pushToPast(state.layers, state.past),
-          future: [],
+          history: recordHistory(state, boardIdsOf(state.layers, [id])),
         })),
 
       removeLayers: (ids) =>
         set((state) => ({
           layers: state.layers.filter((layer) => !ids.includes(layer.id)),
           selectedLayerIds: state.selectedLayerIds.filter((sId) => !ids.includes(sId)),
-          past: pushToPast(state.layers, state.past),
-          future: [],
+          history: recordHistory(state, boardIdsOf(state.layers, ids)),
         })),
 
       duplicateLayers: (ids) =>
@@ -222,30 +268,34 @@ export const useCanvasStore = create<CanvasState>()(
             x: l.x + 28,
             y: l.y + 28,
             groupId: undefined,
+            placementId: undefined,
             z_index: state.layers.length + idx + 1,
           }))
           return {
             layers: [...state.layers, ...clones],
             selectedLayerIds: clones.map((c) => c.id),
             recentlyAddedIds: [...state.recentlyAddedIds, ...clones.map((c) => c.id)],
-            past: pushToPast(state.layers, state.past),
-            future: [],
+            history: recordHistory(state, clones.map((c) => c.song_id)),
           }
         }),
 
       reorderLayer: (id, direction) =>
         set((state) => {
-          const idx = state.layers.findIndex((l) => l.id === id)
-          if (idx === -1) return state
+          const target = state.layers.find((l) => l.id === id)
+          if (!target) return state
+          // Only move past neighbours on the same board; other boards share this array
+          const board = boardLayersOf(state.layers, target.song_id)
+          const idx = board.indexOf(target)
           const targetIdx = direction === 'up' ? idx + 1 : idx - 1
-          if (targetIdx < 0 || targetIdx >= state.layers.length) return state
-          const copy = [...state.layers]
-          const [moved] = copy.splice(idx, 1)
-          copy.splice(targetIdx, 0, moved)
+          if (targetIdx < 0 || targetIdx >= board.length) return state
+          board.splice(idx, 1)
+          board.splice(targetIdx, 0, target)
           return {
-            layers: copy.map((l, i) => ({ ...l, z_index: i })),
-            past: pushToPast(state.layers, state.past),
-            future: [],
+            layers: [
+              ...state.layers.filter((l) => l.song_id !== target.song_id),
+              ...board.map((l, i) => ({ ...l, z_index: i })),
+            ],
+            history: recordHistory(state, [target.song_id]),
           }
         }),
 
@@ -298,28 +348,42 @@ export const useCanvasStore = create<CanvasState>()(
           boardDisplayFormat: settings.boardDisplayFormat ?? state.boardDisplayFormat,
         })),
 
-      undo: () =>
+      undo: (boardId) =>
         set((state) => {
-          if (state.past.length === 0) return state
-          const previous = state.past[state.past.length - 1]
-          const newPast = state.past.slice(0, state.past.length - 1)
+          const current = state.history[boardId]
+          if (!current || current.past.length === 0) return state
           return {
-            layers: previous,
-            past: newPast,
-            future: [state.layers, ...state.future],
+            layers: [
+              ...state.layers.filter((l) => l.song_id !== boardId),
+              ...current.past[current.past.length - 1],
+            ],
+            history: {
+              ...state.history,
+              [boardId]: {
+                past: current.past.slice(0, -1),
+                future: [boardLayersOf(state.layers, boardId), ...current.future],
+              },
+            },
             selectedLayerIds: [],
           }
         }),
 
-      redo: () =>
+      redo: (boardId) =>
         set((state) => {
-          if (state.future.length === 0) return state
-          const next = state.future[0]
-          const newFuture = state.future.slice(1)
+          const current = state.history[boardId]
+          if (!current || current.future.length === 0) return state
           return {
-            layers: next,
-            past: pushToPast(state.layers, state.past),
-            future: newFuture,
+            layers: [
+              ...state.layers.filter((l) => l.song_id !== boardId),
+              ...current.future[0],
+            ],
+            history: {
+              ...state.history,
+              [boardId]: {
+                past: pushToPast(boardLayersOf(state.layers, boardId), current.past),
+                future: current.future.slice(1),
+              },
+            },
             selectedLayerIds: [],
           }
         }),
@@ -348,7 +412,7 @@ export const useCanvasStore = create<CanvasState>()(
           const newLayers = state.layers.map((layer) =>
             ids.includes(layer.id) ? { ...layer, groupId } : layer
           )
-          return { layers: newLayers, past: pushToPast(state.layers, state.past), future: [] }
+          return { layers: newLayers, history: recordHistory(state, boardIdsOf(state.layers, ids)) }
         }),
 
       ungroupLayers: (ids) =>
@@ -356,12 +420,13 @@ export const useCanvasStore = create<CanvasState>()(
           const newLayers = state.layers.map((layer) =>
             ids.includes(layer.id) ? { ...layer, groupId: undefined } : layer
           )
-          return { layers: newLayers, past: pushToPast(state.layers, state.past), future: [] }
+          return { layers: newLayers, history: recordHistory(state, boardIdsOf(state.layers, ids)) }
         }),
     }),
     {
       name: 'setlist-canvas-v3',
       version: 3,
+      storage: createSafeStorage(),
       partialize: (state) => ({
         layers: state.layers,
         backgroundStyle: state.backgroundStyle,

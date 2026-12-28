@@ -6,7 +6,6 @@ import {
   AVATAR_GRADIENTS,
   AvatarBgId,
   AvatarMode,
-  ROLE_LABELS_EN,
   ROLE_OPTIONS,
   useProfileStore,
 } from '@/store/useProfileStore'
@@ -92,8 +91,7 @@ export function ProfileHubModal({
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [savedToast, setSavedToast] = useState(false)
 
-  const activeGrad = AVATAR_GRADIENTS[avatarBg] || AVATAR_GRADIENTS.espresso
-  const displayRole = ROLE_LABELS_EN[role] || role
+  const displayRole = ROLE_OPTIONS.find((r) => r.id === role)?.label || role
 
   useEffect(() => {
     if (!open) return
@@ -111,7 +109,7 @@ export function ProfileHubModal({
     e.target.value = ''
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      setUploadError('Please select an image file (JPG, PNG, WebP).')
+      setUploadError('Alege o imagine JPG, PNG sau WebP.')
       return
     }
     try {
@@ -119,7 +117,7 @@ export function ProfileHubModal({
       const dataUrl = await resizeImageToAvatar(file, 256)
       setCustomPhoto(dataUrl)
     } catch {
-      setUploadError('Could not process that image. Try another photo.')
+      setUploadError('Imaginea nu a putut fi citită. Încearcă alta.')
     }
   }
 
@@ -145,9 +143,9 @@ export function ProfileHubModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-[540px] w-[94vw] max-h-[90vh] p-0 bg-[#FAF9F6] text-[#2F312E] border border-[#D8DAD3] rounded-[28px] overflow-hidden flex flex-col shadow-[0_28px_80px_rgba(24,26,22,0.22)]"
+        className="max-w-[540px] w-[94vw] max-h-[90vh] p-0 bg-[#FAF9F6] text-[#1A1A18] border border-[#DFDDD5] rounded-[28px] overflow-hidden flex flex-col shadow-[0_28px_80px_rgba(24,26,22,0.22)]"
       >
-        <DialogTitle className="sr-only">Profile &amp; Integrations</DialogTitle>
+        <DialogTitle className="sr-only">Profil și integrări</DialogTitle>
 
         {/* Hidden native image picker */}
         <input
@@ -159,17 +157,13 @@ export function ProfileHubModal({
         />
 
         {/* ==================== HEADER: LIVE AVATAR & INLINE NAME ==================== */}
-        <div className="relative px-6 pt-6 pb-5 bg-[#F3F2EC] border-b border-[#E4E5DD] overflow-hidden shrink-0">
-          <div
-            className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full blur-3xl opacity-25 transition-colors duration-300"
-            style={{ background: activeGrad.from }}
-          />
+        <div className="relative px-6 pt-6 pb-5 bg-[#F5F4F0] border-b border-[#E4E1D9] overflow-hidden shrink-0">
 
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-white hover:bg-[#ECECE4] border border-[#E2E4DC] text-[#747A74] hover:text-[#2F312E] flex items-center justify-center transition-colors shadow-xs"
-            title="Close"
+            className="absolute top-4 right-4 z-20 w-8 h-8 rounded-full bg-white hover:bg-[#ECE9E2] border border-[#E2E0D8] text-[#6C6961] hover:text-[#1A1A18] flex items-center justify-center transition-colors shadow-xs"
+            title="Închide"
           >
             <X className="w-4 h-4" />
           </button>
@@ -180,28 +174,28 @@ export function ProfileHubModal({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               className="group relative rounded-full shrink-0 focus:outline-none"
-              title="Upload custom photo"
+              title="Încarcă o fotografie"
             >
               <MusicianAvatar size="xl" className="ring-4 ring-white shadow-lg" />
-              <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#2F312E] group-hover:bg-[#E85A3C] text-white border-2 border-[#F3F2EC] flex items-center justify-center shadow-md transition-colors">
+              <span className="absolute -bottom-0.5 -right-0.5 w-7 h-7 rounded-full bg-[#1F1F1D] group-hover:bg-[#354659] text-white border-2 border-[#F5F4F0] flex items-center justify-center shadow-md transition-colors">
                 <Camera className="w-3.5 h-3.5" />
               </span>
             </button>
 
             <div className="flex-1 min-w-0 pr-8">
-              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#E2E4DC] text-[#566246] text-[11px] font-bold mb-1.5 shadow-2xs">
-                <RolePixelIcon role={role} className="w-3.5 h-3.5 text-[#E85A3C]" />
+              <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white border border-[#E2E0D8] text-[#4A4944] text-[12px] font-bold mb-1.5 shadow-2xs">
+                <RolePixelIcon role={role} className="w-3.5 h-3.5 text-[#354659]" />
                 <span>{displayRole}</span>
               </div>
 
-              <input
+              <input aria-label="Numele tău"
                 value={name}
                 onChange={(e) => updateProfile({ name: e.target.value })}
-                placeholder="Your Name"
-                className="block w-full bg-transparent text-xl font-extrabold tracking-tight text-[#2F312E] placeholder:text-[#A4A8A0] border-b border-transparent hover:border-[#D8DAD3] focus:border-[#2F312E] focus:outline-none pb-0.5 transition-colors"
+                placeholder="Numele tău"
+                className="block w-full bg-transparent text-xl font-extrabold tracking-tight text-[#1A1A18] placeholder:text-[#A4A8A0] border-b border-transparent hover:border-[#DFDDD5] focus:border-[#1F1F1D] focus:outline-none pb-0.5 transition-colors"
               />
-              <p className="text-[11px] text-[#747A74] mt-1">
-                Click your name to edit or tap the avatar to upload a photo
+              <p className="text-[12px] text-[#6C6961] mt-1">
+                Apasă pe nume ca să-l schimbi sau pe imagine ca să încarci o fotografie
               </p>
             </div>
           </div>
@@ -210,27 +204,27 @@ export function ProfileHubModal({
         {/* ==================== SCROLLABLE BODY ==================== */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#FAF9F6]">
           {/* Section 1: Avatar Style (Initials / Role Icon / Photo) */}
-          <div className="rounded-2xl border border-[#E2E4DC] bg-white p-4 shadow-xs space-y-3.5">
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-4 shadow-xs space-y-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-[#2F312E]">Profile Icon</span>
+              <span className="text-xs font-bold text-[#1A1A18]">Imagine de profil</span>
               {customPhoto && (
                 <button
                   type="button"
                   onClick={clearCustomPhoto}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#878E88] hover:text-[#E85A3C] transition-colors"
+                  className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#6C6961] hover:text-[#A33E2F] transition-colors"
                 >
                   <Trash2 className="w-3 h-3" />
-                  Remove photo
+                  Șterge fotografia
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F3F2EC] border border-[#E4E5DD]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#F5F4F0] border border-[#E4E1D9]">
               {(
                 [
-                  { id: 'initials', label: 'Initials', icon: Type },
-                  { id: 'role', label: 'Role Icon', icon: Music },
-                  { id: 'photo', label: customPhoto ? 'My Photo' : 'Upload Photo', icon: ImagePlus },
+                  { id: 'initials', label: 'Inițiale', icon: Type },
+                  { id: 'role', label: 'Rol', icon: Music },
+                  { id: 'photo', label: customPhoto ? 'Fotografie' : 'Încarcă', icon: ImagePlus },
                 ] as const
               ).map((opt) => {
                 const Icon = opt.icon
@@ -243,8 +237,8 @@ export function ProfileHubModal({
                     className={cn(
                       'h-9 px-2.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all',
                       active
-                        ? 'bg-white text-[#2F312E] shadow-xs ring-1 ring-black/5'
-                        : 'text-[#747A74] hover:text-[#2F312E]'
+                        ? 'bg-white text-[#1A1A18] shadow-xs ring-1 ring-black/5'
+                        : 'text-[#6C6961] hover:text-[#1A1A18]'
                     )}
                   >
                     <Icon className="w-3.5 h-3.5" />
@@ -255,27 +249,27 @@ export function ProfileHubModal({
             </div>
 
             {uploadError && (
-              <p className="text-[11px] font-medium text-[#E85A3C]">{uploadError}</p>
+              <p className="text-[12px] font-medium text-[#A33E2F]">{uploadError}</p>
             )}
 
             {/* Accent Color Swatches (for Initials & Role Icon) or Change Photo button */}
             {avatarMode === 'photo' && customPhoto ? (
               <div className="flex items-center justify-between pt-0.5">
-                <span className="text-[11px] text-[#747A74]">
-                  Saved locally as a crisp 256×256 avatar
+                <span className="text-[12px] text-[#6C6961]">
+                  Salvată pe acest dispozitiv
                 </span>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F3F2EC] hover:bg-[#E7E6DF] border border-[#E2E4DC] text-[#2F312E] text-xs font-bold transition-colors"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#F5F4F0] hover:bg-[#E7E6DF] border border-[#E2E0D8] text-[#1A1A18] text-xs font-bold transition-colors"
                 >
-                  <ImagePlus className="w-3.5 h-3.5 text-[#566246]" />
-                  Change Photo
+                  <ImagePlus className="w-3.5 h-3.5 text-[#4A4944]" />
+                  Schimbă fotografia
                 </button>
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3 pt-0.5">
-                <span className="text-[11px] font-semibold text-[#747A74]">Background</span>
+                <span className="text-[12px] font-semibold text-[#6C6961]">Fundal</span>
                 <div className="flex items-center gap-2">
                   {(Object.keys(AVATAR_GRADIENTS) as AvatarBgId[]).map((bgId) => {
                     const g = AVATAR_GRADIENTS[bgId]
@@ -289,7 +283,7 @@ export function ProfileHubModal({
                         className={cn(
                           'w-6 h-6 rounded-full transition-all flex items-center justify-center',
                           active
-                            ? 'ring-2 ring-offset-2 ring-[#2F312E] scale-110'
+                            ? 'ring-2 ring-offset-2 ring-[#1F1F1D] scale-110'
                             : 'hover:scale-105 opacity-90 hover:opacity-100'
                         )}
                         style={{
@@ -306,8 +300,8 @@ export function ProfileHubModal({
           </div>
 
           {/* Section 2: Band Role */}
-          <div className="rounded-2xl border border-[#E2E4DC] bg-white p-4 shadow-xs space-y-2.5">
-            <span className="text-xs font-bold text-[#2F312E] block">Band Role</span>
+          <div className="rounded-2xl border border-[#E2E0D8] bg-white p-4 shadow-xs space-y-2.5">
+            <span className="text-xs font-bold text-[#1A1A18] block">Rol în echipă</span>
             <div className="grid grid-cols-3 gap-2">
               {ROLE_OPTIONS.map((r) => {
                 const active = role === r.id
@@ -319,15 +313,15 @@ export function ProfileHubModal({
                     className={cn(
                       'flex flex-col items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl border text-center transition-all',
                       active
-                        ? 'bg-[#2F312E] border-[#2F312E] text-white shadow-xs'
-                        : 'bg-[#FAF9F6] border-[#E4E5DD] text-[#2F312E] hover:border-[#C8CBC2] hover:bg-white'
+                        ? 'bg-[#1F1F1D] border-[#1F1F1D] text-white shadow-xs'
+                        : 'bg-[#FAF9F6] border-[#E4E1D9] text-[#1A1A18] hover:border-[#C8CBC2] hover:bg-white'
                     )}
                   >
                     <RolePixelIcon
                       role={r.id}
-                      className={cn('w-4 h-4', active ? 'text-[#F7CB15]' : 'text-[#566246]')}
+                      className={cn('w-4 h-4', active ? 'text-[#D9CCA8]' : 'text-[#4A4944]')}
                     />
-                    <span className="text-[11px] font-bold leading-tight">{r.label}</span>
+                    <span className="text-[12px] font-bold leading-tight">{r.label}</span>
                   </button>
                 )
               })}
@@ -336,30 +330,30 @@ export function ProfileHubModal({
 
           {/* Section 3: Planning Center Services */}
           {onOpenPcoDashboard && (
-            <div className="rounded-2xl border border-[#E2E4DC] bg-white p-4 shadow-xs flex items-center justify-between gap-3">
+            <div className="rounded-2xl border border-[#E2E0D8] bg-white p-4 shadow-xs flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-[#EEF4EE] border border-[#C6D9C7] flex items-center justify-center text-[#566246] shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-[#EDF0EC] border border-[#C6D9C7] flex items-center justify-center text-[#4A4944] shrink-0">
                   <Link2 className="w-4 h-4" />
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h3 className="text-xs font-extrabold text-[#2F312E]">
+                    <h3 className="text-xs font-extrabold text-[#1A1A18]">
                       Planning Center
                     </h3>
                     <span
                       className={cn(
-                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold',
+                        'inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold',
                         isPcoConnected
-                          ? 'bg-[#EEF4EE] text-[#465138] border border-[#A4C2A5]'
-                          : 'bg-[#F3F2EC] text-[#747A74] border border-[#D8DAD3]'
+                          ? 'bg-[#EDF0EC] text-[#3E463D] border border-[#9BB099]'
+                          : 'bg-[#F5F4F0] text-[#6C6961] border border-[#DFDDD5]'
                       )}
                     >
-                      {isPcoConnected && <CheckCircle2 className="w-2.5 h-2.5 text-[#566246]" />}
-                      {isPcoConnected ? orgName || 'Connected' : 'Not Connected'}
+                      {isPcoConnected && <CheckCircle2 className="w-2.5 h-2.5 text-[#4A4944]" />}
+                      {isPcoConnected ? orgName || 'Conectat' : 'Neconectat'}
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#747A74] truncate mt-0.5">
-                    Plans, team schedules, lyrics &amp; ChordPro sync
+                  <p className="text-[12px] text-[#6C6961] truncate mt-0.5">
+                    Programe, echipe, versuri și ChordPro
                   </p>
                 </div>
               </div>
@@ -370,9 +364,9 @@ export function ProfileHubModal({
                   onOpenChange(false)
                   onOpenPcoDashboard()
                 }}
-                className="shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-xl bg-[#566246] hover:bg-[#465138] text-white text-xs font-bold shadow-xs transition-all active:scale-95"
+                className="shrink-0 inline-flex items-center gap-1 h-8 px-3 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-xs font-bold shadow-xs transition-all active:scale-95"
               >
-                <span>{isPcoConnected ? 'Open' : 'Connect'}</span>
+                <span>{isPcoConnected ? 'Deschide' : 'Conectează'}</span>
                 <ChevronRight className="w-3.5 h-3.5 opacity-75" />
               </button>
             </div>
@@ -380,17 +374,17 @@ export function ProfileHubModal({
         </div>
 
         {/* ==================== FOOTER ==================== */}
-        <div className="px-5 py-3.5 bg-[#F3F2EC] border-t border-[#E4E5DD] flex items-center justify-end gap-2 shrink-0">
+        <div className="px-5 py-3.5 bg-[#F5F4F0] border-t border-[#E4E1D9] flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={handleDone}
             className={cn(
               'h-9 px-5 rounded-xl text-xs font-bold text-white flex items-center gap-1.5 shadow-xs transition-all active:scale-95',
-              savedToast ? 'bg-[#566246]' : 'bg-[#2F312E] hover:bg-[#1F211E]'
+              savedToast ? 'bg-[#3E463D]' : 'bg-[#1F1F1D] hover:bg-[#354659]'
             )}
           >
             <Check className="w-3.5 h-3.5" />
-            <span>{savedToast ? 'Saved' : 'Done'}</span>
+            <span>{savedToast ? 'Salvat' : 'Gata'}</span>
           </button>
         </div>
       </DialogContent>

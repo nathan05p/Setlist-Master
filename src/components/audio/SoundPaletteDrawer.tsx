@@ -169,18 +169,18 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
   return (
     <div
       role="dialog"
-      aria-label="Sound Palette — Ascultă note, game și acorduri"
-      className="fixed top-16 left-4 bottom-4 w-[520px] max-w-[calc(100vw-32px)] z-[60] rounded-[28px] apple-glass border border-[#D8DAD3] shadow-apple-card flex flex-col overflow-hidden animate-dock-pop"
+      aria-label="Ascultă note și acorduri note, game și acorduri"
+      className="fixed top-16 left-4 bottom-4 w-[520px] max-w-[calc(100vw-32px)] z-[60] rounded-[28px] apple-glass border border-[#DFDDD5] shadow-apple-card flex flex-col overflow-hidden animate-dock-pop"
     >
       {/* Header */}
-      <div className="px-5 pt-4 pb-3.5 border-b border-[#D8DAD3]/80 bg-[#F4F3EE]/90 flex items-center justify-between gap-3">
+      <div className="px-5 pt-4 pb-3.5 border-b border-[#DFDDD5]/80 bg-[#F5F4F0]/90 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#2E8FA8] to-[#23748A] text-white flex items-center justify-center shadow-sm">
+          <div className="w-10 h-10 rounded-2xl bg-[#354659] hover:bg-[#28384A] text-white flex items-center justify-center shadow-sm">
             <Volume2 className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-base font-extrabold text-[#2F312E]">Sound Palette — Ascultă</h2>
-            <p className="text-[11px] text-[#747A74]">
+            <h2 className="text-base font-extrabold text-[#1A1A18]">Ascultă note și acorduri</h2>
+            <p className="text-[12px] text-[#6C6961]">
               Audiază note, game și acorduri local în browser (Tone.js + Tonal)
             </p>
           </div>
@@ -192,8 +192,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
             soundEngine.stop()
             onClose()
           }}
-          className="p-2.5 min-w-[44px] min-h-[44px] rounded-full hover:bg-[#ECECE4] text-[#747A74] hover:text-[#2F312E] flex items-center justify-center transition-colors"
-          aria-label="Închide Sound Palette"
+          className="p-2.5 min-w-[44px] min-h-[44px] rounded-full hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] flex items-center justify-center transition-colors"
+          aria-label="Închide panoul de sunete"
         >
           <X className="w-5 h-5" />
         </button>
@@ -207,15 +207,15 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
           className={cn(
             'flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-2xl border text-xs font-bold transition-colors',
             isPlaying
-              ? 'bg-[#FFF3F0] border-[#F55D3E]/45 text-[#C84327]'
-              : 'bg-[#F4F3EE] border-[#D8DAD3] text-[#566246]'
+              ? 'bg-[#EFF1F4] border-[#A33E2F]/45 text-[#8A3226]'
+              : 'bg-[#F5F4F0] border-[#DFDDD5] text-[#4A4944]'
           )}
         >
           <div className="flex items-center gap-2 min-w-0">
             <span
               className={cn(
                 'w-2.5 h-2.5 rounded-full flex-shrink-0',
-                isPlaying ? 'bg-[#E85A3C] animate-pulse' : 'bg-[#A4C2A5]'
+                isPlaying ? 'bg-[#B84A39] animate-pulse' : 'bg-[#9BB099]'
               )}
             />
             <span className="truncate">{statusText}</span>
@@ -224,7 +224,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
             <button
               type="button"
               onClick={handleAddChordToBoard}
-              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white text-[11px] font-bold flex-shrink-0 transition-all active:scale-95"
+              className="flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-[12px] font-bold flex-shrink-0 transition-all active:scale-95"
             >
               <Plus className="w-3 h-3" /> Pe Tablă
             </button>
@@ -235,8 +235,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
         <form onSubmit={handleCustomChordPlay} className="space-y-1.5">
           <div className="flex gap-2">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#878E88] absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
+              <Search className="w-4 h-4 text-[#6C6961] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input aria-label="Scrie orice acord: Cmaj7, F#m7b5, D/F#, G/B"
                 type="text"
                 value={customChordText}
                 onChange={(e) => {
@@ -244,18 +244,18 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   setCustomChordError(null)
                 }}
                 placeholder="Scrie orice acord: Cmaj7, F#m7b5, D/F#, G/B..."
-                className="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-[#D8DAD3] text-xs font-mono font-bold text-[#2F312E] placeholder:font-sans placeholder:font-medium placeholder:text-[#878E88] focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 outline-none"
+                className="w-full h-11 pl-10 pr-3 rounded-2xl bg-white border border-[#DFDDD5] text-xs font-mono font-bold text-[#1A1A18] placeholder:font-sans placeholder:font-medium placeholder:text-[#6C6961] focus:border-[#354659] focus:ring-4 focus:ring-[#8BA5BE]/20 outline-none"
               />
             </div>
             <button
               type="submit"
-              className="h-11 px-4 rounded-2xl bg-[#2E8FA8] hover:bg-[#23748A] text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap"
+              className="h-11 px-4 rounded-2xl bg-[#354659] hover:bg-[#28384A] text-white text-xs font-bold shadow-xs transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap"
             >
               <Volume2 className="w-4 h-4" /> Ascultă
             </button>
           </div>
           {customChordError && (
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#C84327] px-1">
+            <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[#8A3226] px-1">
               <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{customChordError}</span>
             </div>
@@ -276,7 +276,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
         />
 
         {/* Mode Tabs: Notă / Gamă / Acord */}
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#ECECE4] border border-[#D8DAD3]">
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#ECE9E2] border border-[#DFDDD5]">
           {(
             [
               { id: 'note', label: 'Notă Singură' },
@@ -291,8 +291,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
               className={cn(
                 'min-h-[44px] rounded-xl text-xs font-extrabold transition-all',
                 kind === tab.id
-                  ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                  : 'text-[#747A74] hover:text-[#2F312E]'
+                  ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                  : 'text-[#6C6961] hover:text-[#1A1A18]'
               )}
             >
               {tab.label}
@@ -301,13 +301,13 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
         </div>
 
         {/* Root Note + Octave */}
-        <div className="p-3.5 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-3">
+        <div className="p-3.5 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-3">
           <div className="flex items-center justify-between">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
               Notă de Bază
             </span>
             <div className="flex items-center gap-1">
-              <span className="text-[10px] font-bold text-[#747A74] mr-1">Octavă:</span>
+              <span className="text-[11px] font-bold text-[#6C6961] mr-1">Octavă:</span>
               {[2, 3, 4, 5].map((oct) => (
                 <button
                   key={oct}
@@ -316,8 +316,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   className={cn(
                     'w-8 h-8 rounded-lg font-mono text-xs font-bold transition-all',
                     octave === oct
-                      ? 'bg-[#2F312E] text-[#FAF9F6]'
-                      : 'bg-white border border-[#D8DAD3] text-[#4A4A48] hover:border-[#2F312E]'
+                      ? 'bg-[#1F1F1D] text-[#FAF9F6]'
+                      : 'bg-white border border-[#DFDDD5] text-[#4A4944] hover:border-[#1F1F1D]'
                   )}
                 >
                   {oct}
@@ -335,8 +335,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                 className={cn(
                   'min-h-[42px] rounded-xl font-mono text-xs font-bold transition-all active:scale-95',
                   root === n.value
-                    ? 'bg-[#E85A3C] text-white shadow-sm'
-                    : 'bg-white border border-[#D8DAD3] text-[#2F312E] hover:border-[#E85A3C]'
+                    ? 'bg-[#1F1F1D] text-white shadow-sm'
+                    : 'bg-white border border-[#DFDDD5] text-[#1A1A18] hover:border-[#354659]'
                 )}
               >
                 {n.value}
@@ -347,8 +347,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
 
         {/* Scale Selector */}
         {kind === 'scale' && (
-          <div className="p-3.5 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-2.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
+          <div className="p-3.5 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-2.5">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
               Tip Gamă / Mod
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
@@ -360,8 +360,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   className={cn(
                     'min-h-[40px] px-2.5 rounded-xl text-xs font-bold transition-all text-left truncate',
                     scaleType === s.id
-                      ? 'bg-[#566246] text-[#F1F2EB] shadow-xs'
-                      : 'bg-white border border-[#D8DAD3] text-[#2F312E] hover:border-[#566246]'
+                      ? 'bg-[#3E463D] text-[#F2F1EC] shadow-xs'
+                      : 'bg-white border border-[#DFDDD5] text-[#1A1A18] hover:border-[#3E463D]'
                   )}
                 >
                   {s.label}
@@ -373,8 +373,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
 
         {/* Chord Selector + Slash Bass */}
         {kind === 'chord' && (
-          <div className="p-3.5 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-3">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
+          <div className="p-3.5 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-3">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
               Calitate Acord
             </span>
             <div className="grid grid-cols-4 sm:grid-cols-5 gap-1.5">
@@ -386,8 +386,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   className={cn(
                     'min-h-[40px] px-2 rounded-xl font-mono text-xs font-bold transition-all',
                     chordType === c.id
-                      ? 'bg-[#2E8FA8] text-white shadow-xs'
-                      : 'bg-white border border-[#D8DAD3] text-[#2F312E] hover:border-[#76BED0]'
+                      ? 'bg-[#354659] text-white shadow-xs'
+                      : 'bg-white border border-[#DFDDD5] text-[#1A1A18] hover:border-[#8BA5BE]'
                   )}
                 >
                   {c.label}
@@ -396,9 +396,9 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
             </div>
 
             {/* Slash Bass Picker */}
-            <div className="pt-2 border-t border-[#D8DAD3]/80 space-y-2">
+            <div className="pt-2 border-t border-[#DFDDD5]/80 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#747A74]">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C6961]">
                   Bas alternativ (Slash Chord, ex: {root}
                   {chordType}/B)
                 </span>
@@ -406,7 +406,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   <button
                     type="button"
                     onClick={() => setSlashBass('')}
-                    className="text-[10px] font-bold text-[#E85A3C] hover:underline"
+                    className="text-[11px] font-bold text-[#A33E2F] hover:underline"
                   >
                     Fără bas
                   </button>
@@ -419,10 +419,10 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                     type="button"
                     onClick={() => setSlashBass(slashBass === b.value ? '' : b.value)}
                     className={cn(
-                      'px-2.5 py-1.5 rounded-lg font-mono text-[11px] font-bold transition-all',
+                      'px-2.5 py-1.5 rounded-lg font-mono text-[12px] font-bold transition-all',
                       slashBass === b.value
-                        ? 'bg-[#F7CB15] text-[#2F312E]'
-                        : 'bg-white border border-[#D8DAD3] text-[#4A4A48] hover:border-[#F7CB15]'
+                        ? 'bg-[#D9CCA8] text-[#1A1A18]'
+                        : 'bg-white border border-[#DFDDD5] text-[#4A4944] hover:border-[#D9CCA8]'
                     )}
                   >
                     /{b.value}
@@ -434,10 +434,10 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
         )}
 
         {/* Playback Mode + Tempo / Volume / Instrument */}
-        <div className="p-3.5 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-3.5">
+        <div className="p-3.5 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-3.5">
           {kind !== 'note' && (
             <div className="space-y-1.5">
-              <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
                 Mod de Redare
               </span>
               <div className="flex flex-wrap gap-1.5">
@@ -449,8 +449,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                     className={cn(
                       'flex-1 min-h-[38px] px-2.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap',
                       playbackMode === opt.id
-                        ? 'bg-[#2F312E] text-[#FAF9F6]'
-                        : 'bg-white border border-[#D8DAD3] text-[#4A4A48] hover:border-[#2F312E]'
+                        ? 'bg-[#1F1F1D] text-[#FAF9F6]'
+                        : 'bg-white border border-[#DFDDD5] text-[#4A4944] hover:border-[#1F1F1D]'
                     )}
                   >
                     {opt.label}
@@ -462,7 +462,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
 
           {/* Instrument */}
           <div className="space-y-1.5">
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
+            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
               Instrument
             </span>
             <div className="grid grid-cols-2 gap-1.5">
@@ -477,12 +477,12 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   className={cn(
                     'p-2 rounded-xl border text-left transition-all',
                     instrument === inst.id
-                      ? 'bg-white border-[#E85A3C] ring-1 ring-[#E85A3C]/25'
-                      : 'bg-white/60 border-[#D8DAD3] hover:bg-white'
+                      ? 'bg-white border-[#354659] ring-1 ring-[#354659]/25'
+                      : 'bg-white/60 border-[#DFDDD5] hover:bg-white'
                   )}
                 >
-                  <p className="text-xs font-bold text-[#2F312E]">{inst.label}</p>
-                  <p className="text-[10px] text-[#878E88]">{inst.desc}</p>
+                  <p className="text-xs font-bold text-[#1A1A18]">{inst.label}</p>
+                  <p className="text-[11px] text-[#6C6961]">{inst.desc}</p>
                 </button>
               ))}
             </div>
@@ -491,26 +491,28 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
           {/* Tempo & Volume Sliders */}
           <div className="grid grid-cols-2 gap-4 pt-1">
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-bold text-[#4A4A48]">
+              <div className="flex justify-between text-[12px] font-bold text-[#4A4944]">
                 <span>Tempo</span>
-                <span className="font-mono text-[#2E8FA8]">{bpm} BPM</span>
+                <span className="font-mono text-[#354659]">{bpm} BPM</span>
               </div>
               <input
+                aria-label="Tempo"
                 type="range"
                 min={50}
                 max={200}
                 value={bpm}
                 onChange={(e) => setBpm(Number(e.target.value))}
-                className="w-full accent-[#2E8FA8] cursor-pointer"
+                className="w-full accent-[#354659] cursor-pointer"
               />
             </div>
 
             <div className="space-y-1">
-              <div className="flex justify-between text-[11px] font-bold text-[#4A4A48]">
+              <div className="flex justify-between text-[12px] font-bold text-[#4A4944]">
                 <span>Volum</span>
-                <span className="font-mono text-[#566246]">{Math.round(volume * 100)}%</span>
+                <span className="font-mono text-[#4A4944]">{Math.round(volume * 100)}%</span>
               </div>
               <input
+                aria-label="Volum"
                 type="range"
                 min={0}
                 max={100}
@@ -520,7 +522,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
                   setVolume(v)
                   soundEngine.setVolume(v)
                 }}
-                className="w-full accent-[#566246] cursor-pointer"
+                className="w-full accent-[#3E463D] cursor-pointer"
               />
             </div>
           </div>
@@ -528,7 +530,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
       </div>
 
       {/* Big Touch-Friendly Play / Stop Footer */}
-      <div className="p-4 border-t border-[#D8DAD3] bg-[#F4F3EE]/95 flex items-center gap-3">
+      <div className="p-4 border-t border-[#DFDDD5] bg-[#F5F4F0]/95 flex items-center gap-3">
         <button
           type="button"
           onClick={handlePlay}
@@ -536,8 +538,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
           className={cn(
             'flex-1 min-h-[50px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] shadow-glow-accent',
             isPlaying
-              ? 'bg-[#2F312E] hover:bg-[#4A4A48] text-[#FAF9F6]'
-              : 'bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] text-white'
+              ? 'bg-[#1F1F1D] hover:bg-[#4A4944] text-[#FAF9F6]'
+              : 'bg-[#1F1F1D] hover:bg-[#354659] text-white'
           )}
         >
           {isPlaying ? (

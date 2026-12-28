@@ -678,13 +678,14 @@ export interface SongBoardDropInput {
   chordChart?: string | null
   structure?: SongSection[] | null
   note?: string | null
+  librarySongId?: string
 }
 
 /**
  * Builds clean, complete Whiteboard layers (Title + Structure outline + Section headers +
  * Progression chords + Lyrics with inline chords) when dropping a song onto the board.
  */
-export function buildBoardSongDropLayers(
+function buildSongLayers(
   song: SongBoardDropInput,
   boardId: string,
   startX = 120,
@@ -963,12 +964,29 @@ export function buildBoardSongDropLayers(
   return created
 }
 
+/** Builds the layers for one song and tags them so the board knows which song they belong to. */
+export function buildBoardSongDropLayers(
+  song: SongBoardDropInput,
+  boardId: string,
+  startX = 120,
+  startY = 95,
+  startZ = 10
+): CanvasLayer[] {
+  const placementId = `song-${Date.now()}-${uid()}`
+  return buildSongLayers(song, boardId, startX, startY, startZ).map((layer) => ({
+    ...layer,
+    placementId,
+    ...(song.librarySongId ? { songRef: song.librarySongId } : {}),
+  }))
+}
+
 export type SetlistLayoutDirection = 'horizontal' | 'vertical' | 'grid'
 
 export interface SetlistSongLayoutItem extends SongBoardDropInput {
   id?: string
   pcoSongId?: string
-  librarySongId?: string
+  /** 1-based position shown before the title; defaults to the index in `songs` */
+  order?: number
   boardId?: string
   itemId?: string
 }
@@ -1307,7 +1325,7 @@ export function buildStructuredSetlistLayers({
 
   // Step 1: Build raw layers for each song at origin (0, 0) so we measure EXACT pixel bounds
   const builtSongs = songs.map((song, idx) => {
-    const orderPrefix = String(idx + 1).padStart(2, '0')
+    const orderPrefix = String(song.order ?? idx + 1).padStart(2, '0')
     const numberedTitle = `${orderPrefix}  ${song.title || `Piesa ${idx + 1}`}`
     const rawLayers = buildBoardSongDropLayers(
       {
@@ -1400,6 +1418,8 @@ export function buildStructuredSetlistLayers({
         z_index: z++,
         is_locked: false,
         groupId: songGroupId,
+        placementId: item.rawLayers[0]?.placementId,
+        songRef: item.rawLayers[0]?.songRef,
       })
     }
 

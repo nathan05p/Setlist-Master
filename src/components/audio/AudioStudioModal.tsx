@@ -417,17 +417,17 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[90vh] rounded-[30px] bg-[#FAF9F6] border border-[#D8DAD3] shadow-apple-card flex flex-col overflow-hidden animate-dock-pop text-[#2F312E]"
+        className="w-full max-w-2xl max-h-[90vh] rounded-[30px] bg-[#FAF9F6] border border-[#DFDDD5] shadow-apple-card flex flex-col overflow-hidden animate-dock-pop text-[#1A1A18]"
       >
         {/* Header */}
-        <div className="px-6 py-4 border-b border-[#D8DAD3] bg-[#F4F3EE] flex items-center justify-between gap-3">
+        <div className="px-6 py-4 border-b border-[#DFDDD5] bg-[#F5F4F0] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] text-white flex items-center justify-center shadow-glow-accent">
+            <div className="w-10 h-10 rounded-2xl bg-[#1F1F1D] text-white flex items-center justify-center shadow-glow-accent">
               <Mic className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold">Audio pe Tablă</h2>
-              <p className="text-[11px] text-[#747A74]">
+              <h2 className="text-base font-extrabold">Audio pe tablă</h2>
+              <p className="text-[12px] text-[#6C6961]">
                 Înregistrează chitară/voce sau încarcă un track și plasează-l oriunde pe tablă
               </p>
             </div>
@@ -439,7 +439,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
               onClose()
             }}
             aria-label="Închide Audio Studio"
-            className="p-2.5 min-w-[44px] min-h-[44px] rounded-full hover:bg-[#ECECE4] text-[#747A74] hover:text-[#2F312E] flex items-center justify-center"
+            className="p-2.5 min-w-[44px] min-h-[44px] rounded-full hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] flex items-center justify-center"
           >
             <X className="w-5 h-5" />
           </button>
@@ -447,8 +447,8 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
 
         {/* Recovery Banner if previous recording was interrupted */}
         {recoveryData && !draftBuffer && (
-          <div className="mx-5 mt-4 p-3 rounded-2xl bg-[#FEF7D6] border border-[#F7CB15] flex items-center justify-between gap-3 text-xs">
-            <span className="font-bold text-[#6B5200]">
+          <div className="mx-5 mt-4 p-3 rounded-2xl bg-[#F4EFDE] border border-[#D9CCA8] flex items-center justify-between gap-3 text-xs">
+            <span className="font-bold text-[#5A4814]">
               Am găsit o înregistrare neterminată salvată local. Vrei să o recuperezi?
             </span>
             <div className="flex gap-1.5 flex-shrink-0">
@@ -460,7 +460,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                   setRecoveryData(null)
                   await loadBlobIntoDraft(blob, `${defaultClipName()} (Recuperată)`)
                 }}
-                className="px-3 py-1.5 rounded-xl bg-[#2F312E] text-[#FAF9F6] font-bold"
+                className="px-3 py-1.5 rounded-xl bg-[#1F1F1D] text-[#FAF9F6] font-bold"
               >
                 Recuperează
               </button>
@@ -470,7 +470,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                   await clearRecoveryRecording()
                   setRecoveryData(null)
                 }}
-                className="px-2.5 py-1.5 rounded-xl hover:bg-black/10 font-bold text-[#6B5200]"
+                className="px-2.5 py-1.5 rounded-xl hover:bg-black/10 font-bold text-[#5A4814]"
               >
                 Ignoră
               </button>
@@ -481,13 +481,13 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
         {/* Tabs (hidden while in Finalize/Edit draft view) */}
         {!draftBuffer && (
           <div className="px-6 pt-4">
-            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#ECECE4] border border-[#D8DAD3]">
+            <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#ECE9E2] border border-[#DFDDD5]">
               <button
                 type="button"
                 onClick={() => setTab('record')}
                 className={cn(
                   'min-h-[42px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all',
-                  tab === 'record' ? 'bg-[#FAF9F6] text-[#E85A3C] shadow-xs' : 'text-[#747A74]'
+                  tab === 'record' ? 'bg-[#FAF9F6] text-[#A33E2F] shadow-xs' : 'text-[#6C6961]'
                 )}
               >
                 <Mic className="w-3.5 h-3.5" /> Înregistrează
@@ -497,7 +497,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                 onClick={() => setTab('upload')}
                 className={cn(
                   'min-h-[42px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all',
-                  tab === 'upload' ? 'bg-[#FAF9F6] text-[#2E8FA8] shadow-xs' : 'text-[#747A74]'
+                  tab === 'upload' ? 'bg-[#FAF9F6] text-[#354659] shadow-xs' : 'text-[#6C6961]'
                 )}
               >
                 <UploadCloud className="w-3.5 h-3.5" /> Adaugă Fișier
@@ -507,7 +507,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                 onClick={() => setTab('library')}
                 className={cn(
                   'min-h-[42px] rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all',
-                  tab === 'library' ? 'bg-[#FAF9F6] text-[#566246] shadow-xs' : 'text-[#747A74]'
+                  tab === 'library' ? 'bg-[#FAF9F6] text-[#4A4944] shadow-xs' : 'text-[#6C6961]'
                 )}
               >
                 <Library className="w-3.5 h-3.5" /> Bibliotecă ({savedClips.length})
@@ -519,7 +519,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {errorMsg && (
-            <div className="p-3.5 rounded-2xl bg-[#FDECE8] border border-[#F55D3E]/40 text-xs font-semibold text-[#B93822] flex items-start gap-2">
+            <div className="p-3.5 rounded-2xl bg-[#F7E9E5] border border-[#A33E2F]/40 text-xs font-semibold text-[#8A3226] flex items-start gap-2">
               <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -543,24 +543,24 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
               />
 
               {/* Waveform with Visual Trim Overlay */}
-              <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-3">
+              <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-3">
                 <div className="flex items-center justify-between">
                   <button
                     type="button"
                     onClick={handleTogglePreviewPlay}
-                    className="min-h-[44px] px-4 rounded-2xl bg-[#2E8FA8] hover:bg-[#23748A] text-white font-bold text-xs flex items-center gap-2 transition-all active:scale-95"
+                    className="min-h-[44px] px-4 rounded-2xl bg-[#354659] hover:bg-[#28384A] text-white font-bold text-xs flex items-center gap-2 transition-all active:scale-95"
                   >
                     {previewPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
                     {previewPlaying ? 'Pauză' : 'Ascultă Previzualizare'}
                   </button>
-                  <span className="font-mono text-xs font-bold text-[#566246]">
+                  <span className="font-mono text-xs font-bold text-[#4A4944]">
                     {formatAudioTime(previewTime)} / {formatAudioTime(trimEnd - trimStart)}
                   </span>
                 </div>
 
                 {/* Clickable Waveform Bars */}
                 <div
-                  className="relative h-20 w-full rounded-xl bg-white border border-[#D8DAD3] px-2 py-2 flex items-center gap-[2px] cursor-pointer overflow-hidden"
+                  className="relative h-20 w-full rounded-xl bg-white border border-[#DFDDD5] px-2 py-2 flex items-center gap-[2px] cursor-pointer overflow-hidden"
                   onClick={(e) => {
                     const rect = e.currentTarget.getBoundingClientRect()
                     const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
@@ -595,37 +595,39 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                 {/* Non-Destructive Trim Sliders */}
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] font-bold text-[#566246]">
+                    <div className="flex justify-between text-[12px] font-bold text-[#4A4944]">
                       <span className="flex items-center gap-1">
                         <Scissors className="w-3 h-3" /> Start (Trim)
                       </span>
                       <span className="font-mono">{formatAudioTime(trimStart)}</span>
                     </div>
                     <input
+                aria-label="Începutul decupajului"
                       type="range"
                       min={0}
                       max={Math.max(0, trimEnd - 0.5)}
                       step={0.1}
                       value={trimStart}
                       onChange={(e) => setTrimStart(Number(e.target.value))}
-                      className="w-full accent-[#E85A3C]"
+                      className="w-full accent-[#354659]"
                     />
                   </div>
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[11px] font-bold text-[#566246]">
+                    <div className="flex justify-between text-[12px] font-bold text-[#4A4944]">
                       <span className="flex items-center gap-1">
                         <Scissors className="w-3 h-3" /> Final (Trim)
                       </span>
                       <span className="font-mono">{formatAudioTime(trimEnd)}</span>
                     </div>
                     <input
+                aria-label="Sfârșitul decupajului"
                       type="range"
                       min={Math.min(draftBuffer.duration, trimStart + 0.5)}
                       max={draftBuffer.duration}
                       step={0.1}
                       value={trimEnd}
                       onChange={(e) => setTrimEnd(Number(e.target.value))}
-                      className="w-full accent-[#E85A3C]"
+                      className="w-full accent-[#354659]"
                     />
                   </div>
                 </div>
@@ -636,7 +638,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                       type="checkbox"
                       checked={fadeInOut}
                       onChange={(e) => setFadeInOut(e.target.checked)}
-                      className="w-4 h-4 accent-[#566246]"
+                      className="w-4 h-4 accent-[#3E463D]"
                     />
                     Fade In / Fade Out
                   </label>
@@ -645,9 +647,9 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                       type="checkbox"
                       checked={normalize}
                       onChange={(e) => setNormalize(e.target.checked)}
-                      className="w-4 h-4 accent-[#566246]"
+                      className="w-4 h-4 accent-[#3E463D]"
                     />
-                    <Sparkles className="w-3.5 h-3.5 text-[#D4A20A]" /> Normalizare volum (-1 dB)
+                    <Sparkles className="w-3.5 h-3.5 text-[#8E7334]" /> Normalizare volum (-1 dB)
                   </label>
                 </div>
               </div>
@@ -655,20 +657,22 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
               {/* Metadata Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-[#566246]">Nume Audio</label>
+                  <label className="text-[12px] font-bold text-[#4A4944]">Nume Audio</label>
                   <input
+                aria-label="Numele înregistrării"
                     type="text"
                     value={draftName}
                     onChange={(e) => setDraftName(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#D8DAD3] text-xs font-bold"
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#DFDDD5] text-xs font-bold"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[11px] font-bold text-[#566246]">Asociază cu o piesă (opțional)</label>
+                  <label className="text-[12px] font-bold text-[#4A4944]">Asociază cu o piesă (opțional)</label>
                   <select
+                aria-label="Asociază cu o piesă"
                     value={draftSongId}
                     onChange={(e) => setDraftSongId(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#D8DAD3] text-xs font-semibold"
+                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#DFDDD5] text-xs font-semibold"
                   >
                     <option value="">Fără asociere</option>
                     {songs.map((s) => (
@@ -682,7 +686,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
 
               {/* Color Tags */}
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-bold text-[#747A74]">Culoare card:</span>
+                <span className="text-[12px] font-bold text-[#6C6961]">Culoare card:</span>
                 {COLOR_TAGS.map((c) => (
                   <button
                     key={c.hex}
@@ -691,7 +695,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                     title={c.label}
                     className={cn(
                       'w-7 h-7 rounded-full border-2 transition-transform',
-                      draftColor === c.hex ? 'scale-115 border-[#2F312E] ring-2 ring-offset-1 ring-[#D8DAD3]' : 'border-white'
+                      draftColor === c.hex ? 'scale-115 border-[#1F1F1D] ring-2 ring-offset-1 ring-[#DFDDD5]' : 'border-white'
                     )}
                     style={{ backgroundColor: c.hex }}
                   />
@@ -699,12 +703,12 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
               </div>
 
               {/* Finalize Actions */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#D8DAD3]">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-[#DFDDD5]">
                 <button
                   type="button"
                   disabled={isSaving}
                   onClick={() => handleSaveDraft(true)}
-                  className="col-span-2 min-h-[46px] rounded-2xl bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-glow-accent active:scale-95"
+                  className="col-span-2 min-h-[46px] rounded-2xl bg-[#1F1F1D] hover:bg-[#354659] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow-glow-accent active:scale-95"
                 >
                   {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
                   Adaugă pe Tablă
@@ -713,7 +717,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                   type="button"
                   disabled={isSaving}
                   onClick={() => handleSaveDraft(false)}
-                  className="min-h-[46px] rounded-2xl bg-[#566246] hover:bg-[#465138] text-[#F1F2EB] font-bold text-xs flex items-center justify-center gap-1"
+                  className="min-h-[46px] rounded-2xl bg-[#1F1F1D] hover:bg-[#354659] text-[#F2F1EC] font-bold text-xs flex items-center justify-center gap-1"
                 >
                   <Check className="w-4 h-4" /> Bibliotecă
                 </button>
@@ -723,7 +727,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                     clearDraft()
                     setTab('record')
                   }}
-                  className="min-h-[46px] rounded-2xl bg-[#ECECE4] hover:bg-[#E0E1D8] text-[#4A4A48] font-bold text-xs flex items-center justify-center gap-1"
+                  className="min-h-[46px] rounded-2xl bg-[#ECE9E2] hover:bg-[#E2DFD7] text-[#4A4944] font-bold text-xs flex items-center justify-center gap-1"
                 >
                   <RotateCcw className="w-3.5 h-3.5" /> Refă
                 </button>
@@ -733,20 +737,21 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
             /* ==================== RECORD TAB ==================== */
             <div className="space-y-4">
               {/* Mic Selector + Musical Quality Toggle */}
-              <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-3">
+              <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="text-[10px] font-extrabold uppercase tracking-wider text-[#566246]">
-                      Dispozitiv Intrare (Microfon / Interfață USB)
+                    <label className="text-[11px] font-extrabold uppercase tracking-wider text-[#4A4944]">
+                      Intrare audio
                     </label>
                     <select
+                aria-label="Dispozitiv de intrare"
                       value={selectedDeviceId}
                       disabled={phase !== 'idle'}
                       onChange={(e) => {
                         setSelectedDeviceId(e.target.value)
                         localStorage.setItem(DEVICE_STORAGE_KEY, e.target.value)
                       }}
-                      className="w-full h-10 px-3 rounded-xl bg-white border border-[#D8DAD3] text-xs font-semibold"
+                      className="w-full h-10 px-3 rounded-xl bg-white border border-[#DFDDD5] text-xs font-semibold"
                     >
                       <option value="">Microfon Implicit Sistem</option>
                       {devices.map((d, idx) => (
@@ -758,20 +763,20 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                   </div>
 
                   <div className="flex flex-col justify-end gap-2">
-                    <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-[#D8DAD3] cursor-pointer text-xs font-bold">
+                    <label className="flex items-center justify-between px-3 py-2 rounded-xl bg-white border border-[#DFDDD5] cursor-pointer text-xs font-bold">
                       <span>Mod Voce (Echo/Noise Filter)</span>
                       <input
                         type="checkbox"
                         disabled={phase !== 'idle'}
                         checked={voiceProcessing}
                         onChange={(e) => setVoiceProcessing(e.target.checked)}
-                        className="w-4 h-4 accent-[#2E8FA8]"
+                        className="w-4 h-4 accent-[#354659]"
                       />
                     </label>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#747A74]">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#6C6961]">
                   <span>
                     {voiceProcessing
                       ? 'Filtru de voce activ (ideal pentru vorbire).'
@@ -779,14 +784,14 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                   </span>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#D8DAD3]/80">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DFDDD5]/80">
                   <label className="flex items-center gap-2 text-xs font-bold cursor-pointer">
                     <input
                       type="checkbox"
                       disabled={phase !== 'idle'}
                       checked={countdownEnabled}
                       onChange={(e) => setCountdownEnabled(e.target.checked)}
-                      className="w-4 h-4 accent-[#E85A3C]"
+                      className="w-4 h-4 accent-[#354659]"
                     />
                     Numărătoare inversă (3-2-1)
                   </label>
@@ -799,32 +804,32 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                         setMonitorEnabled(e.target.checked)
                         recorderRef.current?.setMonitoring(e.target.checked)
                       }}
-                      className="w-4 h-4 accent-[#E85A3C]"
+                      className="w-4 h-4 accent-[#354659]"
                     />
-                    <Headphones className="w-3.5 h-3.5 text-[#E85A3C]" />
+                    <Headphones className="w-3.5 h-3.5 text-[#A33E2F]" />
                     Monitorizare (doar cu căști!)
                   </label>
                 </div>
 
                 {monitorEnabled && (
-                  <p className="text-[11px] font-semibold text-[#B93822] bg-[#FDECE8] px-3 py-1.5 rounded-xl">
+                  <p className="text-[12px] font-semibold text-[#8A3226] bg-[#F7E9E5] px-3 py-1.5 rounded-xl">
                     Atenție: folosește căști când monitorizarea e activă pentru a evita microfonia (Larsen)!
                   </p>
                 )}
               </div>
 
               {/* VU Meter + Live Waveform Display */}
-              <div className="p-5 rounded-3xl bg-[#1C1D1A] text-[#F1F2EB] border border-[#3B3E36] space-y-4">
+              <div className="p-5 rounded-3xl bg-[#1C1D1A] text-[#F2F1EC] border border-[#3B3E36] space-y-4">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider">
                     <span
                       className={cn(
                         'w-2.5 h-2.5 rounded-full',
                         phase === 'recording'
-                          ? 'bg-[#F55D3E] animate-pulse'
+                          ? 'bg-[#A33E2F] animate-pulse'
                           : phase === 'paused'
-                          ? 'bg-[#F7CB15]'
-                          : 'bg-[#A4C2A5]'
+                          ? 'bg-[#D9CCA8]'
+                          : 'bg-[#9BB099]'
                       )}
                     />
                     {phase === 'idle' && 'Gata de înregistrare'}
@@ -832,7 +837,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                     {phase === 'recording' && 'Înregistrează (PCM WAV)'}
                     {phase === 'paused' && 'Pauză'}
                   </span>
-                  <span className="font-mono text-lg font-extrabold text-[#F7CB15]">
+                  <span className="font-mono text-lg font-extrabold text-[#D9CCA8]">
                     {formatAudioTime(elapsedSec)}
                   </span>
                 </div>
@@ -840,7 +845,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                 {/* Live Waveform Bars */}
                 <div className="h-24 rounded-2xl bg-[#262823] border border-[#3B3E36] px-3 py-2 flex items-center justify-end gap-[3px] overflow-hidden">
                   {phase === 'countdown' ? (
-                    <div className="w-full text-center text-5xl font-mono font-extrabold text-[#F7CB15] animate-pulse">
+                    <div className="w-full text-center text-5xl font-mono font-extrabold text-[#D9CCA8] animate-pulse">
                       {countdownNum}
                     </div>
                   ) : liveWave.length === 0 ? (
@@ -851,7 +856,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                     liveWave.map((amp, i) => (
                       <div
                         key={i}
-                        className="w-1.5 rounded-full bg-[#76BED0] transition-all duration-75"
+                        className="w-1.5 rounded-full bg-[#8BA5BE] transition-all duration-75"
                         style={{ height: `${Math.max(8, amp * 100)}%` }}
                       />
                     ))
@@ -860,26 +865,26 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
 
                 {/* VU Level Bar + Clipping LED */}
                 <div className="flex items-center gap-3">
-                  <span className="text-[10px] font-mono font-bold text-[#A4A8A0]">VU</span>
+                  <span className="text-[11px] font-mono font-bold text-[#A4A8A0]">VU</span>
                   <div className="flex-1 h-2.5 rounded-full bg-[#262823] overflow-hidden">
                     <div
                       className={cn(
                         'h-full transition-all duration-75',
                         meter.clipping
-                          ? 'bg-[#F55D3E]'
+                          ? 'bg-[#A33E2F]'
                           : meter.rms > 0.65
-                          ? 'bg-[#F7CB15]'
-                          : 'bg-[#A4C2A5]'
+                          ? 'bg-[#D9CCA8]'
+                          : 'bg-[#9BB099]'
                       )}
                       style={{ width: `${Math.round(meter.rms * 100)}%` }}
                     />
                   </div>
                   <span
                     className={cn(
-                      'px-2 py-0.5 rounded-md text-[10px] font-mono font-extrabold',
+                      'px-2 py-0.5 rounded-md text-[11px] font-mono font-extrabold',
                       meter.clipping
-                        ? 'bg-[#F55D3E] text-white'
-                        : 'bg-[#262823] text-[#6E746F]'
+                        ? 'bg-[#A33E2F] text-white'
+                        : 'bg-[#262823] text-[#A5A29A]'
                     )}
                   >
                     CLIP
@@ -892,7 +897,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                     <button
                       type="button"
                       onClick={handleStartRecordClick}
-                      className="min-h-[54px] px-8 rounded-full bg-[#F55D3E] hover:bg-[#E04D2F] text-white font-extrabold text-sm flex items-center gap-2.5 shadow-glow-accent active:scale-95 transition-all"
+                      className="min-h-[54px] px-8 rounded-full bg-[#A33E2F] hover:bg-[#8A3226] text-white font-extrabold text-sm flex items-center gap-2.5 shadow-glow-accent active:scale-95 transition-all"
                     >
                       <span className="w-3.5 h-3.5 rounded-full bg-white" />
                       Înregistrează
@@ -903,7 +908,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                         type="button"
                         onClick={handlePauseResume}
                         disabled={phase === 'countdown'}
-                        className="min-h-[50px] px-5 rounded-full bg-[#F7CB15] hover:bg-[#E5B20D] text-[#2F312E] font-extrabold text-xs flex items-center gap-2 active:scale-95"
+                        className="min-h-[50px] px-5 rounded-full bg-[#D9CCA8] hover:bg-[#C9B98C] text-[#1A1A18] font-extrabold text-xs flex items-center gap-2 active:scale-95"
                       >
                         {phase === 'paused' ? <Play className="w-4 h-4 fill-current" /> : <Pause className="w-4 h-4 fill-current" />}
                         {phase === 'paused' ? 'Continuă' : 'Pauză'}
@@ -913,16 +918,16 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                         type="button"
                         onClick={handleStopRecording}
                         disabled={phase === 'countdown'}
-                        className="min-h-[50px] px-6 rounded-full bg-[#FAF9F6] hover:bg-white text-[#2F312E] font-extrabold text-xs flex items-center gap-2 active:scale-95"
+                        className="min-h-[50px] px-6 rounded-full bg-[#FAF9F6] hover:bg-white text-[#1A1A18] font-extrabold text-xs flex items-center gap-2 active:scale-95"
                       >
-                        <Square className="w-4 h-4 fill-current text-[#E85A3C]" />
+                        <Square className="w-4 h-4 fill-current text-[#A33E2F]" />
                         Stop & Editează
                       </button>
 
                       <button
                         type="button"
                         onClick={handleCancelRecording}
-                        className="min-h-[50px] px-4 rounded-full bg-white/10 hover:bg-white/20 text-[#D8DAD3] font-bold text-xs"
+                        className="min-h-[50px] px-4 rounded-full bg-white/10 hover:bg-white/20 text-[#D8D5CA] font-bold text-xs"
                       >
                         Anulează
                       </button>
@@ -958,38 +963,45 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                   const f = e.dataTransfer.files?.[0]
                   if (f) handleFileSelected(f)
                 }}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  fileInputRef.current?.click()
+                }}
                 onClick={() => fileInputRef.current?.click()}
                 className={cn(
                   'p-10 rounded-3xl border-2 border-dashed flex flex-col items-center justify-center gap-3 text-center cursor-pointer transition-all',
                   isDraggingFile
-                    ? 'border-[#2E8FA8] bg-[#E6F3F7] scale-[1.01]'
-                    : 'border-[#C7CAC0] bg-[#F4F3EE] hover:border-[#2E8FA8] hover:bg-[#EEF8FB]'
+                    ? 'border-[#354659] bg-[#EFF1F4] scale-[1.01]'
+                    : 'border-[#DFDDD5] bg-[#F5F4F0] hover:border-[#354659] hover:bg-[#FAF9F6]'
                 )}
               >
-                <div className="w-14 h-14 rounded-2xl bg-[#E6F3F7] text-[#2E8FA8] flex items-center justify-center">
+                <div className="w-14 h-14 rounded-2xl bg-[#EFF1F4] text-[#354659] flex items-center justify-center">
                   <UploadCloud className="w-7 h-7" />
                 </div>
                 <div>
-                  <p className="text-sm font-extrabold text-[#2F312E]">
+                  <p className="text-sm font-extrabold text-[#1A1A18]">
                     Trage un fișier audio aici sau apasă pentru a alege
                   </p>
-                  <p className="text-xs text-[#747A74] mt-1">
+                  <p className="text-xs text-[#6C6961] mt-1">
                     Suportă WAV, MP3, M4A/AAC, MP4 (extrage pista audio), OGG, FLAC • Max 100 MB
                   </p>
                 </div>
               </div>
 
               {uploadProgress !== null && (
-                <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] space-y-2">
+                <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="flex items-center gap-2">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#2E8FA8]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#354659]" />
                       Se decodează și se generează waveform-ul...
                     </span>
                     <span className="font-mono">{uploadProgress}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-[#D8DAD3] overflow-hidden">
-                    <div className="h-full bg-[#2E8FA8] transition-all" style={{ width: `${uploadProgress}%` }} />
+                  <div className="w-full h-2 rounded-full bg-[#DFDDD5] overflow-hidden">
+                    <div className="h-full bg-[#354659] transition-all" style={{ width: `${uploadProgress}%` }} />
                   </div>
                 </div>
               )}
@@ -998,7 +1010,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
             /* ==================== SAVED AUDIO LIBRARY TAB ==================== */
             <div className="space-y-3">
               {storageInfo && (
-                <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#F4F3EE] border border-[#D8DAD3] text-[11px] font-semibold text-[#566246]">
+                <div className="flex items-center justify-between px-3.5 py-2 rounded-xl bg-[#F5F4F0] border border-[#DFDDD5] text-[12px] font-semibold text-[#4A4944]">
                   <span className="flex items-center gap-1.5">
                     <HardDrive className="w-3.5 h-3.5" /> Stocare Offline (IndexedDB)
                   </span>
@@ -1009,10 +1021,10 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
               )}
 
               {savedClips.length === 0 ? (
-                <div className="p-8 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] text-center space-y-2">
+                <div className="p-8 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-center space-y-2">
                   <Library className="w-8 h-8 text-[#A4A8A0] mx-auto" />
                   <p className="text-sm font-bold">Biblioteca audio este goală</p>
-                  <p className="text-xs text-[#747A74]">
+                  <p className="text-xs text-[#6C6961]">
                     Înregistrează o idee sau încarcă un fișier audio și îl vei găsi aici disponibil offline.
                   </p>
                 </div>
@@ -1020,7 +1032,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                 savedClips.map((clip) => (
                   <div
                     key={clip.id}
-                    className="p-3.5 rounded-2xl bg-white border border-[#D8DAD3] flex items-center justify-between gap-3"
+                    className="p-3.5 rounded-2xl bg-white border border-[#DFDDD5] flex items-center justify-between gap-3"
                   >
                     <div className="flex items-center gap-3 min-w-0">
                       <span
@@ -1029,7 +1041,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                       />
                       <div className="min-w-0">
                         <p className="text-xs font-extrabold truncate">{clip.name}</p>
-                        <p className="text-[11px] text-[#878E88] font-mono">
+                        <p className="text-[12px] text-[#6C6961] font-mono">
                           {formatAudioTime(clip.duration)} • {formatFileSize(clip.sizeBytes)} • Offline ✓
                         </p>
                       </div>
@@ -1039,7 +1051,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                       <button
                         type="button"
                         onClick={() => placeClipOnBoard(clip)}
-                        className="px-3 py-2 rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white text-xs font-bold flex items-center gap-1 active:scale-95"
+                        className="px-3 py-2 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-xs font-bold flex items-center gap-1 active:scale-95"
                       >
                         <Plus className="w-3.5 h-3.5" /> Pe Tablă
                       </button>
@@ -1049,7 +1061,7 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
                           await deleteAudioClip(clip.id)
                           setSavedClips((prev) => prev.filter((c) => c.id !== clip.id))
                         }}
-                        className="p-2 rounded-xl hover:bg-[#FDECE8] text-[#878E88] hover:text-[#E85A3C]"
+                        className="p-2 rounded-xl hover:bg-[#F7E9E5] text-[#6C6961] hover:text-[#A33E2F]"
                         title="Șterge din bibliotecă"
                       >
                         <Trash2 className="w-4 h-4" />

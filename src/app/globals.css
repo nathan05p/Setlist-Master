@@ -39,7 +39,7 @@
     --secondary: #ECE9E2;
     --secondary-foreground: #1A1A18;
     --muted: #ECE9E2;
-    --muted-foreground: #706E67;
+    --muted-foreground: #66645D;
     --accent: #EFF1F4;
     --accent-foreground: #354659;
     --destructive: #9E473E;
@@ -148,14 +148,17 @@
   }
 }
 
+/* scale/translate instead of transform, so centred panels keep their -translate-x-1/2 */
 @keyframes dock-pop {
   0% {
     opacity: 0;
-    transform: scale(0.92) translateY(8px);
+    scale: 0.92;
+    translate: 0 8px;
   }
   100% {
     opacity: 1;
-    transform: scale(1) translateY(0);
+    scale: 1;
+    translate: 0 0;
   }
 }
 
@@ -1067,4 +1070,17 @@
     transform: none !important;
     stroke-dashoffset: 0 !important;
   }
+}
+
+/* Returning to an open board: keep the landing page out of sight until the session is restored */
+html[data-restoring] .sl-landing {
+  display: none;
+}
+
+/* One visible keyboard focus style. The light inner ring keeps it readable on dark surfaces.
+   Components with data-slot draw their own. */
+:is(a, button, input, select, textarea, summary, [tabindex], [role='button']):not([data-slot], [data-own-focus], [tabindex='-1']):focus-visible {
+  outline: 2px solid #354659 !important;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #faf9f6;
 }

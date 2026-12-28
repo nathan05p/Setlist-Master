@@ -260,19 +260,19 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-4xl w-[94vw] p-0 overflow-hidden rounded-[28px] border border-[#D8DAD3] bg-[#FAF9F6] shadow-apple-card gap-0">
+      <DialogContent className="max-w-4xl w-[94vw] p-0 overflow-hidden rounded-[28px] border border-[#DFDDD5] bg-[#FAF9F6] shadow-apple-card gap-0">
         {/* Top Modal Header */}
-        <DialogHeader className="px-6 py-5 border-b border-[#D8DAD3]/80 bg-gradient-to-r from-[#F4F3EE] via-[#FAF9F6] to-[#EEF4EE]">
+        <DialogHeader className="px-6 py-5 border-b border-[#DFDDD5]/80 bg-gradient-to-r from-[#F5F4F0] via-[#FAF9F6] to-[#EDF0EC]">
           <div className="flex items-center justify-between pr-8">
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] text-white flex items-center justify-center shadow-glow-accent">
+              <div className="w-11 h-11 rounded-2xl bg-[#1F1F1D] text-white flex items-center justify-center shadow-glow-accent">
                 <Music2 className="w-5 h-5" />
               </div>
               <div>
-                <DialogTitle className="text-lg font-extrabold text-[#2F312E]">
+                <DialogTitle className="text-lg font-extrabold text-[#1A1A18]">
                   {songId ? 'Editează Piesa' : 'Adaugă Piesă Nouă'}
                 </DialogTitle>
-                <p className="text-xs text-[#747A74] mt-0.5">
+                <p className="text-xs text-[#6C6961] mt-0.5">
                   Configurează detaliile muzicale, versurile și structura progresiilor.
                 </p>
               </div>
@@ -280,17 +280,17 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
 
             <div className="hidden sm:flex items-center gap-1.5">
               {fullKey && (
-                <span className="px-2.5 py-1 rounded-xl bg-[#E6F3F7] text-[#23748A] border border-[#76BED0]/45 font-mono text-xs font-bold">
+                <span className="px-2.5 py-1 rounded-xl bg-[#EFF1F4] text-[#354659] border border-[#8BA5BE]/45 font-mono text-xs font-bold">
                   {fullKey}
                 </span>
               )}
               {bpm && (
-                <span className="px-2.5 py-1 rounded-xl bg-[#FEF7D6] text-[#8F6E05] border border-[#F7CB15]/50 font-mono text-xs font-bold">
+                <span className="px-2.5 py-1 rounded-xl bg-[#F4EFDE] text-[#6E5A28] border border-[#D9CCA8]/50 font-mono text-xs font-bold">
                   {bpm} BPM
                 </span>
               )}
               {timeSignature && (
-                <span className="px-2.5 py-1 rounded-xl bg-[#ECECE4] text-[#4A4A48] font-mono text-xs font-bold">
+                <span className="px-2.5 py-1 rounded-xl bg-[#ECE9E2] text-[#4A4944] font-mono text-xs font-bold">
                   {timeSignature}
                 </span>
               )}
@@ -303,31 +303,31 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
           {/* LEFT COLUMN: Metadata (5 cols) */}
           <div className="lg:col-span-5 space-y-4">
             {/* Song Title */}
-            <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3]/80 space-y-2">
-              <Label className="text-xs font-bold text-[#2F312E] flex items-center gap-1.5">
-                Nume piesă <span className="text-[#E85A3C]">*</span>
+            <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5]/80 space-y-2">
+              <Label className="text-xs font-bold text-[#1A1A18] flex items-center gap-1.5">
+                Nume piesă <span className="text-[#A33E2F]">*</span>
               </Label>
               <Input
                 autoFocus
                 placeholder="ex: Cântă suflet al meu"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                className="h-11 rounded-xl bg-white border-[#D8DAD3] text-sm font-semibold focus:border-[#E85A3C]"
+                className="h-11 rounded-xl bg-white border-[#DFDDD5] text-sm font-semibold focus:border-[#354659]"
               />
             </div>
 
             {/* Interactive Key Selector */}
-            <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3]/80 space-y-2.5">
+            <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5]/80 space-y-2.5">
               <div className="flex items-center justify-between">
-                <Label className="text-xs font-bold text-[#2F312E]">Tonalitate (Gamă)</Label>
+                <Label className="text-xs font-bold text-[#1A1A18]">Tonalitate (Gamă)</Label>
                 <button
                   type="button"
                   onClick={() => setIsMinor(!isMinor)}
                   className={cn(
-                    'px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all',
+                    'px-2.5 py-1 rounded-lg text-[12px] font-bold transition-all',
                     isMinor
-                      ? 'bg-[#566246] text-white shadow-xs'
-                      : 'bg-white border border-[#D8DAD3] text-[#4A4A48] hover:border-[#566246]'
+                      ? 'bg-[#3E463D] text-white shadow-xs'
+                      : 'bg-white border border-[#DFDDD5] text-[#4A4944] hover:border-[#3E463D]'
                   )}
                 >
                   {isMinor ? 'Minor (m)' : 'Major'}
@@ -342,8 +342,8 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                     className={cn(
                       'py-1.5 rounded-xl font-mono text-xs font-bold transition-all active:scale-95',
                       baseKey === k
-                        ? 'bg-[#2E8FA8] text-white shadow-sm'
-                        : 'bg-white border border-[#D8DAD3] text-[#2F312E] hover:border-[#76BED0] hover:text-[#2E8FA8]'
+                        ? 'bg-[#354659] text-white shadow-sm'
+                        : 'bg-white border border-[#DFDDD5] text-[#1A1A18] hover:border-[#8BA5BE] hover:text-[#354659]'
                     )}
                   >
                     {k}
@@ -354,10 +354,10 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
             </div>
 
             {/* BPM + Tap Tempo & Time Signature */}
-            <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3]/80 space-y-3.5">
+            <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5]/80 space-y-3.5">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-[#2F312E] flex items-center gap-1.5">
-                  <Gauge className="w-3.5 h-3.5 text-[#D4A20A]" />
+                <Label className="text-xs font-bold text-[#1A1A18] flex items-center gap-1.5">
+                  <Gauge className="w-3.5 h-3.5 text-[#8E7334]" />
                   Tempo (BPM)
                 </Label>
                 <div className="flex gap-2">
@@ -366,12 +366,12 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                     value={bpm}
                     onChange={(e) => setBpm(e.target.value)}
                     type="number"
-                    className="h-10 rounded-xl bg-white border-[#D8DAD3] font-mono font-bold"
+                    className="h-10 rounded-xl bg-white border-[#DFDDD5] font-mono font-bold"
                   />
                   <button
                     type="button"
                     onClick={handleTapTempo}
-                    className="px-3.5 h-10 rounded-xl bg-[#FEF7D6] hover:bg-[#F7CB15] text-[#6B5200] border border-[#F7CB15]/60 text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap"
+                    className="px-3.5 h-10 rounded-xl bg-[#F4EFDE] hover:bg-[#D9CCA8] text-[#5A4814] border border-[#D9CCA8]/60 text-xs font-bold transition-all active:scale-95 flex items-center gap-1.5 whitespace-nowrap"
                     title="Apasă ritmic pentru a detecta BPM-ul"
                   >
                     <Hand className="w-3.5 h-3.5" />
@@ -381,8 +381,8 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-[#2F312E] flex items-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5 text-[#2E8FA8]" />
+                <Label className="text-xs font-bold text-[#1A1A18] flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-[#354659]" />
                   Măsură
                 </Label>
                 <div className="flex items-center gap-1.5">
@@ -394,8 +394,8 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                       className={cn(
                         'flex-1 py-1.5 rounded-xl font-mono text-xs font-bold transition-all active:scale-95',
                         timeSignature === sig
-                          ? 'bg-[#2F312E] text-[#FAF9F6] shadow-xs'
-                          : 'bg-white border border-[#D8DAD3] text-[#4A4A48] hover:border-[#878E88]'
+                          ? 'bg-[#1F1F1D] text-[#FAF9F6] shadow-xs'
+                          : 'bg-white border border-[#DFDDD5] text-[#4A4944] hover:border-[#6C6961]'
                       )}
                     >
                       {sig}
@@ -406,9 +406,9 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
             </div>
 
             {/* Theme / Category Tag */}
-            <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3]/80 space-y-2">
-              <Label className="text-xs font-bold text-[#2F312E] flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-[#566246]" />
+            <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5]/80 space-y-2">
+              <Label className="text-xs font-bold text-[#1A1A18] flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-[#4A4944]" />
                 Stil / Etichetă
               </Label>
               <div className="flex flex-wrap gap-1.5">
@@ -418,10 +418,10 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                     type="button"
                     onClick={() => setTheme(theme === preset ? '' : preset)}
                     className={cn(
-                      'px-2.5 py-1 rounded-xl text-[11px] font-bold transition-all',
+                      'px-2.5 py-1 rounded-xl text-[12px] font-bold transition-all',
                       theme === preset
-                        ? 'bg-[#566246] text-[#F1F2EB] shadow-xs'
-                        : 'bg-white border border-[#D8DAD3] text-[#4A4A48] hover:border-[#A4C2A5]'
+                        ? 'bg-[#3E463D] text-[#F2F1EC] shadow-xs'
+                        : 'bg-white border border-[#DFDDD5] text-[#4A4944] hover:border-[#9BB099]'
                     )}
                   >
                     {preset}
@@ -431,27 +431,27 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
             </div>
 
             {/* Multi-Track Toggle Card */}
-            <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3]/80 space-y-3">
+            <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5]/80 space-y-3">
               <label className="flex items-center justify-between cursor-pointer">
                 <div className="flex items-center gap-2.5">
                   <span
                     className={cn(
                       'w-8 h-8 rounded-xl flex items-center justify-center transition-colors',
-                      hasTrack ? 'bg-[#DDE7DD] text-[#566246]' : 'bg-[#E2E3DA] text-[#878E88]'
+                      hasTrack ? 'bg-[#E3E7E2] text-[#4A4944]' : 'bg-[#E2E3DA] text-[#6C6961]'
                     )}
                   >
                     <AudioWaveform className="w-4 h-4" />
                   </span>
                   <div>
-                    <p className="text-xs font-bold text-[#2F312E]">Are Multi-Track / Click?</p>
-                    <p className="text-[11px] text-[#878E88]">Afișează badge audio în program</p>
+                    <p className="text-xs font-bold text-[#1A1A18]">Are Multi-Track / Click?</p>
+                    <p className="text-[12px] text-[#6C6961]">Afișează badge audio în program</p>
                   </div>
                 </div>
                 <input
                   type="checkbox"
                   checked={hasTrack}
                   onChange={(e) => setHasTrack(e.target.checked)}
-                  className="w-4 h-4 accent-[#566246] rounded cursor-pointer"
+                  className="w-4 h-4 accent-[#3E463D] rounded cursor-pointer"
                 />
               </label>
 
@@ -470,7 +470,7 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full border-2 border-dashed border-[#A4C2A5] rounded-xl p-3 flex items-center justify-center gap-2.5 bg-[#EEF4EE]/70 hover:bg-[#DDE7DD] text-[#566246] transition-colors"
+                    className="w-full border-2 border-dashed border-[#9BB099] rounded-xl p-3 flex items-center justify-center gap-2.5 bg-[#EDF0EC]/70 hover:bg-[#E3E7E2] text-[#4A4944] transition-colors"
                   >
                     {trackFileName ? (
                       <>
@@ -492,18 +492,18 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
           {/* RIGHT COLUMN: Lyrics & Song Structure (7 cols) */}
           <div className="lg:col-span-7 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="inline-flex bg-[#ECECE4] p-1 rounded-2xl border border-[#D8DAD3]">
+              <div className="inline-flex bg-[#ECE9E2] p-1 rounded-2xl border border-[#DFDDD5]">
                 <button
                   type="button"
                   onClick={() => setRightTab('lyrics')}
                   className={cn(
                     'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
                     rightTab === 'lyrics'
-                      ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                      : 'text-[#747A74] hover:text-[#2F312E]'
+                      ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                      : 'text-[#6C6961] hover:text-[#1A1A18]'
                   )}
                 >
-                  <FileText className="w-3.5 h-3.5 text-[#2E8FA8]" />
+                  <FileText className="w-3.5 h-3.5 text-[#354659]" />
                   Versuri
                 </button>
                 <button
@@ -512,11 +512,11 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                   className={cn(
                     'flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all',
                     rightTab === 'structure'
-                      ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                      : 'text-[#747A74] hover:text-[#2F312E]'
+                      ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                      : 'text-[#6C6961] hover:text-[#1A1A18]'
                   )}
                 >
-                  <Layers className="w-3.5 h-3.5 text-[#566246]" />
+                  <Layers className="w-3.5 h-3.5 text-[#4A4944]" />
                   Structură & Progresii ({structure.length})
                 </button>
               </div>
@@ -533,7 +533,7 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                   <button
                     type="button"
                     onClick={() => textImportRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#E6F3F7] hover:bg-[#D4ECF3] text-[#23748A] text-xs font-bold transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EFF1F4] hover:bg-[#D4ECF3] text-[#354659] text-xs font-bold transition-colors"
                   >
                     <UploadCloud className="w-3.5 h-3.5" />
                     Importă .txt
@@ -550,43 +550,43 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                       key={tag}
                       type="button"
                       onClick={() => insertLyricTag(tag)}
-                      className="px-2.5 py-1 rounded-xl bg-[#ECECE4] hover:bg-[#E6F3F7] hover:text-[#23748A] text-[11px] font-bold text-[#4A4A48] transition-colors active:scale-95"
+                      className="px-2.5 py-1 rounded-xl bg-[#ECE9E2] hover:bg-[#EFF1F4] hover:text-[#354659] text-[12px] font-bold text-[#4A4944] transition-colors active:scale-95"
                     >
                       + {tag.replace(/[\[\]]/g, '')}
                     </button>
                   ))}
                 </div>
 
-                <textarea
-                  className="flex-1 min-h-[340px] w-full p-4 text-sm leading-relaxed border rounded-2xl border-[#D8DAD3] focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 outline-none transition-all resize-none bg-[#F4F3EE]/70 focus:bg-white font-sans text-[#2F312E] placeholder:text-[#878E88]"
+                <textarea aria-label="Versuri și acorduri"
+                  className="flex-1 min-h-[340px] w-full p-4 text-sm leading-relaxed border rounded-2xl border-[#DFDDD5] focus:border-[#354659] focus:ring-4 focus:ring-[#8BA5BE]/20 outline-none transition-all resize-none bg-[#F5F4F0]/70 focus:bg-white font-sans text-[#1A1A18] placeholder:text-[#6C6961]"
                   placeholder={'Dă Paste sau scrie versurile piesei aici...\n\n[Verse 1]\nTu ești Domn al creației...\n\n[Chorus]\nTe laud...'}
                   value={lyrics}
                   onChange={(e) => setLyrics(e.target.value)}
                 />
 
-                <div className="flex items-center justify-between text-[11px] text-[#878E88] px-1">
+                <div className="flex items-center justify-between text-[12px] text-[#6C6961] px-1">
                   <span>Lasă un rând liber între strofe pentru împărțire automată pe tablă.</span>
-                  <span className="font-semibold text-[#566246]">
+                  <span className="font-semibold text-[#4A4944]">
                     {sectionCount} secțiuni • {lineCount} rânduri
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="flex-1 flex flex-col gap-3 p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3]/80">
+              <div className="flex-1 flex flex-col gap-3 p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5]/80">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold text-[#2F312E]">Secțiuni & Progresii Rapide</p>
+                  <p className="text-xs font-bold text-[#1A1A18]">Secțiuni & Progresii Rapide</p>
                   <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() => applyStructurePreset('worship')}
-                      className="px-2.5 py-1 rounded-xl bg-white border border-[#D8DAD3] hover:border-[#566246] text-[11px] font-bold text-[#2F312E] transition-colors"
+                      className="px-2.5 py-1 rounded-xl bg-white border border-[#DFDDD5] hover:border-[#3E463D] text-[12px] font-bold text-[#1A1A18] transition-colors"
                     >
                       Preset Worship
                     </button>
                     <button
                       type="button"
                       onClick={() => applyStructurePreset('pop')}
-                      className="px-2.5 py-1 rounded-xl bg-white border border-[#D8DAD3] hover:border-[#566246] text-[11px] font-bold text-[#2F312E] transition-colors"
+                      className="px-2.5 py-1 rounded-xl bg-white border border-[#DFDDD5] hover:border-[#3E463D] text-[12px] font-bold text-[#1A1A18] transition-colors"
                     >
                       Preset Pop
                     </button>
@@ -595,16 +595,16 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
 
                 <div className="flex-1 space-y-2 max-h-[260px] overflow-y-auto pr-1">
                   {structure.length === 0 ? (
-                    <div className="py-10 text-center text-xs text-[#878E88]">
+                    <div className="py-10 text-center text-xs text-[#6C6961]">
                       Adaugă secțiuni (ex: Verse 1, Chorus, Bridge) și progresia lor de acorduri. Le vei putea trage direct din panoul din dreapta!
                     </div>
                   ) : (
                     structure.map((sec) => (
                       <div
                         key={sec.id}
-                        className="flex items-center gap-2 p-2 rounded-xl bg-white border border-[#D8DAD3] shadow-xs"
+                        className="flex items-center gap-2 p-2 rounded-xl bg-white border border-[#DFDDD5] shadow-xs"
                       >
-                        <span className="w-24 px-2 py-1 rounded-lg bg-[#DDE7DD] text-[#566246] text-xs font-bold truncate">
+                        <span className="w-24 px-2 py-1 rounded-lg bg-[#E3E7E2] text-[#4A4944] text-xs font-bold truncate">
                           {sec.name}
                         </span>
                         <Input
@@ -617,12 +617,13 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                               )
                             )
                           }
-                          className="flex-1 h-8 text-xs font-mono border-[#D8DAD3] rounded-lg"
+                          className="flex-1 h-8 text-xs font-mono border-[#DFDDD5] rounded-lg"
                         />
                         <button
+                aria-label="Șterge secțiunea"
                           type="button"
                           onClick={() => setStructure((prev) => prev.filter((s) => s.id !== sec.id))}
-                          className="p-1.5 rounded-lg text-[#878E88] hover:bg-[#FDECE8] hover:text-[#E85A3C] transition-colors"
+                          className="p-1.5 rounded-lg text-[#6C6961] hover:bg-[#F7E9E5] hover:text-[#A33E2F] transition-colors"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -631,19 +632,19 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
                   )}
                 </div>
 
-                <div className="flex gap-2 pt-2 border-t border-[#D8DAD3]">
+                <div className="flex gap-2 pt-2 border-t border-[#DFDDD5]">
                   <Input
                     placeholder="Nume secțiune nouă (ex: Bridge 2)"
                     value={newSectionName}
                     onChange={(e) => setNewSectionName(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && addStructureSection()}
-                    className="h-9 rounded-xl bg-white border-[#D8DAD3] text-xs"
+                    className="h-9 rounded-xl bg-white border-[#DFDDD5] text-xs"
                   />
                   <Button
                     type="button"
                     onClick={addStructureSection}
                     size="sm"
-                    className="h-9 rounded-xl bg-[#2F312E] hover:bg-[#4A4A48] text-[#FAF9F6] font-bold px-4"
+                    className="h-9 rounded-xl bg-[#1F1F1D] hover:bg-[#4A4944] text-[#FAF9F6] font-bold px-4"
                   >
                     <Plus className="w-3.5 h-3.5 mr-1" /> Adaugă
                   </Button>
@@ -654,8 +655,8 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
         </div>
 
         {/* Footer */}
-        <DialogFooter className="mx-0 mb-0 px-6 py-4 bg-[#ECECE4]/70 border-t border-[#D8DAD3] flex items-center justify-between sm:justify-between">
-          <Button variant="ghost" className="rounded-xl font-semibold text-[#747A74]" onClick={onClose}>
+        <DialogFooter className="mx-0 mb-0 px-6 py-4 bg-[#ECE9E2]/70 border-t border-[#DFDDD5] flex items-center justify-between sm:justify-between">
+          <Button variant="ghost" className="rounded-xl font-semibold text-[#6C6961]" onClick={onClose}>
             Anulează
           </Button>
           <div className="flex items-center gap-2.5">
@@ -663,14 +664,14 @@ export function SongEditorModal({ isOpen, onClose, songId, targetSetlistId }: So
               variant="outline"
               onClick={() => handleSave(false)}
               disabled={!title.trim()}
-              className="rounded-xl font-bold border-[#C7CAC0] bg-white hover:bg-[#F4F3EE] text-[#2F312E]"
+              className="rounded-xl font-bold border-[#DFDDD5] bg-white hover:bg-[#F5F4F0] text-[#1A1A18]"
             >
               {songId ? 'Salvează Modificări' : 'Doar Salvează'}
             </Button>
             <Button
               onClick={() => handleSave(true)}
               disabled={!title.trim()}
-              className="rounded-xl bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] text-white font-bold shadow-glow-accent px-5 flex items-center gap-1.5"
+              className="rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white font-bold shadow-glow-accent px-5 flex items-center gap-1.5"
             >
               <Sparkles className="w-4 h-4" />
               {songId ? 'Salvează & Pune pe Tablă' : 'Adaugă & Pune pe Tablă'}

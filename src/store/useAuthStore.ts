@@ -249,6 +249,7 @@ export const useAuthStore = create<AuthState>()(
         }
         set({ authLoading: true })
         try {
+          let cloudError: 'rejected' | 'unreachable' | null = null
           // Try Supabase first when configured
           if (hasRealSupabaseConfig()) {
             try {
@@ -287,8 +288,9 @@ export const useAuthStore = create<AuthState>()(
                 }))
                 return { ok: true, note: 'Autentificat în cloud.' }
               }
+              cloudError = error?.status && error.status < 500 ? 'rejected' : 'unreachable'
             } catch {
-              // Fall through to local account check
+              cloudError = 'unreachable'
             }
           }
 
@@ -302,11 +304,21 @@ export const useAuthStore = create<AuthState>()(
               error: 'Nu am găsit niciun cont cu acest email. Creează un cont nou.',
             }
           }
-          if (localAcc.provider === 'local' && localAcc.passwordHash && localAcc.passwordSalt) {
-            const checkHash = await sha256Hex(`${localAcc.passwordSalt}:${password}`)
-            if (checkHash !== localAcc.passwordHash) {
-              return { ok: false, error: 'Parola introdusă este incorectă.' }
+          // Without a stored hash there is nothing to check the password against
+          if (!localAcc.passwordHash || !localAcc.passwordSalt) {
+            return {
+              ok: false,
+              error:
+                cloudError === 'rejected'
+                  ? 'Emailul sau parola nu sunt corecte.'
+                  : cloudError === 'unreachable'
+                    ? 'Serverul nu răspunde. Verifică internetul și încearcă din nou.'
+                    : 'Contul nu are parolă pe acest dispozitiv. Alege-l din fila Conturi.',
             }
+          }
+          const checkHash = await sha256Hex(`${localAcc.passwordSalt}:${password}`)
+          if (checkHash !== localAcc.passwordHash) {
+            return { ok: false, error: 'Parola introdusă este incorectă.' }
           }
 
           const updated: AppAccount = {

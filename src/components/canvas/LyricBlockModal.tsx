@@ -84,23 +84,24 @@ export function LyricBlockModal({ isOpen, onClose }: { isOpen: boolean; onClose:
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-[#FAF9F6] w-full max-w-2xl rounded-3xl shadow-apple-card overflow-hidden flex flex-col border border-[#D8DAD3] animate-dock-pop"
+        className="bg-[#FAF9F6] w-full max-w-2xl rounded-3xl shadow-apple-card overflow-hidden flex flex-col border border-[#DFDDD5] animate-dock-pop"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#D8DAD3]/80 bg-[#F4F3EE]">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#DFDDD5]/80 bg-[#F5F4F0]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-[#DDE7DD] text-[#566246] flex items-center justify-center">
+            <div className="w-10 h-10 rounded-2xl bg-[#E3E7E2] text-[#4A4944] flex items-center justify-center">
               <FileText className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-extrabold text-[#2F312E]">Importă Versuri pe Tablă</h2>
-              <p className="text-xs text-[#747A74]">
+              <h2 className="text-base font-extrabold text-[#1A1A18]">Importă Versuri pe Tablă</h2>
+              <p className="text-xs text-[#6C6961]">
                 Toate blocurile vor rămâne complet editabile direct pe tablă (dublu-click).
               </p>
             </div>
           </div>
           <button
+                aria-label="Închide"
             onClick={onClose}
-            className="p-2 rounded-full hover:bg-[#ECECE4] text-[#878E88] hover:text-[#2F312E] transition-colors"
+            className="p-2 rounded-full hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -114,14 +115,14 @@ export function LyricBlockModal({ isOpen, onClose }: { isOpen: boolean; onClose:
               className={cn(
                 'flex items-center gap-3 p-3 rounded-2xl border text-left transition-all',
                 splitBySection
-                  ? 'border-[#566246] bg-[#EEF4EE] text-[#2F312E] ring-1 ring-[#566246]/20'
-                  : 'border-[#D8DAD3] bg-white hover:bg-[#F4F3EE] text-[#747A74]'
+                  ? 'border-[#3E463D] bg-[#EDF0EC] text-[#1A1A18] ring-1 ring-[#3E463D]/20'
+                  : 'border-[#DFDDD5] bg-white hover:bg-[#F5F4F0] text-[#6C6961]'
               )}
             >
-              <Layers className={cn('w-5 h-5 flex-shrink-0', splitBySection ? 'text-[#566246]' : 'text-[#878E88]')} />
+              <Layers className={cn('w-5 h-5 flex-shrink-0', splitBySection ? 'text-[#4A4944]' : 'text-[#6C6961]')} />
               <div>
                 <p className="text-xs font-bold">Împarte pe secțiuni</p>
-                <p className="text-[11px] opacity-75">Fiecare strofă devine un bloc mutabil</p>
+                <p className="text-[12px] opacity-75">Fiecare strofă devine un bloc mutabil</p>
               </div>
             </button>
 
@@ -131,47 +132,47 @@ export function LyricBlockModal({ isOpen, onClose }: { isOpen: boolean; onClose:
               className={cn(
                 'flex items-center gap-3 p-3 rounded-2xl border text-left transition-all',
                 !splitBySection
-                  ? 'border-[#566246] bg-[#EEF4EE] text-[#2F312E] ring-1 ring-[#566246]/20'
-                  : 'border-[#D8DAD3] bg-white hover:bg-[#F4F3EE] text-[#747A74]'
+                  ? 'border-[#3E463D] bg-[#EDF0EC] text-[#1A1A18] ring-1 ring-[#3E463D]/20'
+                  : 'border-[#DFDDD5] bg-white hover:bg-[#F5F4F0] text-[#6C6961]'
               )}
             >
-              <AlignLeft className={cn('w-5 h-5 flex-shrink-0', !splitBySection ? 'text-[#566246]' : 'text-[#878E88]')} />
+              <AlignLeft className={cn('w-5 h-5 flex-shrink-0', !splitBySection ? 'text-[#4A4944]' : 'text-[#6C6961]')} />
               <div>
                 <p className="text-xs font-bold">Un singur bloc complet</p>
-                <p className="text-[11px] opacity-75">Păstrează toate versurile împreună</p>
+                <p className="text-[12px] opacity-75">Păstrează toate versurile împreună</p>
               </div>
             </button>
           </div>
 
-          <textarea
+          <textarea aria-label="Versurile blocului"
             autoFocus
             value={text}
             onChange={(e) => setText(e.target.value)}
-            className="w-full h-64 p-4 rounded-2xl border border-[#D8DAD3] bg-[#F4F3EE]/70 focus:bg-white focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 outline-none transition-all resize-none font-sans text-sm leading-relaxed text-[#2F312E] placeholder:text-[#878E88]"
+            className="w-full h-64 p-4 rounded-2xl border border-[#DFDDD5] bg-[#F5F4F0]/70 focus:bg-white focus:border-[#354659] focus:ring-4 focus:ring-[#8BA5BE]/20 outline-none transition-all resize-none font-sans text-sm leading-relaxed text-[#1A1A18] placeholder:text-[#6C6961]"
             placeholder={'[Verse 1]\nTu ești Domn al creației...\n\n[Chorus]\nNumele Tău e mare...'}
           />
 
-          <div className="flex items-center justify-between text-xs text-[#878E88]">
+          <div className="flex items-center justify-between text-xs text-[#6C6961]">
             <span>Lasă un rând liber între strofe pentru împărțire automată.</span>
             {blocks.length > 0 && (
-              <span className="font-bold text-[#566246]">
+              <span className="font-bold text-[#4A4944]">
                 {splitBySection ? `${blocks.length} blocuri detectate` : '1 bloc complet'}
               </span>
             )}
           </div>
         </div>
 
-        <div className="px-6 py-4 bg-[#ECECE4]/70 border-t border-[#D8DAD3] flex justify-end gap-2.5">
+        <div className="px-6 py-4 bg-[#ECE9E2]/70 border-t border-[#DFDDD5] flex justify-end gap-2.5">
           <button
             onClick={onClose}
-            className="px-5 py-2.5 rounded-2xl font-semibold text-sm text-[#747A74] hover:bg-[#E0E1D8] transition-colors"
+            className="px-5 py-2.5 rounded-2xl font-semibold text-sm text-[#6C6961] hover:bg-[#E2DFD7] transition-colors"
           >
             Anulează
           </button>
           <button
             onClick={handleImport}
             disabled={!text.trim()}
-            className="px-6 py-2.5 rounded-2xl font-bold text-sm text-white bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] disabled:opacity-40 shadow-glow-accent transition-all active:scale-95 flex items-center gap-2"
+            className="px-6 py-2.5 rounded-2xl font-bold text-sm text-white bg-[#1F1F1D] hover:bg-[#354659] disabled:opacity-40 shadow-glow-accent transition-all active:scale-95 flex items-center gap-2"
           >
             <Sparkles className="w-4 h-4" />
             Adaugă pe tablă

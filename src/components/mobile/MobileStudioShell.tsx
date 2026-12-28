@@ -39,20 +39,12 @@ import { ClickGeneratorModal } from '@/components/click/ClickGeneratorModal'
 import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { BrandMark } from '@/components/landing/LandingMotion'
-import { formatChord, parseChord } from '@/lib/chordEngine'
+import { formatChord, parseChord, transposeKeyName } from '@/lib/chordEngine'
 import { auditionChordText } from '@/lib/audio/soundEngine'
 import { playMetronomeTick } from '@/lib/landingSetlist'
 import { cn } from '@/lib/utils'
 
 type MobileTab = 'setlist' | 'play' | 'songs' | 'tools'
-
-const CHROMATIC_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
-
-function transposeKeyName(baseKey: string, steps: number): string {
-  const parsed = parseChord(baseKey)
-  if (!parsed) return baseKey
-  return CHROMATIC_KEYS[(parsed.rootIndex + steps + 120) % 12] + (parsed.quality || '')
-}
 
 interface MobileStudioShellProps {
   onSwitchToCanvas: () => void
@@ -196,14 +188,14 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
 
   const goPrevSong = () => {
     if (setlistSongs.length === 0) return
-    const nextIdx = (activeSongIndex - 1 + setlistSongs.length) % setlistSongs.length
-    setCurrentSongId(setlistSongs[nextIdx].id)
+    setCurrentSongId(setlistSongs[Math.max(0, activeSongIndex - 1)].id)
+    playScrollRef.current?.scrollTo({ top: 0 })
   }
 
   const goNextSong = () => {
     if (setlistSongs.length === 0) return
-    const nextIdx = (activeSongIndex + 1) % setlistSongs.length
-    setCurrentSongId(setlistSongs[nextIdx].id)
+    setCurrentSongId(setlistSongs[Math.min(setlistSongs.length - 1, activeSongIndex + 1)].id)
+    playScrollRef.current?.scrollTo({ top: 0 })
   }
 
   const handleCreateQuickSong = (e: React.FormEvent) => {
@@ -245,7 +237,7 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
     <div
       className={cn(
         'fixed inset-0 z-30 flex flex-col overflow-hidden transition-colors duration-150',
-        isDarkStage ? 'bg-[#2A2A2A] text-[#E6EBEF]' : 'bg-[#E6EBEF] text-[#2E3440]'
+        isDarkStage ? 'bg-[#161615] text-[#F2F1EC]' : 'bg-[#ECE9E2] text-[#1F1F1D]'
       )}
     >
       {/* Compact Single-Row Mobile Top Bar */}
@@ -253,8 +245,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
         className={cn(
           'flex items-center justify-between gap-2 px-4 h-14 shrink-0 border-b transition-colors duration-150',
           isDarkStage
-            ? 'bg-[#232425] border-[#8FB3C8]/18 text-[#E6EBEF]'
-            : 'bg-[#F2F5F7] border-[#C9D3DC] text-[#2E3440]'
+            ? 'bg-[#1F1F1D] border-[#8BA5BE]/18 text-[#F2F1EC]'
+            : 'bg-[#F5F4F0] border-[#DFDDD5] text-[#1F1F1D]'
         )}
         style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
       >
@@ -272,13 +264,13 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                 : activeTab === 'play'
                 ? activeSong?.title || 'Mod Cântă'
                 : activeTab === 'songs'
-                ? 'Librărie piese'
+                ? 'Piese'
                 : 'Unelte Studio'}
             </p>
             <p
               className={cn(
-                'text-[10px] font-medium mt-0.5 truncate',
-                isDarkStage ? 'text-[#8FB3C8]' : 'text-[#505B69]'
+                'text-[11px] font-medium mt-0.5 truncate',
+                isDarkStage ? 'text-[#8BA5BE]' : 'text-[#5C5A54]'
               )}
             >
               {activeTab === 'play' && activeSong
@@ -297,8 +289,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
               className={cn(
                 'w-9 h-9 rounded-xl flex items-center justify-center border transition-colors',
                 isDarkStage
-                  ? 'bg-white/[0.08] border-white/[0.1] text-[#8FB3C8]'
-                  : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                  ? 'bg-white/[0.08] border-white/[0.1] text-[#8BA5BE]'
+                  : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
               )}
             >
               {isDarkStage ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -308,15 +300,15 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
           <button
             type="button"
             onClick={() => setAiStudioOpen(true)}
-            aria-label="AI Foto & OCR"
+            aria-label="Asistent AI: scanează o poză"
             className={cn(
-              'h-9 px-2.5 rounded-xl flex items-center gap-1.5 text-[11px] font-bold border transition-colors',
+              'h-9 px-2.5 rounded-xl flex items-center gap-1.5 text-[12px] font-bold border transition-colors',
               isDarkStage
-                ? 'bg-[#3A5A5E] border-[#8FB3C8]/30 text-[#E6EBEF]'
-                : 'bg-[#3A5A5E] border-[#3A5A5E] text-[#E6EBEF]'
+                ? 'bg-[#354659] border-[#8BA5BE]/30 text-[#F2F1EC]'
+                : 'bg-[#354659] border-[#354659] text-[#F2F1EC]'
             )}
           >
-            <Camera className="w-3.5 h-3.5 text-[#8FB3C8]" />
+            <Camera className="w-3.5 h-3.5 text-[#8BA5BE]" />
             <span>AI</span>
           </button>
 
@@ -326,7 +318,7 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
             aria-label={`Profil ${profileName}`}
             className="rounded-full p-0.5 shrink-0"
           >
-            <MusicianAvatar size="sm" className="w-8 h-8 ring-2 ring-[#C9D3DC]" />
+            <MusicianAvatar size="sm" className="w-8 h-8 ring-2 ring-[#DFDDD5]" />
           </button>
         </div>
       </header>
@@ -353,8 +345,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                       className={cn(
                         'shrink-0 px-3.5 py-2 rounded-xl text-[12px] font-bold border transition-all',
                         active
-                          ? 'bg-[#2E3440] border-[#2E3440] text-[#E6EBEF]'
-                          : 'bg-[#F2F5F7] border-[#C9D3DC] text-[#505B69]'
+                          ? 'bg-[#1F1F1D] border-[#1F1F1D] text-[#F2F1EC]'
+                          : 'bg-[#F5F4F0] border-[#DFDDD5] text-[#5C5A54]'
                       )}
                     >
                       {sl.name}
@@ -365,18 +357,18 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
             )}
 
             {/* Active Program Summary Header */}
-            <div className="rounded-2xl bg-[#2A2A2A] text-[#E6EBEF] p-5 border border-[#8FB3C8]/18">
+            <div className="rounded-2xl bg-[#161615] text-[#F2F1EC] p-5 border border-[#8BA5BE]/18">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-semibold text-[#8FB3C8]">Program activ</p>
+                  <p className="text-[12px] font-semibold text-[#8BA5BE]">Program activ</p>
                   <h2 className="text-[22px] font-extrabold tracking-tight leading-tight mt-0.5 truncate">
                     {activeSetlist?.name || 'Niciun program selectat'}
                   </h2>
                   {activeSetlist?.details && (
-                    <p className="text-[12px] text-[#B5C6D1] mt-1">{activeSetlist.details}</p>
+                    <p className="text-[12px] text-[#C8C5BA] mt-1">{activeSetlist.details}</p>
                   )}
                 </div>
-                <span className="shrink-0 font-mono text-[11px] font-bold px-2.5 py-1 rounded-lg bg-[#3A5A5E] text-[#E6EBEF]">
+                <span className="shrink-0 font-mono text-[12px] font-bold px-2.5 py-1 rounded-lg bg-[#354659] text-[#F2F1EC]">
                   {setlistSongs.length} {setlistSongs.length === 1 ? 'piesă' : 'piese'}
                 </span>
               </div>
@@ -385,9 +377,9 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                 <button
                   type="button"
                   onClick={() => openSongToPlay(setlistSongs[0].id)}
-                  className="mt-4 w-full h-11 rounded-xl bg-[#3A5A5E] hover:bg-[#466B70] text-[#E6EBEF] text-[13px] font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
+                  className="mt-4 w-full h-11 rounded-xl bg-[#354659] hover:bg-[#466B70] text-[#F2F1EC] text-[13px] font-bold flex items-center justify-center gap-2 active:scale-[0.98] transition-all"
                 >
-                  <Radio className="w-4 h-4 text-[#8FB3C8]" />
+                  <Radio className="w-4 h-4 text-[#8BA5BE]" />
                   Începe programul (Mod Cântă)
                 </button>
               )}
@@ -396,14 +388,14 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
             {/* Song Order Cards */}
             <div className="space-y-2.5">
               {setlistSongs.length === 0 ? (
-                <div className="rounded-2xl bg-[#F2F5F7] border border-dashed border-[#C9D3DC] p-6 text-center space-y-3">
-                  <p className="text-[13px] font-semibold text-[#505B69]">
+                <div className="rounded-2xl bg-[#F5F4F0] border border-dashed border-[#DFDDD5] p-6 text-center space-y-3">
+                  <p className="text-[13px] font-semibold text-[#5C5A54]">
                     Acest program nu are încă piese.
                   </p>
                   <button
                     type="button"
                     onClick={() => setIsAddSongOpen(true)}
-                    className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#3A5A5E] text-[#E6EBEF] text-[12px] font-bold"
+                    className="inline-flex items-center gap-1.5 h-10 px-4 rounded-xl bg-[#354659] text-[#F2F1EC] text-[12px] font-bold"
                   >
                     <Plus className="w-4 h-4" />
                     Adaugă prima piesă
@@ -415,17 +407,17 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                     key={song.id}
                     type="button"
                     onClick={() => openSongToPlay(song.id)}
-                    className="w-full rounded-2xl bg-[#F2F5F7] active:bg-white border border-[#C9D3DC] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99]"
+                    className="w-full rounded-2xl bg-[#F5F4F0] active:bg-white border border-[#DFDDD5] px-4 py-3.5 flex items-center justify-between gap-3 text-left transition-all active:scale-[0.99]"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-7 h-7 rounded-lg bg-[#E6EBEF] text-[#2E3440] font-mono text-[12px] font-bold flex items-center justify-center shrink-0">
+                      <span className="w-7 h-7 rounded-lg bg-[#ECE9E2] text-[#1F1F1D] font-mono text-[12px] font-bold flex items-center justify-center shrink-0">
                         {idx + 1}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-[15px] font-bold text-[#2E3440] leading-snug line-clamp-2">
+                        <p className="text-[15px] font-bold text-[#1F1F1D] leading-snug line-clamp-2">
                           {song.title}
                         </p>
-                        <p className="text-[11px] text-[#505B69] mt-0.5">
+                        <p className="text-[12px] text-[#5C5A54] mt-0.5">
                           {song.theme ? `${song.theme} · ` : ''}
                           {song.time_signature || '4/4'}
                         </p>
@@ -433,10 +425,10 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                     </div>
 
                     <div className="flex items-center gap-2.5 shrink-0">
-                      <span className="font-mono text-[20px] font-bold text-[#3A5A5E] leading-none">
+                      <span className="font-mono text-[20px] font-bold text-[#354659] leading-none">
                         {song.original_key || 'G'}
                       </span>
-                      <span className="font-mono text-[11px] font-semibold px-2 py-1 rounded-lg bg-[#E6EBEF] text-[#2E3440] tabular-nums">
+                      <span className="font-mono text-[12px] font-semibold px-2 py-1 rounded-lg bg-[#ECE9E2] text-[#1F1F1D] tabular-nums">
                         {song.tempo ? `${song.tempo}` : '—'}
                       </span>
                     </div>
@@ -450,17 +442,17 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
               <button
                 type="button"
                 onClick={() => setIsAddSongOpen(true)}
-                className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[#2E3440] text-[12px] font-bold active:scale-[0.98]"
+                className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[#1F1F1D] text-[12px] font-bold active:scale-[0.98]"
               >
-                <Plus className="w-4 h-4 text-[#3A5A5E]" />
+                <Plus className="w-4 h-4 text-[#354659]" />
                 Piesă nouă
               </button>
               <button
                 type="button"
                 onClick={() => setAiStudioOpen(true)}
-                className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-[#2E3440] text-[#E6EBEF] text-[12px] font-bold active:scale-[0.98]"
+                className="flex items-center justify-center gap-2 h-12 rounded-2xl bg-[#1F1F1D] text-[#F2F1EC] text-[12px] font-bold active:scale-[0.98]"
               >
-                <Camera className="w-4 h-4 text-[#8FB3C8]" />
+                <Camera className="w-4 h-4 text-[#8BA5BE]" />
                 Scanează poză AI
               </button>
             </div>
@@ -470,20 +462,20 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
               <button
                 type="button"
                 onClick={() => setIsPcoOpen(true)}
-                className="w-full rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] px-4 py-3 flex items-center justify-between gap-2 text-left"
+                className="w-full rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] px-4 py-3 flex items-center justify-between gap-2 text-left"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <CalendarCheck2 className="w-4 h-4 text-[#3A5A5E] shrink-0" />
+                  <CalendarCheck2 className="w-4 h-4 text-[#354659] shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-[12px] font-bold text-[#2E3440] truncate">
+                    <p className="text-[12px] font-bold text-[#1F1F1D] truncate">
                       Planning Center{orgName ? ` · ${orgName}` : ''}
                     </p>
-                    <p className="text-[11px] text-[#505B69]">
+                    <p className="text-[12px] text-[#5C5A54]">
                       {plans.length} planuri · {pcoSongCount} piese în planul curent
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-[#505B69] shrink-0" />
+                <ChevronRight className="w-4 h-4 text-[#5C5A54] shrink-0" />
               </button>
             )}
           </>
@@ -493,8 +485,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
         {activeTab === 'play' && (
           <>
             {!activeSong ? (
-              <div className="rounded-2xl p-6 text-center border border-dashed border-[#C9D3DC]">
-                <p className="text-sm font-semibold">Selectează o piesă din Program sau Librărie.</p>
+              <div className="rounded-2xl p-6 text-center border border-dashed border-[#DFDDD5]">
+                <p className="text-sm font-semibold">Selectează o piesă din Program sau Piese.</p>
               </div>
             ) : (
               <div className="space-y-4">
@@ -503,21 +495,21 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                   className={cn(
                     'rounded-2xl p-4 border space-y-3.5',
                     isDarkStage
-                      ? 'bg-[#232425] border-[#8FB3C8]/18'
-                      : 'bg-[#F2F5F7] border-[#C9D3DC]'
+                      ? 'bg-[#1F1F1D] border-[#8BA5BE]/18'
+                      : 'bg-[#F5F4F0] border-[#DFDDD5]'
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <button
                       type="button"
                       onClick={goPrevSong}
-                      disabled={setlistSongs.length <= 1}
+                      disabled={activeSongIndex <= 0}
                       aria-label="Piesa anterioară"
                       className={cn(
-                        'w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 disabled:opacity-35',
+                        'w-12 h-12 rounded-xl flex items-center justify-center border shrink-0 disabled:opacity-35',
                         isDarkStage
-                          ? 'bg-white/[0.06] border-white/[0.1] text-[#E6EBEF]'
-                          : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                          ? 'bg-white/[0.06] border-white/[0.1] text-[#F2F1EC]'
+                          : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
                       )}
                     >
                       <ChevronLeft className="w-5 h-5" />
@@ -527,33 +519,33 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                       <h2
                         className={cn(
                           'text-[17px] font-extrabold tracking-tight leading-tight line-clamp-2',
-                          isDarkStage ? 'text-[#E6EBEF]' : 'text-[#2E3440]'
+                          isDarkStage ? 'text-[#F2F1EC]' : 'text-[#1F1F1D]'
                         )}
                       >
                         {activeSong.title}
                       </h2>
                       <p
                         className={cn(
-                          'text-[11px] font-medium mt-0.5',
-                          isDarkStage ? 'text-[#8FB3C8]' : 'text-[#505B69]'
+                          'text-[12px] font-medium mt-0.5',
+                          isDarkStage ? 'text-[#8BA5BE]' : 'text-[#5C5A54]'
                         )}
                       >
                         {setlistSongs.length > 0
                           ? `Piesa ${activeSongIndex + 1} din ${setlistSongs.length}`
-                          : activeSong.theme || 'Piesă din librărie'}
+                          : activeSong.theme || 'Piesă din bibliotecă'}
                       </p>
                     </div>
 
                     <button
                       type="button"
                       onClick={goNextSong}
-                      disabled={setlistSongs.length <= 1}
+                      disabled={activeSongIndex >= setlistSongs.length - 1}
                       aria-label="Piesa următoare"
                       className={cn(
-                        'w-10 h-10 rounded-xl flex items-center justify-center border shrink-0 disabled:opacity-35',
+                        'w-12 h-12 rounded-xl flex items-center justify-center border shrink-0 disabled:opacity-35',
                         isDarkStage
-                          ? 'bg-white/[0.06] border-white/[0.1] text-[#E6EBEF]'
-                          : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                          ? 'bg-white/[0.06] border-white/[0.1] text-[#F2F1EC]'
+                          : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
                       )}
                     >
                       <ChevronRight className="w-5 h-5" />
@@ -567,7 +559,7 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         'flex items-center gap-1 rounded-xl p-1 border',
                         isDarkStage
                           ? 'bg-white/[0.05] border-white/[0.1]'
-                          : 'bg-[#E6EBEF] border-[#C9D3DC]'
+                          : 'bg-[#ECE9E2] border-[#DFDDD5]'
                       )}
                     >
                       <button
@@ -576,7 +568,7 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         aria-label="Coboară un semiton"
                         className={cn(
                           'w-9 h-9 rounded-lg flex items-center justify-center font-bold',
-                          isDarkStage ? 'bg-white/[0.08] text-[#E6EBEF]' : 'bg-white text-[#2E3440]'
+                          isDarkStage ? 'bg-white/[0.08] text-[#F2F1EC]' : 'bg-white text-[#1F1F1D]'
                         )}
                       >
                         <Minus className="w-4 h-4" />
@@ -585,7 +577,7 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         <span
                           className={cn(
                             'font-mono text-[20px] font-bold leading-none block',
-                            isDarkStage ? 'text-[#8FB3C8]' : 'text-[#3A5A5E]'
+                            isDarkStage ? 'text-[#8BA5BE]' : 'text-[#354659]'
                           )}
                         >
                           {effectiveKey}
@@ -593,8 +585,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         {transpose !== 0 && (
                           <span
                             className={cn(
-                              'text-[10px] font-mono font-bold block mt-0.5',
-                              isDarkStage ? 'text-[#B5C6D1]' : 'text-[#505B69]'
+                              'text-[11px] font-mono font-bold block mt-0.5',
+                              isDarkStage ? 'text-[#C8C5BA]' : 'text-[#5C5A54]'
                             )}
                           >
                             {transpose > 0 ? `+${transpose}` : transpose} st
@@ -607,7 +599,7 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         aria-label="Urcă un semiton"
                         className={cn(
                           'w-9 h-9 rounded-lg flex items-center justify-center font-bold',
-                          isDarkStage ? 'bg-white/[0.08] text-[#E6EBEF]' : 'bg-white text-[#2E3440]'
+                          isDarkStage ? 'bg-white/[0.08] text-[#F2F1EC]' : 'bg-white text-[#1F1F1D]'
                         )}
                       >
                         <Plus className="w-4 h-4" />
@@ -622,10 +614,10 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                       className={cn(
                         'flex-1 h-11 rounded-xl px-3 flex items-center justify-between gap-2 font-bold text-[12px] transition-all disabled:opacity-40',
                         isClickPlaying
-                          ? 'bg-[#8FB3C8] text-[#2E3440]'
+                          ? 'bg-[#8BA5BE] text-[#1F1F1D]'
                           : isDarkStage
-                          ? 'bg-[#3A5A5E] text-[#E6EBEF]'
-                          : 'bg-[#2E3440] text-[#E6EBEF]'
+                          ? 'bg-[#354659] text-[#F2F1EC]'
+                          : 'bg-[#1F1F1D] text-[#F2F1EC]'
                       )}
                     >
                       <span className="flex items-center gap-1.5 font-mono tabular-nums">
@@ -646,13 +638,13 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                                 'w-1.5 h-3.5 rounded-full transition-colors duration-75',
                                 isClickPlaying && currentBeat === i + 1
                                   ? i === 0
-                                    ? 'bg-[#2E3440]'
+                                    ? 'bg-[#1F1F1D]'
                                     : isDarkStage
-                                    ? 'bg-[#2E3440]/75'
+                                    ? 'bg-[#1F1F1D]/75'
                                     : 'bg-white'
                                   : isClickPlaying
-                                  ? 'bg-[#2E3440]/25'
-                                  : 'bg-[#8FB3C8]/35'
+                                  ? 'bg-[#1F1F1D]/25'
+                                  : 'bg-[#8BA5BE]/35'
                               )}
                             />
                           ))}
@@ -661,17 +653,17 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                     </button>
                   </div>
 
-                  {/* Reader Controls: Font Size & Auto-Scroll */}
+                  {/* Reader Controls: Font Size & Derulare */}
                   <div className="flex items-center justify-between gap-2 pt-0.5">
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         onClick={() => setFontScale((s) => Math.max(0.85, s - 0.1))}
                         className={cn(
-                          'h-8 px-2.5 rounded-lg text-[11px] font-bold border',
+                          'h-8 px-2.5 rounded-lg text-[12px] font-bold border',
                           isDarkStage
-                            ? 'bg-white/[0.08] border-white/[0.12] text-[#E6EBEF]'
-                            : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                            ? 'bg-white/[0.08] border-white/[0.12] text-[#F2F1EC]'
+                            : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
                         )}
                       >
                         A-
@@ -680,10 +672,10 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         type="button"
                         onClick={() => setFontScale((s) => Math.min(1.45, s + 0.1))}
                         className={cn(
-                          'h-8 px-2.5 rounded-lg text-[11px] font-bold border',
+                          'h-8 px-2.5 rounded-lg text-[12px] font-bold border',
                           isDarkStage
-                            ? 'bg-white/[0.08] border-white/[0.12] text-[#E6EBEF]'
-                            : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                            ? 'bg-white/[0.08] border-white/[0.12] text-[#F2F1EC]'
+                            : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
                         )}
                       >
                         A+
@@ -694,16 +686,16 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                       type="button"
                       onClick={() => setAutoScroll((a) => !a)}
                       className={cn(
-                        'h-8 px-3 rounded-lg text-[11px] font-bold border inline-flex items-center gap-1.5',
+                        'h-8 px-3 rounded-lg text-[12px] font-bold border inline-flex items-center gap-1.5',
                         autoScroll
-                          ? 'bg-[#3A5A5E] border-[#3A5A5E] text-[#E6EBEF]'
+                          ? 'bg-[#354659] border-[#354659] text-[#F2F1EC]'
                           : isDarkStage
-                          ? 'bg-white/[0.06] border-white/[0.1] text-[#E6EBEF]'
-                          : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                          ? 'bg-white/[0.06] border-white/[0.1] text-[#F2F1EC]'
+                          : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
                       )}
                     >
                       <ArrowDown className={cn('w-3.5 h-3.5', autoScroll && 'animate-bounce')} />
-                      Auto-Scroll
+                      Derulare
                     </button>
                   </div>
                 </div>
@@ -727,14 +719,14 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                           className={cn(
                             'rounded-2xl p-3.5 border',
                             isDarkStage
-                              ? 'bg-[#232425] border-[#8FB3C8]/16'
-                              : 'bg-[#F2F5F7] border-[#C9D3DC]'
+                              ? 'bg-[#1F1F1D] border-[#8BA5BE]/16'
+                              : 'bg-[#F5F4F0] border-[#DFDDD5]'
                           )}
                         >
                           <p
                             className={cn(
-                              'text-[11px] font-bold mb-2',
-                              isDarkStage ? 'text-[#8FB3C8]' : 'text-[#505B69]'
+                              'text-[12px] font-bold mb-2',
+                              isDarkStage ? 'text-[#8BA5BE]' : 'text-[#5C5A54]'
                             )}
                           >
                             {sec.name}
@@ -752,8 +744,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                                 className={cn(
                                   'px-3 py-1.5 rounded-xl font-mono text-[14px] font-bold border active:scale-95 transition-transform',
                                   isDarkStage
-                                    ? 'bg-[#2E3440] border-[#8FB3C8]/30 text-[#8FB3C8]'
-                                    : 'bg-white border-[#C9D3DC] text-[#3A5A5E]'
+                                    ? 'bg-[#1F1F1D] border-[#8BA5BE]/30 text-[#8BA5BE]'
+                                    : 'bg-white border-[#DFDDD5] text-[#354659]'
                                 )}
                               >
                                 {ch}
@@ -771,8 +763,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                   className={cn(
                     'rounded-2xl p-5 border whitespace-pre-wrap leading-[1.7] font-medium',
                     isDarkStage
-                      ? 'bg-[#232425] border-[#8FB3C8]/16 text-[#E6EBEF]'
-                      : 'bg-white border-[#C9D3DC] text-[#2E3440]'
+                      ? 'bg-[#1F1F1D] border-[#8BA5BE]/16 text-[#F2F1EC]'
+                      : 'bg-white border-[#DFDDD5] text-[#1F1F1D]'
                   )}
                   style={{ fontSize: `${Math.round(16 * fontScale)}px` }}
                 >
@@ -790,20 +782,20 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#505B69] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
+                <Search className="w-4 h-4 text-[#5C5A54] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input aria-label="Caută piesă, gamă, temă"
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Caută piesă, gamă, temă..."
-                  className="w-full h-11 pl-10 pr-4 rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[13px] font-medium text-[#2E3440] placeholder:text-[#505B69]/70 outline-none focus:border-[#3A5A5E]"
+                  className="w-full h-11 pl-10 pr-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[13px] font-medium text-[#1F1F1D] placeholder:text-[#5C5A54]/70 outline-none focus:border-[#354659]"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddSongOpen(true)}
                 aria-label="Adaugă piesă nouă"
-                className="w-11 h-11 rounded-2xl bg-[#3A5A5E] text-[#E6EBEF] flex items-center justify-center shrink-0 active:scale-95"
+                className="w-11 h-11 rounded-2xl bg-[#354659] text-[#F2F1EC] flex items-center justify-center shrink-0 active:scale-95"
               >
                 <Plus className="w-5 h-5" />
               </button>
@@ -815,15 +807,15 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                 return (
                   <div
                     key={song.id}
-                    className="rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] px-4 py-3 flex items-center justify-between gap-3"
+                    className="rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] px-4 py-3 flex items-center justify-between gap-3"
                   >
                     <button
                       type="button"
                       onClick={() => openSongToPlay(song.id)}
                       className="flex-1 min-w-0 text-left"
                     >
-                      <p className="text-[14px] font-bold text-[#2E3440] truncate">{song.title}</p>
-                      <p className="text-[11px] text-[#505B69] mt-0.5 font-mono">
+                      <p className="text-[14px] font-bold text-[#1F1F1D] truncate">{song.title}</p>
+                      <p className="text-[12px] text-[#5C5A54] mt-0.5 font-mono">
                         {song.original_key || 'G'}
                         {song.tempo ? ` · ${song.tempo} BPM` : ''}
                         {song.time_signature ? ` · ${song.time_signature}` : ''}
@@ -836,10 +828,10 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                         disabled={inActiveSetlist}
                         onClick={() => addSongToSetlist(activeSetlist.id, song.id)}
                         className={cn(
-                          'h-9 px-3 rounded-xl text-[11px] font-bold shrink-0 flex items-center gap-1',
+                          'h-9 px-3 rounded-xl text-[12px] font-bold shrink-0 flex items-center gap-1',
                           inActiveSetlist
-                            ? 'bg-[#E6EBEF] text-[#3A5A5E]'
-                            : 'bg-[#2E3440] text-[#E6EBEF] active:scale-95'
+                            ? 'bg-[#ECE9E2] text-[#354659]'
+                            : 'bg-[#1F1F1D] text-[#F2F1EC] active:scale-95'
                         )}
                       >
                         {inActiveSetlist ? (
@@ -867,70 +859,70 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
               <button
                 type="button"
                 onClick={() => setAiStudioOpen(true)}
-                className="rounded-2xl bg-[#2E3440] text-[#E6EBEF] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+                className="rounded-2xl bg-[#1F1F1D] text-[#F2F1EC] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#3A5A5E] flex items-center justify-center">
-                  <Sparkles className="w-5 h-5 text-[#8FB3C8]" />
+                <div className="w-10 h-10 rounded-xl bg-[#354659] flex items-center justify-center">
+                  <Sparkles className="w-5 h-5 text-[#8BA5BE]" />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold leading-tight">AI + Foto OCR</p>
-                  <p className="text-[11px] text-[#B5C6D1] mt-1">Scanează program sau versuri</p>
+                  <p className="text-[12px] text-[#C8C5BA] mt-1">Scanează program sau versuri</p>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setClickModalOpen(true)}
-                className="rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[#2E3440] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+                className="rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[#1F1F1D] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#E6EBEF] flex items-center justify-center">
-                  <Timer className="w-5 h-5 text-[#3A5A5E]" />
+                <div className="w-10 h-10 rounded-xl bg-[#ECE9E2] flex items-center justify-center">
+                  <Timer className="w-5 h-5 text-[#354659]" />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold leading-tight">Click / Metronom</p>
-                  <p className="text-[11px] text-[#505B69] mt-1">Live + export WAV/MP4</p>
+                  <p className="text-[12px] text-[#5C5A54] mt-1">Live + export WAV/MP4</p>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => openAudioStudio('record')}
-                className="rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[#2E3440] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+                className="rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[#1F1F1D] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#E6EBEF] flex items-center justify-center">
-                  <Mic className="w-5 h-5 text-[#3A5A5E]" />
+                <div className="w-10 h-10 rounded-xl bg-[#ECE9E2] flex items-center justify-center">
+                  <Mic className="w-5 h-5 text-[#354659]" />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold leading-tight">Înregistrare</p>
-                  <p className="text-[11px] text-[#505B69] mt-1">Idei audio rapide</p>
+                  <p className="text-[12px] text-[#5C5A54] mt-1">Idei audio rapide</p>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setSoundPaletteOpen(true)}
-                className="rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[#2E3440] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+                className="rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[#1F1F1D] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#E6EBEF] flex items-center justify-center">
-                  <Volume2 className="w-5 h-5 text-[#3A5A5E]" />
+                <div className="w-10 h-10 rounded-xl bg-[#ECE9E2] flex items-center justify-center">
+                  <Volume2 className="w-5 h-5 text-[#354659]" />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold leading-tight">Pian & Acorduri</p>
-                  <p className="text-[11px] text-[#505B69] mt-1">Ascultă tonalitatea</p>
+                  <p className="text-[12px] text-[#5C5A54] mt-1">Ascultă tonalitatea</p>
                 </div>
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsPcoOpen(true)}
-                className="rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[#2E3440] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+                className="rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[#1F1F1D] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#E6EBEF] flex items-center justify-center">
-                  <CalendarCheck2 className="w-5 h-5 text-[#3A5A5E]" />
+                <div className="w-10 h-10 rounded-xl bg-[#ECE9E2] flex items-center justify-center">
+                  <CalendarCheck2 className="w-5 h-5 text-[#354659]" />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold leading-tight">Planning Center</p>
-                  <p className="text-[11px] text-[#505B69] mt-1">
+                  <p className="text-[12px] text-[#5C5A54] mt-1">
                     {isPcoConnected ? orgName || 'Conectat' : 'Sincronizează planuri'}
                   </p>
                 </div>
@@ -939,14 +931,14 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
               <button
                 type="button"
                 onClick={() => setIsProfileOpen(true)}
-                className="rounded-2xl bg-[#F2F5F7] border border-[#C9D3DC] text-[#2E3440] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
+                className="rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-[#1F1F1D] p-4 text-left flex flex-col gap-3 active:scale-[0.98] transition-transform"
               >
-                <div className="w-10 h-10 rounded-xl bg-[#E6EBEF] flex items-center justify-center">
-                  <User className="w-5 h-5 text-[#3A5A5E]" />
+                <div className="w-10 h-10 rounded-xl bg-[#ECE9E2] flex items-center justify-center">
+                  <User className="w-5 h-5 text-[#354659]" />
                 </div>
                 <div>
                   <p className="text-[14px] font-bold leading-tight">Profil</p>
-                  <p className="text-[11px] text-[#505B69] mt-1 truncate">{profileName}</p>
+                  <p className="text-[12px] text-[#5C5A54] mt-1 truncate">{profileName}</p>
                 </div>
               </button>
             </div>
@@ -955,18 +947,18 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
             <button
               type="button"
               onClick={onSwitchToCanvas}
-              className="w-full rounded-2xl bg-transparent border border-[#C9D3DC] hover:bg-[#F2F5F7] px-4 py-3.5 flex items-center justify-between text-left"
+              className="w-full rounded-2xl bg-transparent border border-[#DFDDD5] hover:bg-[#F5F4F0] px-4 py-3.5 flex items-center justify-between text-left"
             >
               <div className="flex items-center gap-3">
-                <LayoutGrid className="w-4 h-4 text-[#3A5A5E]" />
+                <LayoutGrid className="w-4 h-4 text-[#354659]" />
                 <div>
-                  <p className="text-[13px] font-bold text-[#2E3440]">Deschide tabla completă</p>
-                  <p className="text-[11px] text-[#505B69]">
+                  <p className="text-[13px] font-bold text-[#1F1F1D]">Deschide tabla completă</p>
+                  <p className="text-[12px] text-[#5C5A54]">
                     Modul vizual avansat (pan/zoom, desen, straturi)
                   </p>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#505B69]" />
+              <ChevronRight className="w-4 h-4 text-[#5C5A54]" />
             </button>
           </div>
         )}
@@ -978,8 +970,8 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
         className={cn(
           'fixed bottom-0 inset-x-0 z-40 border-t px-2 pt-1.5 flex items-center justify-around transition-colors duration-150',
           isDarkStage
-            ? 'bg-[#232425] border-[#8FB3C8]/20'
-            : 'bg-[#F2F5F7] border-[#C9D3DC]'
+            ? 'bg-[#1F1F1D] border-[#8BA5BE]/20'
+            : 'bg-[#F5F4F0] border-[#DFDDD5]'
         )}
         style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 8px)' }}
       >
@@ -1002,15 +994,15 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
                 'flex flex-col items-center justify-center gap-1 min-w-[68px] py-1.5 px-3 rounded-xl transition-colors',
                 active
                   ? isDarkStage
-                    ? 'text-[#8FB3C8] bg-[#3A5A5E]/35'
-                    : 'text-[#3A5A5E] bg-[#E6EBEF]'
+                    ? 'text-[#8BA5BE] bg-[#354659]/35'
+                    : 'text-[#354659] bg-[#ECE9E2]'
                   : isDarkStage
-                  ? 'text-[#B5C6D1]/70'
-                  : 'text-[#505B69]'
+                  ? 'text-[#C8C5BA]/70'
+                  : 'text-[#5C5A54]'
               )}
             >
               <Icon className="w-5 h-5" strokeWidth={active ? 2.2 : 1.8} />
-              <span className="text-[10px] font-bold leading-none">{item.label}</span>
+              <span className="text-[11px] font-bold leading-none">{item.label}</span>
             </button>
           )
         })}
@@ -1021,57 +1013,58 @@ export function MobileStudioShell({ onSwitchToCanvas }: MobileStudioShellProps) 
         <div className="fixed inset-0 z-[70] bg-[#1A1C20]/60 backdrop-blur-sm flex items-end">
           <form
             onSubmit={handleCreateQuickSong}
-            className="w-full rounded-t-[28px] bg-[#F2F5F7] text-[#2E3440] p-5 space-y-3 border-t border-[#C9D3DC]"
+            className="w-full rounded-t-[28px] bg-[#F5F4F0] text-[#1F1F1D] p-5 space-y-3 border-t border-[#DFDDD5]"
             style={{ paddingBottom: 'max(env(safe-area-inset-bottom, 0px), 20px)' }}
           >
             <div className="flex items-center justify-between">
               <h3 className="text-[16px] font-extrabold">Piesă nouă</h3>
               <button
+                aria-label="Închide"
                 type="button"
                 onClick={() => setIsAddSongOpen(false)}
-                className="w-8 h-8 rounded-full bg-[#E6EBEF] flex items-center justify-center"
+                className="w-8 h-8 rounded-full bg-[#ECE9E2] flex items-center justify-center"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <input
+            <input aria-label="Titlul piesei"
               type="text"
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Titlul piesei"
-              className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#C9D3DC] text-[14px] font-medium outline-none focus:border-[#3A5A5E]"
+              className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] font-medium outline-none focus:border-[#354659]"
             />
 
             <div className="grid grid-cols-2 gap-2.5">
-              <input
+              <input aria-label="Gama (ex: G)"
                 type="text"
                 value={newKey}
                 onChange={(e) => setNewKey(e.target.value)}
                 placeholder="Gama (ex: G)"
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#C9D3DC] text-[14px] font-mono font-bold outline-none focus:border-[#3A5A5E]"
+                className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] font-mono font-bold outline-none focus:border-[#354659]"
               />
-              <input
+              <input aria-label="BPM (ex: 76)"
                 type="number"
                 value={newBpm}
                 onChange={(e) => setNewBpm(e.target.value)}
                 placeholder="BPM (ex: 76)"
-                className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#C9D3DC] text-[14px] font-mono font-bold outline-none focus:border-[#3A5A5E]"
+                className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] font-mono font-bold outline-none focus:border-[#354659]"
               />
             </div>
 
-            <textarea
+            <textarea aria-label="Versuri (opțional — sau folosește AI + poză)"
               value={newLyrics}
               onChange={(e) => setNewLyrics(e.target.value)}
               placeholder="Versuri (opțional — sau folosește AI + poză)"
               rows={4}
-              className="w-full p-3.5 rounded-xl bg-white border border-[#C9D3DC] text-[13px] outline-none focus:border-[#3A5A5E] resize-none"
+              className="w-full p-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13px] outline-none focus:border-[#354659] resize-none"
             />
 
             <button
               type="submit"
-              className="w-full h-12 rounded-xl bg-[#3A5A5E] text-[#E6EBEF] text-[14px] font-bold active:scale-[0.98]"
+              className="w-full h-12 rounded-xl bg-[#354659] text-[#F2F1EC] text-[14px] font-bold active:scale-[0.98]"
             >
               Salvează piesa
             </button>

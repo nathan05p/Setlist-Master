@@ -1,9 +1,4 @@
-import CanvasWrapper from '@/components/canvas/CanvasWrapper'
-
+// The studio lives in the root layout so it survives navigation; "/" has nothing to add to it
 export default function Home() {
-  return (
-    <div className="flex-1 w-full h-full relative">
-      <CanvasWrapper />
-    </div>
-  );
+  return null
 }

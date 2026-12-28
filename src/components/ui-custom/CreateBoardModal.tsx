@@ -175,7 +175,7 @@ export function CreateBoardModal({
 
           <div className="space-y-2">
             <Label className="text-xs font-bold text-[#5C5A54]">
-              Smart Setlist Order pe tablă
+              Ordinea pieselor pe tablă
             </Label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <button
@@ -194,7 +194,7 @@ export function CreateBoardModal({
                     Tablă albă simplă
                   </span>
                 </div>
-                <p className="text-[11px] text-[#706E67] leading-snug">
+                <p className="text-[12px] text-[#706E67] leading-snug">
                   Începi curat și poți adăuga piese manual oricând din bara DAW.
                 </p>
               </button>
@@ -215,7 +215,7 @@ export function CreateBoardModal({
                     Importă din Planning Center
                   </span>
                 </div>
-                <p className="text-[11px] text-[#706E67] leading-snug">
+                <p className="text-[12px] text-[#706E67] leading-snug">
                   Adaugă automat ordinea pieselor (Key &amp; BPM) din PCO direct pe tablă.
                 </p>
               </button>
@@ -224,7 +224,7 @@ export function CreateBoardModal({
 
           {mode === 'pco' && (
             <div className="p-3.5 rounded-2xl bg-[#F4F2EC] border border-[#DDDAD0] space-y-2">
-              <Label className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
+              <Label className="text-[12px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
                 Alege programul din Planning Center
               </Label>
 
@@ -235,6 +235,7 @@ export function CreateBoardModal({
                 </div>
               ) : plans.length > 0 ? (
                 <select
+                aria-label="Program din Planning Center"
                   value={selectedPlanId}
                   onChange={(e) => setSelectedPlanId(e.target.value)}
                   className="w-full h-10 px-3 rounded-xl bg-white border border-[#DFDDD5] text-xs font-bold text-[#1A1A18] focus:outline-none focus:border-[#1F1F1D]"

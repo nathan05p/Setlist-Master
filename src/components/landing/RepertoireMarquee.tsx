@@ -40,7 +40,7 @@ export function RepertoireMarquee({ rootRef, onOpenStudio }: RepertoireMarqueePr
               <div className="relative">
                 <div className="flex items-center gap-2.5 mb-5">
                   <StarburstBadge color="#8BA5BE" className="w-6 h-6" />
-                  <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8BA5BE]">
+                  <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#8BA5BE]">
                     Ecosistem complet
                   </span>
                 </div>
@@ -112,7 +112,7 @@ export function RepertoireMarquee({ rootRef, onOpenStudio }: RepertoireMarqueePr
                       className="rounded-[20px] p-5 sm:p-6 min-h-[112px] flex flex-col justify-between border border-white/10 transition-transform duration-300 hover:scale-[1.02]"
                       style={{ backgroundColor: item.bg, color: item.ink }}
                     >
-                      <span className="text-[11px] font-bold uppercase tracking-[0.1em] opacity-65">
+                      <span className="text-[12px] font-bold uppercase tracking-[0.1em] opacity-80">
                         {item.sub}
                       </span>
                       <span className="text-[20px] sm:text-[22px] font-extrabold leading-none tracking-[-0.025em]">
@@ -130,7 +130,7 @@ export function RepertoireMarquee({ rootRef, onOpenStudio }: RepertoireMarqueePr
                       className="rounded-[20px] p-5 sm:p-6 min-h-[112px] flex flex-col justify-between border border-white/10 transition-transform duration-300 hover:scale-[1.02]"
                       style={{ backgroundColor: item.bg, color: item.ink }}
                     >
-                      <span className="text-[11px] font-bold uppercase tracking-[0.1em] opacity-65">
+                      <span className="text-[12px] font-bold uppercase tracking-[0.1em] opacity-80">
                         {item.sub}
                       </span>
                       <span className="text-[20px] sm:text-[22px] font-extrabold leading-none tracking-[-0.025em]">

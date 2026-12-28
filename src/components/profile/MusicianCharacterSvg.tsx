@@ -93,7 +93,7 @@ export function MusicianAvatar({
   const initials = getInitials(activeName)
 
   const sizeMap = {
-    xs: 'w-7 h-7 text-[10px]',
+    xs: 'w-7 h-7 text-[11px]',
     sm: 'w-9 h-9 text-xs',
     md: 'w-12 h-12 text-sm',
     lg: 'w-16 h-16 text-lg',

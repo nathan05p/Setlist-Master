@@ -22,6 +22,7 @@ import {
   Moon,
   Sun,
 } from 'lucide-react'
+import { isKeyboardFocused } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 import { useClickStore } from '@/store/useClickStore'
 import {
@@ -48,10 +49,10 @@ interface ClickGeneratorModalProps {
 }
 
 const ACCENT_META: Record<AccentLevel, { label: string; height: string; activeColor: string; idleColor: string }> = {
-  3: { label: 'Puternic', height: 'h-16', activeColor: 'bg-[#E85A3C]', idleColor: 'bg-[#E85A3C]/75' },
-  2: { label: 'Mediu', height: 'h-11', activeColor: 'bg-[#F7CB15]', idleColor: 'bg-[#F7CB15]/80' },
-  1: { label: 'Slab', height: 'h-7', activeColor: 'bg-[#2E8FA8]', idleColor: 'bg-[#76BED0]/75' },
-  0: { label: 'Mut', height: 'h-2.5', activeColor: 'bg-[#878E88]/40', idleColor: 'bg-[#D8DAD3]' },
+  3: { label: 'Puternic', height: 'h-16', activeColor: 'bg-[#B84A39]', idleColor: 'bg-[#B84A39]/75' },
+  2: { label: 'Mediu', height: 'h-11', activeColor: 'bg-[#D9CCA8]', idleColor: 'bg-[#D9CCA8]/80' },
+  1: { label: 'Slab', height: 'h-7', activeColor: 'bg-[#354659]', idleColor: 'bg-[#8BA5BE]/75' },
+  0: { label: 'Mut', height: 'h-2.5', activeColor: 'bg-[#6C6961]/40', idleColor: 'bg-[#DFDDD5]' },
 }
 
 export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProps) {
@@ -148,6 +149,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
 
       if (e.code === 'Space') {
+        if (isKeyboardFocused(e.target)) return
         e.preventDefault()
         if (isPlaying && !isPaused) clickLiveScheduler.stop()
         else clickLiveScheduler.start(config)
@@ -215,11 +217,11 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
   }
 
   const cardCls = darkModal
-    ? 'bg-[#262823] border-[#3B3E36] text-[#F1F2EB]'
-    : 'bg-[#F4F3EE] border-[#D8DAD3] text-[#2F312E]'
+    ? 'bg-[#262823] border-[#3B3E36] text-[#F2F1EC]'
+    : 'bg-[#F5F4F0] border-[#DFDDD5] text-[#1A1A18]'
   const subInputCls = darkModal
-    ? 'bg-[#1C1D1A] border-[#3B3E36] text-[#F1F2EB]'
-    : 'bg-white border-[#D8DAD3] text-[#2F312E]'
+    ? 'bg-[#1C1D1A] border-[#3B3E36] text-[#F2F1EC]'
+    : 'bg-white border-[#DFDDD5] text-[#1A1A18]'
 
   return (
     <div
@@ -236,26 +238,26 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
         className={cn(
           'w-full max-w-5xl max-h-[92vh] rounded-[30px] border shadow-apple-card flex flex-col overflow-hidden animate-dock-pop transition-colors',
           darkModal
-            ? 'bg-[#1C1D1A] border-[#3B3E36] text-[#F1F2EB]'
-            : 'bg-[#FAF9F6] border-[#D8DAD3] text-[#2F312E]'
+            ? 'bg-[#1C1D1A] border-[#3B3E36] text-[#F2F1EC]'
+            : 'bg-[#FAF9F6] border-[#DFDDD5] text-[#1A1A18]'
         )}
       >
         {/* Modal Header */}
         <div
           className={cn(
             'px-5 sm:px-6 py-4 border-b flex items-center justify-between gap-3 flex-shrink-0',
-            darkModal ? 'bg-[#262823] border-[#3B3E36]' : 'bg-[#F4F3EE] border-[#D8DAD3]'
+            darkModal ? 'bg-[#262823] border-[#3B3E36]' : 'bg-[#F5F4F0] border-[#DFDDD5]'
           )}
         >
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] text-white flex items-center justify-center shadow-glow-accent">
+            <div className="w-10 h-10 rounded-2xl bg-[#1F1F1D] text-white flex items-center justify-center shadow-glow-accent">
               <Timer className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base sm:text-lg font-extrabold tracking-tight">
                 Generator de Click & Metronom
               </h2>
-              <p className="text-[11px] opacity-70">
+              <p className="text-[12px] opacity-70">
                 Lookahead Web Audio live + Export offline WAV (16/24-bit) & MP4/M4A
               </p>
             </div>
@@ -269,8 +271,8 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               className={cn(
                 'p-2.5 min-w-[44px] min-h-[44px] rounded-2xl border flex items-center justify-center transition-colors',
                 darkModal
-                  ? 'border-[#3B3E36] bg-[#1C1D1A] text-[#F7CB15]'
-                  : 'border-[#D8DAD3] bg-white text-[#4A4A48]'
+                  ? 'border-[#3B3E36] bg-[#1C1D1A] text-[#D9CCA8]'
+                  : 'border-[#DFDDD5] bg-white text-[#4A4944]'
               )}
             >
               {darkModal ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -296,13 +298,13 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
             {/* Tempo Control Card */}
             <div className={cn('p-4 rounded-2xl border space-y-3', cardCls)}>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider opacity-65">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider opacity-80">
                   Tempo (20 – 300 BPM)
                 </span>
                 <button
                   type="button"
                   onClick={handleTapTempo}
-                  className="min-h-[40px] px-4 rounded-xl bg-[#FEF7D6] hover:bg-[#F7CB15] text-[#6B5200] border border-[#F7CB15]/70 text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95"
+                  className="min-h-[40px] px-4 rounded-xl bg-[#F4EFDE] hover:bg-[#D9CCA8] text-[#5A4814] border border-[#D9CCA8]/70 text-xs font-extrabold flex items-center gap-1.5 transition-all active:scale-95"
                 >
                   <Hand className="w-4 h-4" /> Tap Tempo (T)
                 </button>
@@ -335,7 +337,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                       }}
                       className="w-24 text-center text-4xl font-mono font-extrabold bg-transparent outline-none"
                     />
-                    <span className="text-xs font-extrabold opacity-60">BPM</span>
+                    <span className="text-xs font-extrabold opacity-80">BPM</span>
                   </div>
                 </div>
 
@@ -352,13 +354,13 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 </button>
               </div>
 
-              <input
+              <input aria-label="Tempo"
                 type="range"
                 min={20}
                 max={300}
                 value={config.bpm}
                 onChange={(e) => updateConfig({ bpm: Number(e.target.value) })}
-                className="w-full accent-[#E85A3C] cursor-pointer h-2"
+                className="w-full accent-[#354659] cursor-pointer h-2"
               />
 
               {/* Accelerando / Ritardando Ramp */}
@@ -368,14 +370,15 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     type="checkbox"
                     checked={config.rampEnabled}
                     onChange={(e) => updateConfig({ rampEnabled: e.target.checked })}
-                    className="w-4 h-4 accent-[#E85A3C]"
+                    className="w-4 h-4 accent-[#354659]"
                   />
                   <span>Accelerando / Ritardando gradual</span>
                 </label>
                 {config.rampEnabled && (
                   <div className="flex items-center gap-2 text-xs font-bold">
-                    <span className="opacity-65">Până la:</span>
+                    <span className="opacity-80">Până la:</span>
                     <input
+                aria-label="Tempo final"
                       type="number"
                       min={20}
                       max={300}
@@ -385,7 +388,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                       }
                       className={cn('w-20 h-9 px-2 rounded-xl border font-mono text-center font-bold', subInputCls)}
                     />
-                    <span className="opacity-65">BPM</span>
+                    <span className="opacity-80">BPM</span>
                   </div>
                 )}
               </div>
@@ -394,7 +397,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
             {/* Time Signature & Subdivisions */}
             <div className={cn('p-4 rounded-2xl border space-y-3.5', cardCls)}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider opacity-65">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider opacity-80">
                   Măsură (Time Signature)
                 </span>
                 <div className="flex items-center gap-1.5 text-xs font-mono font-bold">
@@ -441,8 +444,8 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                       className={cn(
                         'min-h-[40px] px-3.5 rounded-xl font-mono text-xs font-extrabold transition-all active:scale-95',
                         isSel
-                          ? 'bg-[#2E8FA8] text-white shadow-xs'
-                          : cn('border hover:border-[#76BED0]', subInputCls)
+                          ? 'bg-[#354659] text-white shadow-xs'
+                          : cn('border hover:border-[#8BA5BE]', subInputCls)
                       )}
                     >
                       {ts.label}
@@ -454,7 +457,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               {/* Subdivisions + Swing */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-current/10">
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider opacity-65">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider opacity-80">
                     Subdiviziuni
                   </span>
                   <div className="grid grid-cols-4 gap-1">
@@ -473,7 +476,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                         className={cn(
                           'min-h-[38px] rounded-xl text-xs font-bold transition-all',
                           config.subdivision === s.v
-                            ? 'bg-[#566246] text-[#F1F2EB]'
+                            ? 'bg-[#3E463D] text-[#F2F1EC]'
                             : cn('border', subInputCls)
                         )}
                       >
@@ -484,18 +487,19 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex justify-between text-[10px] font-extrabold uppercase tracking-wider opacity-65">
+                  <div className="flex justify-between text-[11px] font-extrabold uppercase tracking-wider opacity-80">
                     <span>Swing</span>
                     <span className="font-mono">{Math.round(config.swing * 100)}%</span>
                   </div>
                   <input
+                aria-label="Swing"
                     type="range"
                     min={0}
                     max={75}
                     value={Math.round(config.swing * 100)}
                     disabled={config.subdivision !== 2 && config.subdivision !== 4}
                     onChange={(e) => updateConfig({ swing: Number(e.target.value) / 100 })}
-                    className="w-full accent-[#566246] disabled:opacity-35 cursor-pointer"
+                    className="w-full accent-[#3E463D] disabled:opacity-35 cursor-pointer"
                   />
                 </div>
               </div>
@@ -504,7 +508,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
             {/* Interactive Per-Beat Accent Editor */}
             <div className={cn('p-4 rounded-2xl border space-y-3', cardCls)}>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold uppercase tracking-wider opacity-65">
+                <span className="text-[12px] font-extrabold uppercase tracking-wider opacity-80">
                   Accente pe Timp (tap pentru a schimba)
                 </span>
                 <div className="flex flex-wrap gap-1">
@@ -515,7 +519,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                         Array.from({ length: config.numerator }, (_, i) => (i === 0 ? 3 : 1))
                       )
                     }
-                    className={cn('px-2 py-1 rounded-lg text-[10px] font-bold border', subInputCls)}
+                    className={cn('px-2 py-1 rounded-lg text-[11px] font-bold border', subInputCls)}
                   >
                     Doar 1
                   </button>
@@ -529,7 +533,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                           )
                         )
                       }
-                      className={cn('px-2 py-1 rounded-lg text-[10px] font-bold border', subInputCls)}
+                      className={cn('px-2 py-1 rounded-lg text-[11px] font-bold border', subInputCls)}
                     >
                       1 & 3
                     </button>
@@ -538,7 +542,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     <button
                       type="button"
                       onClick={() => applyAccentPreset([3, 1, 2, 1, 2, 1, 1])}
-                      className={cn('px-2 py-1 rounded-lg text-[10px] font-bold border', subInputCls)}
+                      className={cn('px-2 py-1 rounded-lg text-[11px] font-bold border', subInputCls)}
                     >
                       7/8: 2+2+3
                     </button>
@@ -566,7 +570,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                       className={cn(
                         'min-h-[84px] p-1.5 rounded-2xl border flex flex-col items-center justify-end gap-1.5 transition-all active:scale-95',
                         subInputCls,
-                        isCurrentBeat && 'ring-2 ring-[#E85A3C] scale-[1.03]'
+                        isCurrentBeat && 'ring-2 ring-[#354659] scale-[1.03]'
                       )}
                     >
                       <div
@@ -576,7 +580,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                           isCurrentBeat ? meta.activeColor : meta.idleColor
                         )}
                       />
-                      <span className="font-mono text-[10px] font-extrabold">{idx + 1}</span>
+                      <span className="font-mono text-[11px] font-extrabold">{idx + 1}</span>
                     </button>
                   )
                 })}
@@ -585,7 +589,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
 
             {/* Sound Voices (Accent vs Normal) */}
             <div className={cn('p-4 rounded-2xl border space-y-3', cardCls)}>
-              <span className="text-[11px] font-extrabold uppercase tracking-wider opacity-65 flex items-center gap-1.5">
+              <span className="text-[12px] font-extrabold uppercase tracking-wider opacity-80 flex items-center gap-1.5">
                 <Sliders className="w-3.5 h-3.5" /> Sunete Sintetizate (Accent & Timp Normal)
               </span>
 
@@ -593,8 +597,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 {/* Accent Voice */}
                 <div className={cn('p-3 rounded-xl border space-y-2', subInputCls)}>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#E85A3C]">Timp Accentuat</span>
+                    <span className="text-xs font-extrabold text-[#A33E2F]">Timp Accentuat</span>
                     <select
+                aria-label="Sunetul timpului accentuat"
                       value={config.accentVoice.sound}
                       onChange={(e) => {
                         const next = { ...config.accentVoice, sound: e.target.value as any }
@@ -611,11 +616,12 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] opacity-65 font-bold">
+                    <div className="flex justify-between text-[11px] opacity-80 font-bold">
                       <span>Înălțime (Pitch)</span>
                       <span className="font-mono">{Math.round(config.accentVoice.pitch * 100)}%</span>
                     </div>
                     <input
+                aria-label="Înălțimea timpului accentuat"
                       type="range"
                       min={50}
                       max={200}
@@ -625,7 +631,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                           accentVoice: { ...config.accentVoice, pitch: Number(e.target.value) / 100 },
                         })
                       }
-                      className="w-full accent-[#E85A3C]"
+                      className="w-full accent-[#354659]"
                     />
                   </div>
                 </div>
@@ -633,8 +639,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 {/* Normal Voice */}
                 <div className={cn('p-3 rounded-xl border space-y-2', subInputCls)}>
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#2E8FA8]">Timp Normal</span>
+                    <span className="text-xs font-extrabold text-[#354659]">Timp Normal</span>
                     <select
+                aria-label="Sunetul timpului normal"
                       value={config.normalVoice.sound}
                       onChange={(e) => {
                         const next = { ...config.normalVoice, sound: e.target.value as any }
@@ -651,11 +658,12 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     </select>
                   </div>
                   <div className="space-y-1">
-                    <div className="flex justify-between text-[10px] opacity-65 font-bold">
+                    <div className="flex justify-between text-[11px] opacity-80 font-bold">
                       <span>Înălțime (Pitch)</span>
                       <span className="font-mono">{Math.round(config.normalVoice.pitch * 100)}%</span>
                     </div>
                     <input
+                aria-label="Înălțimea timpului normal"
                       type="range"
                       min={50}
                       max={200}
@@ -665,7 +673,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                           normalVoice: { ...config.normalVoice, pitch: Number(e.target.value) / 100 },
                         })
                       }
-                      className="w-full accent-[#2E8FA8]"
+                      className="w-full accent-[#354659]"
                     />
                   </div>
                 </div>
@@ -689,7 +697,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     className={cn(
                       'min-h-[38px] rounded-xl text-xs font-bold transition-all',
                       config.lengthMode === lm.id
-                        ? 'bg-[#2F312E] text-[#FAF9F6]'
+                        ? 'bg-[#1F1F1D] text-[#FAF9F6]'
                         : cn('border', subInputCls)
                     )}
                   >
@@ -701,8 +709,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               <div className="grid grid-cols-3 gap-2.5">
                 {config.lengthMode === 'bars' && (
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold opacity-65 uppercase">Măsuri</label>
+                    <label className="text-[11px] font-bold opacity-80 uppercase">Măsuri</label>
                     <input
+                aria-label="Număr de măsuri"
                       type="number"
                       min={1}
                       max={999}
@@ -714,8 +723,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 )}
                 {config.lengthMode === 'seconds' && (
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold opacity-65 uppercase">Secunde</label>
+                    <label className="text-[11px] font-bold opacity-80 uppercase">Secunde</label>
                     <input
+                aria-label="Durata în secunde"
                       type="number"
                       min={2}
                       max={1800}
@@ -728,8 +738,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                   </div>
                 )}
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold opacity-65 uppercase">Count-in (măs.)</label>
+                  <label className="text-[11px] font-bold opacity-80 uppercase">Count-in (măs.)</label>
                   <select
+                aria-label="Măsuri de numărătoare"
                     value={config.countInBars}
                     onChange={(e) => updateConfig({ countInBars: Number(e.target.value) })}
                     className={cn('w-full h-10 px-2.5 rounded-xl border font-mono font-bold text-xs', subInputCls)}
@@ -742,8 +753,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold opacity-65 uppercase">Pauză final (s)</label>
+                  <label className="text-[11px] font-bold opacity-80 uppercase">Pauză final (s)</label>
                   <input
+                aria-label="Pauză la final, în secunde"
                     type="number"
                     min={0}
                     max={10}
@@ -760,7 +772,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               {/* Saved Presets */}
               <div className="pt-2.5 border-t border-current/10 space-y-2">
                 <div className="flex gap-2">
-                  <input
+                  <input aria-label="Salvează setarea ca preset"
                     type="text"
                     value={presetName}
                     onChange={(e) => setPresetName(e.target.value)}
@@ -774,7 +786,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                       savePreset(presetName)
                       setPresetName('')
                     }}
-                    className="px-3 h-9 rounded-xl bg-[#566246] hover:bg-[#465138] disabled:opacity-40 text-[#F1F2EB] text-xs font-bold flex items-center gap-1"
+                    className="px-3 h-9 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] disabled:opacity-40 text-[#F2F1EC] text-xs font-bold flex items-center gap-1"
                   >
                     <Bookmark className="w-3.5 h-3.5" /> Salvează
                   </button>
@@ -785,17 +797,18 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                       <div
                         key={p.id}
                         className={cn(
-                          'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-xl border text-[11px] font-bold',
+                          'inline-flex items-center gap-1.5 pl-2.5 pr-1 py-1 rounded-xl border text-[12px] font-bold',
                           subInputCls
                         )}
                       >
-                        <button type="button" onClick={() => loadPreset(p.id)} className="hover:text-[#E85A3C]">
+                        <button type="button" onClick={() => loadPreset(p.id)} className="hover:text-[#A33E2F]">
                           {p.name}
                         </button>
                         <button
+                aria-label={`Șterge presetarea ${p.name}`}
                           type="button"
                           onClick={() => deletePreset(p.id)}
-                          className="p-0.5 opacity-50 hover:opacity-100 hover:text-[#E85A3C]"
+                          className="p-0.5 opacity-50 hover:opacity-100 hover:text-[#A33E2F]"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -817,10 +830,10 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     className={cn(
                       'w-2.5 h-2.5 rounded-full',
                       isPlaying && !isPaused
-                        ? 'bg-[#E85A3C] animate-pulse'
+                        ? 'bg-[#B84A39] animate-pulse'
                         : isPaused
-                        ? 'bg-[#F7CB15]'
-                        : 'bg-[#A4C2A5]'
+                        ? 'bg-[#D9CCA8]'
+                        : 'bg-[#9BB099]'
                     )}
                   />
                   {isPlaying && !isPaused
@@ -831,7 +844,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     ? 'Pauză'
                     : 'Oprit'}
                 </span>
-                <span className="font-mono text-[#2E8FA8]">
+                <span className="font-mono text-[#354659]">
                   {activeBeat?.bpm ?? config.bpm} BPM • {config.numerator}/{config.denominator}
                 </span>
               </div>
@@ -848,11 +861,11 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                         'w-9 h-9 rounded-full flex items-center justify-center font-mono text-xs font-extrabold border-2 transition-all duration-75',
                         isHit
                           ? activeBeat?.isCountIn
-                            ? 'bg-[#F7CB15] border-[#D4A20A] text-[#2F312E] scale-125 shadow-lg'
+                            ? 'bg-[#D9CCA8] border-[#8E7334] text-[#1A1A18] scale-125 shadow-lg'
                             : accentLvl === 3
-                            ? 'bg-[#E85A3C] border-[#E85A3C] text-white scale-125 shadow-glow-accent'
-                            : 'bg-[#2E8FA8] border-[#2E8FA8] text-white scale-115 shadow-md'
-                          : cn('opacity-45', subInputCls)
+                            ? 'bg-[#B84A39] border-[#354659] text-white scale-125 shadow-glow-accent'
+                            : 'bg-[#354659] border-[#354659] text-white scale-115 shadow-md'
+                          : cn('opacity-80', subInputCls)
                       )}
                     >
                       {i + 1}
@@ -872,8 +885,8 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                   className={cn(
                     'flex-1 min-h-[56px] rounded-2xl font-extrabold text-base flex items-center justify-center gap-2.5 transition-all active:scale-[0.98] shadow-glow-accent',
                     isPlaying && !isPaused
-                      ? 'bg-[#F7CB15] hover:bg-[#E5B20D] text-[#2F312E]'
-                      : 'bg-gradient-to-r from-[#F55D3E] to-[#E24B2C] hover:from-[#F76A4E] hover:to-[#E85A3C] text-white'
+                      ? 'bg-[#D9CCA8] hover:bg-[#C9B98C] text-[#1A1A18]'
+                      : 'bg-[#1F1F1D] hover:bg-[#354659] text-white'
                   )}
                 >
                   {isPlaying && !isPaused ? (
@@ -892,7 +905,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                     type="button"
                     onClick={() => clickLiveScheduler.stop()}
                     aria-label="Oprește"
-                    className="min-w-[56px] min-h-[56px] rounded-2xl bg-[#2F312E] hover:bg-[#4A4A48] text-[#FAF9F6] flex items-center justify-center transition-all active:scale-95"
+                    className="min-w-[56px] min-h-[56px] rounded-2xl bg-[#1F1F1D] hover:bg-[#4A4944] text-[#FAF9F6] flex items-center justify-center transition-all active:scale-95"
                   >
                     <Square className="w-5 h-5 fill-current" />
                   </button>
@@ -905,24 +918,25 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                   type="button"
                   onClick={() => updateConfig({ muted: !config.muted })}
                   aria-label={config.muted ? 'Activează sunetul' : 'Mut'}
-                  className={cn('p-2.5 rounded-xl border', subInputCls, config.muted && 'text-[#E85A3C]')}
+                  className={cn('p-2.5 rounded-xl border', subInputCls, config.muted && 'text-[#A33E2F]')}
                 >
                   {config.muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                 </button>
                 <input
+                aria-label="Volum general"
                   type="range"
                   min={0}
                   max={100}
                   value={Math.round(config.masterVolume * 100)}
                   onChange={(e) => updateConfig({ masterVolume: Number(e.target.value) / 100, muted: false })}
-                  className="flex-1 accent-[#566246] cursor-pointer"
+                  className="flex-1 accent-[#3E463D] cursor-pointer"
                 />
                 <span className="font-mono text-xs font-bold w-10 text-right">
                   {config.muted ? '0%' : `${Math.round(config.masterVolume * 100)}%`}
                 </span>
               </div>
 
-              <p className="text-[10px] opacity-55 font-semibold">
+              <p className="text-[11px] opacity-80 font-semibold">
                 Scurtături: <kbd className="px-1 py-0.5 rounded bg-current/10 font-mono">Spațiu</kbd> Play/Stop •{' '}
                 <kbd className="px-1 py-0.5 rounded bg-current/10 font-mono">↑/↓</kbd> BPM •{' '}
                 <kbd className="px-1 py-0.5 rounded bg-current/10 font-mono">T</kbd> Tap
@@ -933,9 +947,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
             <div className={cn('p-5 rounded-3xl border space-y-4 flex-1 flex flex-col', cardCls)}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                  <Download className="w-4 h-4 text-[#2E8FA8]" /> Export Offline (DAW-ready)
+                  <Download className="w-4 h-4 text-[#354659]" /> Export Offline (DAW-ready)
                 </span>
-                <span className="font-mono text-[11px] font-bold text-[#566246]">
+                <span className="font-mono text-[12px] font-bold text-[#4A4944]">
                   ~{formatFileSize(exportEstimate.estimatedBytes)}
                 </span>
               </div>
@@ -954,7 +968,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                         'min-h-[42px] rounded-xl text-xs font-extrabold border transition-all',
                         disabled && 'opacity-40 cursor-not-allowed',
                         exportOpts.format === fmt
-                          ? 'bg-[#2E8FA8] border-[#2E8FA8] text-white shadow-xs'
+                          ? 'bg-[#354659] border-[#354659] text-white shadow-xs'
                           : subInputCls
                       )}
                     >
@@ -965,7 +979,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               </div>
 
               {mp4Supported === false && (
-                <p className="text-[11px] text-[#9B7A07] bg-[#FEF7D6] px-3 py-2 rounded-xl font-medium">
+                <p className="text-[12px] text-[#6E5A28] bg-[#F4EFDE] px-3 py-2 rounded-xl font-medium">
                   Browserul curent nu suportă WebCodecs AAC pentru MP4 — folosește WAV (calitate studio necomprimată).
                 </p>
               )}
@@ -973,8 +987,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               {/* Sample Rate / Bit Depth / Channels */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold opacity-65">Sample Rate</label>
+                  <label className="text-[11px] font-bold opacity-80">Sample Rate</label>
                   <select
+                aria-label="Rata de eșantionare"
                     value={exportOpts.sampleRate}
                     onChange={(e) =>
                       setExportOpts((o) => ({ ...o, sampleRate: Number(e.target.value) as 44100 | 48000 }))
@@ -988,8 +1003,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
 
                 {exportOpts.format === 'wav' && (
                   <div className="space-y-1">
-                    <label className="text-[10px] font-bold opacity-65">Bit Depth</label>
+                    <label className="text-[11px] font-bold opacity-80">Bit Depth</label>
                     <select
+                aria-label="Adâncimea de biți"
                       value={exportOpts.bitDepth}
                       onChange={(e) =>
                         setExportOpts((o) => ({ ...o, bitDepth: Number(e.target.value) as 16 | 24 }))
@@ -1003,8 +1019,9 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 )}
 
                 <div className="space-y-1">
-                  <label className="text-[10px] font-bold opacity-65">Canale</label>
+                  <label className="text-[11px] font-bold opacity-80">Canale</label>
                   <select
+                aria-label="Canale"
                     value={exportOpts.channels}
                     onChange={(e) =>
                       setExportOpts((o) => ({ ...o, channels: Number(e.target.value) as 1 | 2 }))
@@ -1018,13 +1035,13 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               </div>
 
               {/* Estimated summary */}
-              <div className={cn('px-3 py-2 rounded-xl border text-[11px] flex items-center justify-between', subInputCls)}>
+              <div className={cn('px-3 py-2 rounded-xl border text-[12px] flex items-center justify-between', subInputCls)}>
                 <span className="font-mono truncate max-w-[65%] font-bold">{exportEstimate.filename}</span>
                 <span className="font-mono opacity-75">{formatDuration(exportEstimate.durationSeconds)}</span>
               </div>
 
               {config.lengthMode === 'infinite' && (
-                <p className="text-[10px] opacity-65">
+                <p className="text-[11px] opacity-80">
                   Modul Infinit exportă implicit 32 de măsuri (alege „Măsuri” sau „Durată” pentru lungime exactă).
                 </p>
               )}
@@ -1034,21 +1051,21 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="flex items-center gap-1.5">
-                      <Loader2 className="w-4 h-4 animate-spin text-[#E85A3C]" />
+                      <Loader2 className="w-4 h-4 animate-spin text-[#A33E2F]" />
                       Se generează offline...
                     </span>
                     <span className="font-mono">{exportProgress}%</span>
                   </div>
                   <div className="w-full h-2.5 rounded-full bg-current/10 overflow-hidden">
                     <div
-                      className="h-full bg-[#E85A3C] transition-all duration-150"
+                      className="h-full bg-[#B84A39] transition-all duration-150"
                       style={{ width: `${exportProgress}%` }}
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleCancelExport}
-                    className="w-full py-2 rounded-xl text-xs font-bold text-[#E85A3C] hover:bg-[#FDECE8] transition-colors"
+                    className="w-full py-2 rounded-xl text-xs font-bold text-[#A33E2F] hover:bg-[#F7E9E5] transition-colors"
                   >
                     Anulează
                   </button>
@@ -1058,7 +1075,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
                   type="button"
                   disabled={exportEstimate.exceedsLimit}
                   onClick={handleGenerateExport}
-                  className="w-full min-h-[46px] rounded-2xl bg-[#566246] hover:bg-[#465138] disabled:opacity-40 text-[#F1F2EB] font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
+                  className="w-full min-h-[46px] rounded-2xl bg-[#1F1F1D] hover:bg-[#354659] disabled:opacity-40 text-[#F2F1EC] font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-[0.98]"
                 >
                   <Download className="w-4 h-4" />
                   Generează Fișierul Audio
@@ -1066,7 +1083,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               )}
 
               {exportError && (
-                <div className="flex items-center gap-2 p-3 rounded-xl bg-[#FDECE8] text-[#B93822] text-xs font-semibold">
+                <div className="flex items-center gap-2 p-3 rounded-xl bg-[#F7E9E5] text-[#8A3226] text-xs font-semibold">
                   <AlertCircle className="w-4 h-4 flex-shrink-0" />
                   <span>{exportError}</span>
                 </div>
@@ -1075,17 +1092,17 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
               {/* Preview Player + Download Button */}
               {exportResult && (
                 <div className={cn('p-3 rounded-2xl border space-y-2.5 mt-auto', subInputCls)}>
-                  <div className="flex items-center justify-between text-xs font-bold text-[#566246]">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#4A4944]">
                     <span className="flex items-center gap-1.5">
                       <CheckCircle2 className="w-4 h-4" /> Gata de descărcare!
                     </span>
-                    <span className="font-mono text-[11px]">{formatFileSize(exportResult.sizeBytes)}</span>
+                    <span className="font-mono text-[12px]">{formatFileSize(exportResult.sizeBytes)}</span>
                   </div>
                   <audio controls src={exportResult.url} className="w-full h-9" />
                   <button
                     type="button"
                     onClick={() => triggerAudioDownload(exportResult)}
-                    className="w-full min-h-[44px] rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-95"
+                    className="w-full min-h-[44px] rounded-xl bg-[#354659] hover:bg-[#28384A] text-white font-extrabold text-xs flex items-center justify-center gap-2 transition-all active:scale-95"
                   >
                     <Download className="w-4 h-4" /> Descarcă {exportResult.filename}
                   </button>

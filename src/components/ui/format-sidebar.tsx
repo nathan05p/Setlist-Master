@@ -85,7 +85,7 @@ export function FormatSidebar() {
       default:
         return {
           icon: <Layers className="w-3.5 h-3.5" />,
-          badge: 'bg-[#ECECE4] text-[#4A4A48]',
+          badge: 'bg-[#ECE9E2] text-[#4A4944]',
           label: 'Element',
         }
     }
@@ -147,14 +147,14 @@ export function FormatSidebar() {
             className={cn(
               'flex items-center justify-center gap-1.5 py-1.5 text-xs font-bold rounded-xl transition-all duration-200',
               activeTab === 'straturi'
-                ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                : 'text-[#747A74] hover:text-[#2F312E]'
+                ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                : 'text-[#6C6961] hover:text-[#1A1A18]'
             )}
           >
-            <Layers className="w-3.5 h-3.5 text-[#566246]" />
+            <Layers className="w-3.5 h-3.5 text-[#4A4944]" />
             <span>Straturi</span>
             {boardLayers.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full bg-[#DDE7DD] text-[#566246] text-[10px] font-extrabold">
+              <span className="px-1.5 py-0.2 rounded-full bg-[#E3E7E2] text-[#4A4944] text-[11px] font-extrabold">
                 {boardLayers.length}
               </span>
             )}
@@ -169,16 +169,16 @@ export function FormatSidebar() {
         ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#566246]">
+              <span className="text-[12px] font-extrabold uppercase tracking-wider text-[#4A4944]">
                 Elemente pe Tablă ({boardLayers.length})
               </span>
             </div>
 
             {boardLayers.length === 0 ? (
-              <div className="p-5 rounded-2xl bg-[#FAF9F6] border border-[#D8DAD3] text-center space-y-2">
+              <div className="p-5 rounded-2xl bg-[#FAF9F6] border border-[#DFDDD5] text-center space-y-2">
                 <Layers className="w-7 h-7 text-[#A4A8A0] mx-auto" />
-                <p className="text-xs font-bold text-[#2F312E]">Niciun strat încă</p>
-                <p className="text-[11px] text-[#747A74] leading-relaxed">
+                <p className="text-xs font-bold text-[#1A1A18]">Niciun strat încă</p>
+                <p className="text-[12px] text-[#6C6961] leading-relaxed">
                   Adaugă versuri, acorduri sau notițe pe tablă, iar aici le poți organiza, bloca sau reordona.
                 </p>
               </div>
@@ -190,18 +190,22 @@ export function FormatSidebar() {
                   return (
                     <div
                       key={layer.id}
-                      onClick={() => {
-                        setCurrentTool('pointer')
-                        selectLayers([layer.id])
-                      }}
                       className={cn(
-                        'group flex items-center justify-between gap-2 p-2 rounded-xl border transition-all cursor-pointer',
+                        'group relative flex items-center justify-between gap-2 p-2 rounded-xl border transition-colors',
                         isSelected
-                          ? 'bg-[#FFF3F0] border-[#E85A3C] shadow-xs'
-                          : 'bg-[#FAF9F6] border-[#D8DAD3] hover:border-[#A4C2A5] hover:bg-white'
+                          ? 'bg-[#EFF1F4] border-[#354659] shadow-xs'
+                          : 'bg-[#FAF9F6] border-[#DFDDD5] hover:border-[#9BB099] hover:bg-white'
                       )}
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <button
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => {
+                          setCurrentTool('pointer')
+                          selectLayers([layer.id])
+                        }}
+                        className="flex flex-1 items-center gap-2 min-w-0 text-left after:absolute after:inset-0 after:rounded-xl"
+                      >
                         <span
                           className={cn(
                             'w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0',
@@ -210,19 +214,19 @@ export function FormatSidebar() {
                         >
                           {meta.icon}
                         </span>
-                        <span className="text-xs font-semibold text-[#2F312E] truncate">
+                        <span className="text-xs font-semibold text-[#1A1A18] truncate">
                           {meta.label}
                         </span>
-                      </div>
+                      </button>
 
-                      <div className="flex items-center gap-0.5 flex-shrink-0">
+                      <div className="z-10 flex items-center gap-0.5 flex-shrink-0">
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
                             reorderLayer(layer.id, 'up')
                           }}
-                          className="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[#ECECE4] text-[#747A74] hover:text-[#2F312E] transition-all"
+                          className="p-1 rounded-lg [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] transition-all"
                           title="Ridică stratul"
                         >
                           <ArrowUp className="w-3 h-3" />
@@ -233,7 +237,7 @@ export function FormatSidebar() {
                             e.stopPropagation()
                             reorderLayer(layer.id, 'down')
                           }}
-                          className="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[#ECECE4] text-[#747A74] hover:text-[#2F312E] transition-all"
+                          className="p-1 rounded-lg [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] transition-all"
                           title="Coboară stratul"
                         >
                           <ArrowDown className="w-3 h-3" />
@@ -244,7 +248,7 @@ export function FormatSidebar() {
                             e.stopPropagation()
                             duplicateLayers([layer.id])
                           }}
-                          className="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[#ECECE4] text-[#747A74] hover:text-[#2F312E] transition-all"
+                          className="p-1 rounded-lg [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] transition-all"
                           title="Duplică"
                         >
                           <Copy className="w-3 h-3" />
@@ -258,8 +262,8 @@ export function FormatSidebar() {
                           className={cn(
                             'p-1 rounded-lg transition-all',
                             layer.is_locked
-                              ? 'text-[#9B7A07] bg-[#FEF6CE] opacity-100'
-                              : 'opacity-0 group-hover:opacity-100 hover:bg-[#ECECE4] text-[#747A74]'
+                              ? 'text-[#6E5A28] bg-[#F4EFDE] opacity-100'
+                              : '[@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:bg-[#ECE9E2] text-[#6C6961]'
                           )}
                           title={layer.is_locked ? 'Deblochează' : 'Blochează'}
                         >
@@ -275,7 +279,7 @@ export function FormatSidebar() {
                             e.stopPropagation()
                             removeLayer(layer.id)
                           }}
-                          className="p-1 rounded-lg opacity-0 group-hover:opacity-100 hover:bg-[#FDECE8] text-[#878E88] hover:text-[#E85A3C] transition-all"
+                          className="p-1 rounded-lg [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 focus-within:opacity-100 hover:bg-[#F7E9E5] text-[#6C6961] hover:text-[#A33E2F] transition-all"
                           title="Șterge"
                         >
                           <Trash2 className="w-3 h-3" />

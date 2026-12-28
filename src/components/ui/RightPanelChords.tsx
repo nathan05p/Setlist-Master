@@ -49,7 +49,7 @@ function CollapsibleSection({
   const [isOpen, setIsOpen] = useState(defaultOpen)
 
   return (
-    <div className="border-b border-[#D8DAD3]/80 last:border-0">
+    <div className="border-b border-[#DFDDD5]/80 last:border-0">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -61,13 +61,13 @@ function CollapsibleSection({
               {icon}
             </span>
           )}
-          <span className="text-[11px] text-[#5C5A54] font-extrabold uppercase tracking-wider group-hover:text-[#1A1A18] transition-colors truncate">
+          <span className="text-[12px] text-[#5C5A54] font-extrabold uppercase tracking-wider group-hover:text-[#1A1A18] transition-colors truncate">
             {title}
           </span>
         </div>
         <ChevronRight
           className={cn(
-            'w-3.5 h-3.5 text-[#85827A] transition-transform duration-200 flex-shrink-0',
+            'w-3.5 h-3.5 text-[#6C6961] transition-transform duration-200 flex-shrink-0',
             isOpen && 'rotate-90 text-[#1F1F1D]'
           )}
         />
@@ -101,6 +101,7 @@ function AddDraggableButton({ category }: { category: string }) {
     return (
       <div className="col-span-full w-full">
         <input
+                aria-label="Editează valoarea"
           autoFocus
           type="text"
           value={value}
@@ -121,7 +122,7 @@ function AddDraggableButton({ category }: { category: string }) {
     <button
       type="button"
       onClick={() => setIsEditing(true)}
-      className="bg-[#FAF9F6] border border-dashed border-[#C5C2B8] rounded-xl px-2.5 py-1.5 flex items-center justify-center text-[#85827A] hover:border-[#1F1F1D] hover:text-[#1F1F1D] hover:bg-[#F3F1EB] cursor-pointer transition-all"
+      className="bg-[#FAF9F6] border border-dashed border-[#C5C2B8] rounded-xl px-2.5 py-1.5 flex items-center justify-center text-[#6C6961] hover:border-[#1F1F1D] hover:text-[#1F1F1D] hover:bg-[#F3F1EB] cursor-pointer transition-all"
       title="Adaugă element personalizat"
     >
       <Plus className="w-3.5 h-3.5" />
@@ -206,7 +207,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
               </span>
               Progresie Rapidă de Acorduri
             </DialogTitle>
-            <p className="text-xs text-[#747A74] mt-1">
+            <p className="text-xs text-[#6C6961] mt-1">
               Scrie acordurile despărțite prin spațiu sau virgulă. Se grupează automat ca să le muți ușor împreună!
             </p>
           </DialogHeader>
@@ -218,24 +219,24 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
                   key={ex.label}
                   type="button"
                   onClick={() => setText(ex.chords)}
-                  className="px-2.5 py-1 rounded-xl bg-[#ECECE4] hover:bg-[#E6F3F7] hover:text-[#23748A] text-[11px] font-bold text-[#4A4A48] transition-colors"
+                  className="px-2.5 py-1 rounded-xl bg-[#ECE9E2] hover:bg-[#EFF1F4] hover:text-[#354659] text-[12px] font-bold text-[#4A4944] transition-colors"
                 >
                   {ex.label}
                 </button>
               ))}
             </div>
 
-            <textarea
+            <textarea aria-label="Ex: Am F C G"
               autoFocus
               value={text}
               onChange={(e) => setText(e.target.value)}
-              className="w-full h-28 p-4 bg-[#F4F3EE] rounded-2xl border border-[#D8DAD3] text-[#2F312E] outline-none focus:bg-white focus:border-[#2E8FA8] focus:ring-4 focus:ring-[#76BED0]/20 resize-none font-mono font-bold text-lg tracking-wide placeholder:text-[#878E88] transition-all"
+              className="w-full h-28 p-4 bg-[#F5F4F0] rounded-2xl border border-[#DFDDD5] text-[#1A1A18] outline-none focus:bg-white focus:border-[#354659] focus:ring-4 focus:ring-[#8BA5BE]/20 resize-none font-mono font-bold text-lg tracking-wide placeholder:text-[#6C6961] transition-all"
               placeholder="Ex: Am F C G..."
             />
           </div>
 
-          <DialogFooter className="mx-0 mb-0 px-0 pb-0 pt-3 bg-transparent border-t border-[#D8DAD3] flex sm:justify-between gap-2">
-            <DialogClose render={<Button variant="ghost" className="rounded-xl text-xs font-semibold text-[#747A74]" />}>
+          <DialogFooter className="mx-0 mb-0 px-0 pb-0 pt-3 bg-transparent border-t border-[#DFDDD5] flex sm:justify-between gap-2">
+            <DialogClose render={<Button variant="ghost" className="rounded-xl text-xs font-semibold text-[#6C6961]" />}>
               Anulare
             </DialogClose>
             <div className="flex gap-2">
@@ -243,7 +244,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
                 variant="outline"
                 onClick={handlePlaceWithClick}
                 disabled={parseList().length === 0}
-                className="rounded-xl text-xs font-bold border-[#D8DAD3] bg-white"
+                className="rounded-xl text-xs font-bold border-[#DFDDD5] bg-white"
               >
                 Plasează cu click
               </Button>
@@ -381,22 +382,23 @@ export function RightPanelChords() {
         iconColor="bg-[#E2DFD7] text-[#1F1F1D]"
         defaultOpen={true}
       >
-        <div className="space-y-3.5 bg-[#FAF9F6] rounded-2xl p-3 border border-[#D8DAD3]">
+        <div className="space-y-3.5 bg-[#FAF9F6] rounded-2xl p-3 border border-[#DFDDD5]">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] text-[#747A74] font-bold uppercase tracking-wider">
+              <label className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider">
                 Tonalitate Originală
               </label>
               {transpose_steps !== 0 && (
-                <span className="px-1.5 py-0.5 rounded-md bg-[#E6F3F7] text-[#23748A] font-mono text-[10px] font-bold">
+                <span className="px-1.5 py-0.5 rounded-md bg-[#EFF1F4] text-[#354659] font-mono text-[11px] font-bold">
                   {originalKey} → {transposedKeyLabel}
                 </span>
               )}
             </div>
             <select
+                aria-label="Tonalitate originală"
               value={originalKey}
               onChange={(e) => handleKeyChange(e.target.value)}
-              className="w-full bg-[#F4F3EE] border border-[#D8DAD3] text-xs font-bold font-mono text-[#2F312E] rounded-xl px-3 py-2 focus:border-[#2E8FA8] focus:bg-white outline-none transition-colors cursor-pointer"
+              className="w-full bg-[#F5F4F0] border border-[#DFDDD5] text-xs font-bold font-mono text-[#1A1A18] rounded-xl px-3 py-2 focus:border-[#354659] focus:bg-white outline-none transition-colors cursor-pointer"
             >
               {keys.map((k) => (
                 <option key={k} value={k}>
@@ -408,14 +410,14 @@ export function RightPanelChords() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[10px] text-[#747A74] font-bold uppercase tracking-wider">
+              <label className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider">
                 Transpunere (Semitonuri)
               </label>
               {transpose_steps !== 0 && (
                 <button
                   type="button"
                   onClick={() => handleTranspose(0)}
-                  className="flex items-center gap-1 text-[10px] font-bold text-[#878E88] hover:text-[#E85A3C] transition-colors"
+                  className="flex items-center gap-1 text-[11px] font-bold text-[#6C6961] hover:text-[#A33E2F] transition-colors"
                 >
                   <RotateCcw className="w-2.5 h-2.5" /> Reset
                 </button>
@@ -423,19 +425,21 @@ export function RightPanelChords() {
             </div>
             <div className="flex items-center gap-1.5">
               <button
+                aria-label="Coboară cu un semiton"
                 type="button"
                 onClick={() => handleTranspose(transpose_steps - 1)}
-                className="bg-[#F4F3EE] border border-[#D8DAD3] p-2 rounded-xl hover:bg-[#E6F3F7] hover:border-[#76BED0] hover:text-[#2E8FA8] text-[#2F312E] transition-all active:scale-95"
+                className="bg-[#F5F4F0] border border-[#DFDDD5] p-2 rounded-xl hover:bg-[#EFF1F4] hover:border-[#8BA5BE] hover:text-[#354659] text-[#1A1A18] transition-all active:scale-95"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
-              <div className="flex-1 text-center font-mono font-extrabold text-sm text-[#2F312E] py-1.5 bg-[#F4F3EE] rounded-xl border border-[#D8DAD3]/80">
+              <div className="flex-1 text-center font-mono font-extrabold text-sm text-[#1A1A18] py-1.5 bg-[#F5F4F0] rounded-xl border border-[#DFDDD5]/80">
                 {transpose_steps > 0 ? `+${transpose_steps}` : transpose_steps}
               </div>
               <button
+                aria-label="Urcă cu un semiton"
                 type="button"
                 onClick={() => handleTranspose(transpose_steps + 1)}
-                className="bg-[#F4F3EE] border border-[#D8DAD3] p-2 rounded-xl hover:bg-[#E6F3F7] hover:border-[#76BED0] hover:text-[#2E8FA8] text-[#2F312E] transition-all active:scale-95"
+                className="bg-[#F5F4F0] border border-[#DFDDD5] p-2 rounded-xl hover:bg-[#EFF1F4] hover:border-[#8BA5BE] hover:text-[#354659] text-[#1A1A18] transition-all active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
@@ -443,10 +447,10 @@ export function RightPanelChords() {
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-[10px] text-[#747A74] font-bold uppercase tracking-wider">
+            <label className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider">
               Afișaj Canvas
             </label>
-            <div className="grid grid-cols-3 bg-[#ECECE4] rounded-xl border border-[#D8DAD3] p-0.5 gap-0.5">
+            <div className="grid grid-cols-3 bg-[#ECE9E2] rounded-xl border border-[#DFDDD5] p-0.5 gap-0.5">
               {(
                 [
                   { id: 'letters', label: 'Litere' },
@@ -459,10 +463,10 @@ export function RightPanelChords() {
                   type="button"
                   onClick={() => handleFormatChange(fmt.id)}
                   className={cn(
-                    'py-1.5 text-[10px] font-bold rounded-lg transition-all',
+                    'py-1.5 text-[11px] font-bold rounded-lg transition-all',
                     display_format === fmt.id
-                      ? 'bg-[#FAF9F6] text-[#2E8FA8] shadow-xs'
-                      : 'text-[#747A74] hover:text-[#2F312E]'
+                      ? 'bg-[#FAF9F6] text-[#354659] shadow-xs'
+                      : 'text-[#6C6961] hover:text-[#1A1A18]'
                   )}
                 >
                   {fmt.label}
@@ -478,10 +482,10 @@ export function RightPanelChords() {
       <CollapsibleSection
         title={`Paletă Inteligentă (${transposedKeyLabel})`}
         icon={<Sparkles className="w-3 h-3" />}
-        iconColor="bg-[#E6F3F7] text-[#2E8FA8]"
+        iconColor="bg-[#EFF1F4] text-[#354659]"
         defaultOpen={true}
       >
-        <p className="text-[10px] text-[#878E88] leading-snug">
+        <p className="text-[11px] text-[#6C6961] leading-snug">
           Click pentru adăugare rapidă sau trage direct pe tablă.
         </p>
         <div className="grid grid-cols-3 gap-1.5">
@@ -492,7 +496,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(chord, 'chord')}
               onDragStart={(e) => handleDragStart(e, chord, 'chord')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl py-2.5 flex items-center justify-center font-mono font-bold text-xs text-[#2E8FA8] cursor-grab active:cursor-grabbing hover:bg-[#2E8FA8] hover:text-white hover:border-[#2E8FA8] hover:-translate-y-0.5 transition-all shadow-xs"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl py-2.5 flex items-center justify-center font-mono font-bold text-xs text-[#354659] cursor-grab active:cursor-grabbing hover:bg-[#354659] hover:text-white hover:border-[#354659] hover:-translate-y-0.5 transition-all shadow-xs"
             >
               {chord}
             </button>
@@ -505,7 +509,7 @@ export function RightPanelChords() {
         <CollapsibleSection
           title="Structura Piesei Curente"
           icon={<Layers className="w-3 h-3" />}
-          iconColor="bg-[#DDE7DD] text-[#566246]"
+          iconColor="bg-[#E3E7E2] text-[#4A4944]"
           defaultOpen={true}
         >
           <div className="flex flex-col gap-1.5">
@@ -518,11 +522,11 @@ export function RightPanelChords() {
                   draggable
                   onClick={() => handleQuickAddItem(payload, 'section')}
                   onDragStart={(e) => handleDragStart(e, payload, 'section')}
-                  className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl px-3 py-2 flex flex-col items-start text-left cursor-grab active:cursor-grabbing hover:border-[#566246] hover:bg-[#EEF4EE] transition-all shadow-xs"
+                  className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl px-3 py-2 flex flex-col items-start text-left cursor-grab active:cursor-grabbing hover:border-[#3E463D] hover:bg-[#EDF0EC] transition-all shadow-xs"
                 >
-                  <span className="font-bold text-xs text-[#566246]">{sec.name}</span>
+                  <span className="font-bold text-xs text-[#4A4944]">{sec.name}</span>
                   {sec.progression && (
-                    <span className="font-mono text-[11px] text-[#747A74] mt-0.5">
+                    <span className="font-mono text-[12px] text-[#6C6961] mt-0.5">
                       {sec.progression}
                     </span>
                   )}
@@ -536,7 +540,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Note de Bază (Litere)"
         icon={<Music className="w-3 h-3" />}
-        iconColor="bg-[#DDE7DD] text-[#566246]"
+        iconColor="bg-[#E3E7E2] text-[#4A4944]"
       >
         <div className="grid grid-cols-4 gap-1.5">
           {rootLetters.map((note, i) => (
@@ -546,7 +550,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(note, 'chord')}
               onDragStart={(e) => handleDragStart(e, note, 'chord')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl py-1.5 font-mono font-bold text-[#566246] hover:bg-[#566246] hover:text-[#F1F2EB] hover:border-[#566246] transition-all shadow-xs text-xs cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl py-1.5 font-mono font-bold text-[#4A4944] hover:bg-[#3E463D] hover:text-[#F2F1EC] hover:border-[#3E463D] transition-all shadow-xs text-xs cursor-grab"
             >
               {note}
             </button>
@@ -558,7 +562,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Note de Bază (Nashville)"
         icon={<Hash className="w-3 h-3" />}
-        iconColor="bg-[#FEF6CE] text-[#9B7A07]"
+        iconColor="bg-[#F4EFDE] text-[#6E5A28]"
       >
         <div className="grid grid-cols-4 gap-1.5">
           {rootNashville.map((note, i) => (
@@ -568,7 +572,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(note, 'chord')}
               onDragStart={(e) => handleDragStart(e, note, 'chord')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl py-1.5 font-mono font-bold text-[#9B7A07] hover:bg-[#F7CB15] hover:text-[#2F312E] hover:border-[#F7CB15] transition-all shadow-xs text-xs cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl py-1.5 font-mono font-bold text-[#6E5A28] hover:bg-[#D9CCA8] hover:text-[#1A1A18] hover:border-[#D9CCA8] transition-all shadow-xs text-xs cursor-grab"
             >
               {note}
             </button>
@@ -580,7 +584,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Modificatori / Extensii"
         icon={<Plus className="w-3 h-3" />}
-        iconColor="bg-[#E6F3F7] text-[#23748A]"
+        iconColor="bg-[#EFF1F4] text-[#354659]"
       >
         <div className="grid grid-cols-4 gap-1.5">
           {modifiers.map((mod, i) => (
@@ -590,7 +594,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(mod, 'chord')}
               onDragStart={(e) => handleDragStart(e, mod, 'chord')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl py-1.5 font-mono font-bold text-[#23748A] hover:bg-[#2E8FA8] hover:text-white hover:border-[#2E8FA8] transition-all shadow-xs text-xs cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl py-1.5 font-mono font-bold text-[#354659] hover:bg-[#354659] hover:text-white hover:border-[#354659] transition-all shadow-xs text-xs cursor-grab"
             >
               {mod}
             </button>
@@ -602,7 +606,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Cues: Structură"
         icon={<Flag className="w-3 h-3" />}
-        iconColor="bg-[#DDE7DD] text-[#566246]"
+        iconColor="bg-[#E3E7E2] text-[#4A4944]"
       >
         <div className="flex flex-wrap gap-1.5">
           {cuesStruct.map((cue, i) => (
@@ -612,7 +616,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(cue, 'cue')}
               onDragStart={(e) => handleDragStart(e, cue, 'cue')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl px-2.5 py-1 font-bold text-[#2F312E] hover:bg-[#566246] hover:text-[#F1F2EB] hover:border-[#566246] transition-all shadow-xs text-[11px] cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl px-2.5 py-1 font-bold text-[#1A1A18] hover:bg-[#3E463D] hover:text-[#F2F1EC] hover:border-[#3E463D] transition-all shadow-xs text-[12px] cursor-grab"
             >
               {cue}
             </button>
@@ -624,7 +628,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Cues: Dinamică"
         icon={<Zap className="w-3 h-3" />}
-        iconColor="bg-[#FDECE8] text-[#E85A3C]"
+        iconColor="bg-[#F7E9E5] text-[#A33E2F]"
       >
         <div className="flex flex-wrap gap-1.5">
           {cuesDyn.map((cue, i) => (
@@ -634,7 +638,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(cue, 'cue')}
               onDragStart={(e) => handleDragStart(e, cue, 'cue')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl px-2.5 py-1 font-bold text-[#2F312E] hover:bg-[#E85A3C] hover:text-white hover:border-[#E85A3C] transition-all shadow-xs text-[11px] cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl px-2.5 py-1 font-bold text-[#1A1A18] hover:bg-[#1F1F1D] hover:text-white hover:border-[#354659] transition-all shadow-xs text-[12px] cursor-grab"
             >
               {cue}
             </button>
@@ -646,7 +650,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Cues: Ritm & Articulații"
         icon={<Drum className="w-3 h-3" />}
-        iconColor="bg-[#FEF6CE] text-[#9B7A07]"
+        iconColor="bg-[#F4EFDE] text-[#6E5A28]"
       >
         <div className="flex flex-wrap gap-1.5">
           {cuesRhythm.map((cue, i) => (
@@ -656,7 +660,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(cue, 'cue')}
               onDragStart={(e) => handleDragStart(e, cue, 'cue')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl px-2.5 py-1 font-bold text-[#2F312E] hover:bg-[#F7CB15] hover:text-[#2F312E] hover:border-[#F7CB15] transition-all shadow-xs text-[11px] cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl px-2.5 py-1 font-bold text-[#1A1A18] hover:bg-[#D9CCA8] hover:text-[#1A1A18] hover:border-[#D9CCA8] transition-all shadow-xs text-[12px] cursor-grab"
             >
               {cue}
             </button>
@@ -668,7 +672,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Cues: Organizare Vocală"
         icon={<Mic2 className="w-3 h-3" />}
-        iconColor="bg-[#E6F3F7] text-[#2E8FA8]"
+        iconColor="bg-[#EFF1F4] text-[#354659]"
       >
         <div className="flex flex-wrap gap-1.5">
           {cuesVocal.map((cue, i) => (
@@ -678,7 +682,7 @@ export function RightPanelChords() {
               draggable
               onClick={() => handleQuickAddItem(cue, 'cue')}
               onDragStart={(e) => handleDragStart(e, cue, 'cue')}
-              className="bg-[#FAF9F6] border border-[#D8DAD3] rounded-xl px-2.5 py-1 font-bold text-[#2F312E] hover:bg-[#2E8FA8] hover:text-white hover:border-[#2E8FA8] transition-all shadow-xs text-[11px] cursor-grab"
+              className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl px-2.5 py-1 font-bold text-[#1A1A18] hover:bg-[#354659] hover:text-white hover:border-[#354659] transition-all shadow-xs text-[12px] cursor-grab"
             >
               {cue}
             </button>
@@ -690,7 +694,7 @@ export function RightPanelChords() {
       <CollapsibleSection
         title="Culoare Acorduri"
         icon={<Palette className="w-3 h-3" />}
-        iconColor="bg-[#ECECE4] text-[#4A4A48]"
+        iconColor="bg-[#ECE9E2] text-[#4A4944]"
       >
         <div className="flex items-center justify-between gap-2 bg-[#FAF9F6] p-2.5 rounded-2xl border border-[#DFDDD5]">
           {['#354659', '#1F1F1D', '#4A5248', '#8E7334', '#9E473E', '#706E67'].map((color) => (

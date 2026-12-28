@@ -1,6 +1,12 @@
 import type { Config } from "tailwindcss";
 
+/** Lets opacity modifiers such as bg-muted/50 or bg-current/10 work with these colors. */
+const withAlpha = (color: string) =>
+  `color-mix(in srgb, ${color} calc(<alpha-value> * 100%), transparent)`;
+
 const config: Config = {
+  // The app has its own light and dark surfaces; it does not follow the system theme
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -9,53 +15,59 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        border: "var(--border)",
-        input: "var(--input)",
-        ring: "var(--ring)",
-        background: "var(--background)",
-        foreground: "var(--foreground)",
+        current: withAlpha("currentColor"),
+        border: withAlpha("var(--border)"),
+        input: withAlpha("var(--input)"),
+        ring: withAlpha("var(--ring)"),
+        background: withAlpha("var(--background)"),
+        foreground: withAlpha("var(--foreground)"),
         primary: {
-          DEFAULT: "var(--primary)",
-          foreground: "var(--primary-foreground)",
+          DEFAULT: withAlpha("var(--primary)"),
+          foreground: withAlpha("var(--primary-foreground)"),
         },
         secondary: {
-          DEFAULT: "var(--secondary)",
-          foreground: "var(--secondary-foreground)",
+          DEFAULT: withAlpha("var(--secondary)"),
+          foreground: withAlpha("var(--secondary-foreground)"),
         },
         destructive: {
-          DEFAULT: "var(--destructive)",
-          foreground: "var(--destructive-foreground)",
+          DEFAULT: withAlpha("var(--destructive)"),
+          foreground: withAlpha("var(--destructive-foreground)"),
         },
         muted: {
-          DEFAULT: "var(--muted)",
-          foreground: "var(--muted-foreground)",
+          DEFAULT: withAlpha("var(--muted)"),
+          foreground: withAlpha("var(--muted-foreground)"),
         },
         accent: {
-          DEFAULT: "var(--accent)",
-          foreground: "var(--accent-foreground)",
+          DEFAULT: withAlpha("var(--accent)"),
+          foreground: withAlpha("var(--accent-foreground)"),
         },
         popover: {
-          DEFAULT: "var(--popover)",
-          foreground: "var(--popover-foreground)",
+          DEFAULT: withAlpha("var(--popover)"),
+          foreground: withAlpha("var(--popover-foreground)"),
         },
         card: {
-          DEFAULT: "var(--card)",
-          foreground: "var(--card-foreground)",
+          DEFAULT: withAlpha("var(--card)"),
+          foreground: withAlpha("var(--card-foreground)"),
         },
         sidebar: {
-          DEFAULT: "var(--sidebar)",
-          foreground: "var(--sidebar-foreground)",
-          primary: "var(--sidebar-primary)",
-          "primary-foreground": "var(--sidebar-primary-foreground)",
-          accent: "var(--sidebar-accent)",
-          "accent-foreground": "var(--sidebar-accent-foreground)",
-          border: "var(--sidebar-border)",
-          ring: "var(--sidebar-ring)",
+          DEFAULT: withAlpha("var(--sidebar)"),
+          foreground: withAlpha("var(--sidebar-foreground)"),
+          primary: withAlpha("var(--sidebar-primary)"),
+          "primary-foreground": withAlpha("var(--sidebar-primary-foreground)"),
+          accent: withAlpha("var(--sidebar-accent)"),
+          "accent-foreground": withAlpha("var(--sidebar-accent-foreground)"),
+          border: withAlpha("var(--sidebar-border)"),
+          ring: withAlpha("var(--sidebar-ring)"),
         },
-        "brand-accent": "var(--brand-accent)",
-        "brand-success": "var(--brand-success)",
-        "brand-warning": "var(--brand-warning)",
+        "brand-accent": withAlpha("var(--brand-accent)"),
+        "brand-success": withAlpha("var(--brand-success)"),
+        "brand-warning": withAlpha("var(--brand-warning)"),
       },
+      // Steps used by the translucent surfaces; without them those classes are silently dropped
+      opacity: Object.fromEntries(
+        [8, 12, 14, 16, 18, 78, 86, 88, 92, 94, 96].map((n) => [n, String(n / 100)])
+      ),
+      scale: { "115": "1.15" },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",

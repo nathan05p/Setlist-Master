@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { createSafeStorage } from '@/lib/safeStorage'
 
 const makeId = (prefix: string) =>
   `${prefix}-${Math.random().toString(36).slice(2, 9)}-${Date.now().toString(36)}`
@@ -356,6 +357,7 @@ export const useHubStore = create<HubState>()(
     }),
     {
       name: 'setlist-hub-store-v1',
+      storage: createSafeStorage(),
     }
   )
 )

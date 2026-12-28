@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { createSafeStorage } from '@/lib/safeStorage'
 import type { SongSection } from '@/types/database'
 
 export interface BoardSetlistItem {
@@ -251,6 +252,7 @@ export const useBoardSetlistStore = create<BoardSetlistStore>()(
     }),
     {
       name: 'setlist-board-order-v1',
+      storage: createSafeStorage(),
     }
   )
 )

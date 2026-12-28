@@ -44,7 +44,7 @@ export function LandingFaq({ rootRef }: LandingFaqProps) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
           <div className="lg:col-span-5">
             <ScrollReveal rootRef={rootRef}>
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#706E67] block mb-4">
+              <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#706E67] block mb-4">
                 Întrebări frecvente
               </span>
               <h2 className="text-[clamp(1.95rem,3.6vw,3rem)] font-extrabold leading-[1.05] tracking-[-0.03em] text-[#1A1A18]">

@@ -44,7 +44,7 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
         <ScrollReveal rootRef={rootRef}>
           <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-12">
             <div>
-              <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8BA5BE] mb-4">
+              <span className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.14em] text-[#8BA5BE] mb-4">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#8E7334]" />
                 Studio vs Scenă
               </span>
@@ -58,21 +58,21 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
               <button
                 type="button"
                 onClick={() => setSplitPct(84)}
-                className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.08em] border border-white/18 bg-white/[0.06] hover:bg-[#FAF9F6] hover:text-[#1F1F1D] transition-colors"
+                className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-[12px] font-bold uppercase tracking-[0.08em] border border-white/18 bg-white/[0.06] hover:bg-[#FAF9F6] hover:text-[#1F1F1D] transition-colors"
               >
                 Studio
               </button>
               <button
                 type="button"
                 onClick={() => setSplitPct(50)}
-                className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.08em] border border-[#8BA5BE]/50 bg-[#354659] text-[#FAF9F6] hover:bg-[#43586F] transition-colors"
+                className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-[12px] font-bold uppercase tracking-[0.08em] border border-[#8BA5BE]/50 bg-[#354659] text-[#FAF9F6] hover:bg-[#43586F] transition-colors"
               >
                 50 / 50
               </button>
               <button
                 type="button"
                 onClick={() => setSplitPct(16)}
-                className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-[11px] font-bold uppercase tracking-[0.08em] border border-[#8E7334]/55 bg-[#8E7334]/20 text-[#D9CCA8] hover:bg-[#8E7334] hover:text-[#FAF9F6] transition-colors"
+                className="whitespace-nowrap shrink-0 px-3.5 py-2 rounded-full text-[12px] font-bold uppercase tracking-[0.08em] border border-[#8E7334]/55 bg-[#8E7334]/20 text-[#D9CCA8] hover:bg-[#8E7334] hover:text-[#FAF9F6] transition-colors"
               >
                 Live
               </button>
@@ -110,18 +110,18 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
             {/* RIGHT / BASE LAYER: DARK LIVE STAGE */}
             <div className="absolute inset-0 z-0 bg-[#141413] text-[#FAF9F6] p-7 sm:p-12 flex flex-col justify-between">
               <div className="relative flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8BA5BE]">
+                <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.14em] text-[#8BA5BE]">
                   <Radio className="w-3.5 h-3.5" />
                   Mod Live · Scenă
                 </div>
-                <span className="font-mono text-[11px] text-[#C8C5BA] px-3 py-1 rounded-full bg-white/[0.06] border border-white/12">
+                <span className="font-mono text-[12px] text-[#C8C5BA] px-3 py-1 rounded-full bg-white/[0.06] border border-white/12">
                   BAR 17 · REPRIZĂ
                 </span>
               </div>
 
               <div className="relative my-auto flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
-                  <p className="text-[11.5px] uppercase tracking-[0.14em] text-[#D9CCA8] font-bold mb-2">
+                  <p className="text-[12px] uppercase tracking-[0.14em] text-[#D9CCA8] font-bold mb-2">
                     Refren · 4/4
                   </p>
                   <p className="text-[clamp(2rem,4.6vw,3.6rem)] font-extrabold leading-[1.02] tracking-[-0.035em] text-[#FAF9F6]">
@@ -147,7 +147,7 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
                   <span className="text-[48px] sm:text-[68px] font-bold leading-none text-[#FAF9F6]">
                     72
                   </span>
-                  <span className="text-[11.5px] uppercase tracking-[0.14em] text-[#8BA5BE]">
+                  <span className="text-[12px] uppercase tracking-[0.14em] text-[#8BA5BE]">
                     BPM · KEY G
                   </span>
                 </div>
@@ -177,17 +177,17 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
               style={{ clipPath: `inset(0 ${100 - splitPct}% 0 0)` }}
             >
               <div className="flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#354659]">
+                <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.14em] text-[#354659]">
                   <Music2 className="w-3.5 h-3.5" />
                   Studio · Editare
                 </div>
-                <span className="font-mono text-[11px] text-[#6C6961] px-3 py-1 rounded-full border border-[#DFDDD5] bg-[#FAF9F6]">
+                <span className="font-mono text-[12px] text-[#6C6961] px-3 py-1 rounded-full border border-[#DFDDD5] bg-[#FAF9F6]">
                   Duminică · 3 piese
                 </span>
               </div>
 
               <div className="my-auto max-w-[420px]">
-                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#706E67] mb-2">
+                <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#706E67] mb-2">
                   Structură & Versuri
                 </p>
                 <p className="text-[clamp(1.85rem,3.6vw,3rem)] font-extrabold leading-[1.03] tracking-[-0.03em] text-[#1A1A18]">
@@ -225,7 +225,7 @@ export function StudioLiveSplit({ rootRef, onOpenStudio }: StudioLiveSplitProps)
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between gap-4 text-[11px] font-bold uppercase tracking-[0.12em] text-[#A5A29A]">
+          <div className="mt-4 flex items-center justify-between gap-4 text-[12px] font-bold uppercase tracking-[0.12em] text-[#A5A29A]">
             <span>← Trage slider-ul</span>
             <button
               type="button"

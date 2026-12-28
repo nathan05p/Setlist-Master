@@ -183,18 +183,24 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 h-[calc(100vh-120px)] min-h-[540px] rounded-[24px] overflow-hidden border border-[#DFDDD5] bg-[#FAF9F6] shadow-[0_18px_46px_-26px_rgba(26,26,24,0.22)]">
+    <div>
+      <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">Mesaje</h1>
+      <p className="mb-5 mt-1 max-w-[70ch] text-[14px] leading-relaxed text-[#4A4944]">
+        Previzualizare: contactele și conversațiile sunt exemple, iar ce scrii rămâne pe acest
+        dispozitiv. Ca să trimiți ceva echipei, folosește Partajează de pe tablă.
+      </p>
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:h-[calc(100dvh-210px)] min-h-[540px] rounded-[24px] overflow-hidden border border-[#DFDDD5] bg-[#FAF9F6] shadow-[0_18px_46px_-26px_rgba(26,26,24,0.22)]">
       {/* Left Sidebar: Threads & Team Contacts */}
       <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#DFDDD5] flex flex-col bg-[#F5F4F0] min-h-0">
         <div className="p-4 border-b border-[#DFDDD5]">
           <div className="flex items-center justify-between gap-2 mb-3">
             <h2 className="text-[16px] font-extrabold tracking-[-0.02em] text-[#1A1A18]">
-              Mesaje & Grupuri
+              Conversații
             </h2>
             <button
               type="button"
               onClick={() => setIsNewGroupOpen((v) => !v)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[11px] font-bold transition-colors"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[12px] font-bold transition-colors"
             >
               <Plus className="w-3 h-3" />
               Grup
@@ -203,7 +209,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
 
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-[#706E67] absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
+            <input aria-label="Caută conversații"
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -217,7 +223,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
               onSubmit={handleCreateGroup}
               className="mt-3 p-3 rounded-xl bg-[#FAF9F6] border border-[#DFDDD5] space-y-2.5"
             >
-              <input
+              <input aria-label="Nume grup (ex: Repetiție Joi)"
                 type="text"
                 required
                 value={newGroupName}
@@ -240,7 +246,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                         )
                       }
                       className={cn(
-                        'px-2 py-1 rounded-full text-[10.5px] font-bold border transition-colors',
+                        'px-2 py-1 rounded-full text-[11px] font-bold border transition-colors',
                         picked
                           ? 'bg-[#354659] border-[#354659] text-[#FAF9F6]'
                           : 'bg-[#F5F4F0] border-[#DFDDD5] text-[#6C6961]'
@@ -255,13 +261,13 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                 <button
                   type="button"
                   onClick={() => setIsNewGroupOpen(false)}
-                  className="px-2.5 py-1 text-[11px] font-bold text-[#6C6961]"
+                  className="px-2.5 py-1 text-[12px] font-bold text-[#6C6961]"
                 >
                   Anulează
                 </button>
                 <button
                   type="submit"
-                  className="px-3 py-1 rounded-full bg-[#1F1F1D] text-[#FAF9F6] text-[11px] font-bold"
+                  className="px-3 py-1 rounded-full bg-[#1F1F1D] text-[#FAF9F6] text-[12px] font-bold"
                 >
                   Creează
                 </button>
@@ -305,15 +311,15 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[13px] font-bold truncate">{th.title}</p>
                     {last && (
-                      <span className="text-[10px] font-mono opacity-60 shrink-0">
+                      <span className="text-[11px] font-mono opacity-80 shrink-0">
                         {formatTime(last.createdAt)}
                       </span>
                     )}
                   </div>
-                  <p className="text-[11.5px] opacity-70 truncate mt-0.5">
+                  <p className="text-[12px] opacity-70 truncate mt-0.5">
                     {last
                       ? last.attachment
-                        ? `📎 ${last.attachment.title}`
+                        ? `Atașament: ${last.attachment.title}`
                         : last.text
                       : `${th.memberIds.length} membri`}
                   </p>
@@ -324,8 +330,8 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
 
           {/* Quick Contacts to Message */}
           <div className="pt-4 px-2 pb-1">
-            <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#706E67] mb-2">
-              Echipă online
+            <p className="text-[12px] font-bold text-[#5C5A54] mb-2">
+              Contacte de exemplu
             </p>
             <div className="flex flex-wrap gap-1.5">
               {contacts.map((c) => (
@@ -333,14 +339,8 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                   key={c.id}
                   type="button"
                   onClick={() => handleStartDirect(c.id, c.name)}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#DFDDD5] hover:border-[#354659] text-[11px] font-bold text-[#1A1A18] transition-colors"
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#FAF9F6] border border-[#DFDDD5] hover:border-[#354659] text-[12px] font-bold text-[#1A1A18] transition-colors"
                 >
-                  <span
-                    className={cn(
-                      'w-1.5 h-1.5 rounded-full',
-                      c.online ? 'bg-[#3E463D]' : 'bg-[#C8C5BA]'
-                    )}
-                  />
                   {c.name.split(' ')[0]}
                 </button>
               ))}
@@ -368,7 +368,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                   <h3 className="text-[15px] font-extrabold text-[#1A1A18] leading-tight">
                     {activeThread.title}
                   </h3>
-                  <p className="text-[11px] text-[#706E67]">
+                  <p className="text-[12px] text-[#706E67]">
                     {activeThread.type === 'group'
                       ? `${activeThread.memberIds.length + 1} membri · Partajare table, track-uri și versuri`
                       : 'Mesaj direct · Partajare rapidă'}
@@ -402,7 +402,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                         isMine ? 'ml-auto items-end' : 'mr-auto items-start'
                       )}
                     >
-                      <span className="text-[10px] font-semibold text-[#706E67] mb-1 px-1">
+                      <span className="text-[11px] font-semibold text-[#706E67] mb-1 px-1">
                         {isMine ? 'Tu' : msg.senderName} · {formatTime(msg.createdAt)}
                       </span>
                       <div
@@ -439,7 +439,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                               <p className="text-[12.5px] font-bold truncate">
                                 {msg.attachment.title}
                               </p>
-                              <p className="text-[10.5px] opacity-75 truncate">
+                              <p className="text-[11px] opacity-75 truncate">
                                 {msg.attachment.subtitle}
                               </p>
                             </div>
@@ -458,11 +458,12 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
               {isAttachOpen && (
                 <div className="mb-3 p-3 rounded-2xl bg-[#FAF9F6] border border-[#DFDDD5] max-h-[200px] overflow-y-auto">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-[#706E67]">
+                    <span className="text-[13px] font-bold text-[#4A4944]">
                       Partajează din Studio
                     </span>
                     <button
                       type="button"
+                      aria-label="Închide lista"
                       onClick={() => setIsAttachOpen(false)}
                       className="p-1 text-[#706E67] hover:text-[#1A1A18]"
                     >
@@ -485,7 +486,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                           <p className="text-[12px] font-bold text-[#1A1A18] truncate">
                             {it.title}
                           </p>
-                          <p className="text-[10px] text-[#706E67] truncate">
+                          <p className="text-[11px] text-[#706E67] truncate">
                             {it.subtitle}
                           </p>
                         </div>
@@ -496,13 +497,14 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
               )}
 
               {pendingAttachment && (
-                <div className="mb-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#354659] text-[#FAF9F6] text-[11.5px] font-bold">
+                <div className="mb-2.5 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#354659] text-[#FAF9F6] text-[12px] font-bold">
                   {attIcon(pendingAttachment.type)}
                   <span className="max-w-[220px] truncate">
                     {pendingAttachment.title}
                   </span>
                   <button
                     type="button"
+                    aria-label="Scoate atașamentul"
                     onClick={() => setPendingAttachment(null)}
                     className="hover:opacity-75"
                   >
@@ -525,15 +527,16 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
                 >
                   <Paperclip className="w-4 h-4" />
                 </button>
-                <input
+                <input aria-label="Scrie un mesaj echipei"
                   type="text"
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}
                   placeholder="Scrie un mesaj echipei..."
-                  className="flex-1 h-10 px-4 rounded-full bg-[#FAF9F6] border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#A5A29A] focus:outline-none focus:border-[#354659]"
+                  className="flex-1 h-10 px-4 rounded-full bg-[#FAF9F6] border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#6C6961] focus:outline-none focus:border-[#354659]"
                 />
                 <button
                   type="submit"
+                  aria-label="Adaugă mesajul"
                   className="w-10 h-10 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] flex items-center justify-center shrink-0 transition-colors"
                 >
                   <Send className="w-4 h-4" />
@@ -546,6 +549,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
             Selectează o conversație.
           </div>
         )}
+      </div>
       </div>
     </div>
   )

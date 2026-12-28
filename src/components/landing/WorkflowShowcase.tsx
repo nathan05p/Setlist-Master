@@ -159,7 +159,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
             <div>
               <div className="flex items-center gap-2.5 mb-3">
                 <StarburstBadge color="#8E7334" className="w-6 h-6" />
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#706E67]">
+                <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#706E67]">
                   Unelte integrate
                 </span>
               </div>
@@ -200,7 +200,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
               >
                 <div className="flex items-center justify-between">
                   <span
-                    className="font-mono text-[11px] font-bold px-2.5 py-1 rounded-full border border-current/15 opacity-80"
+                    className="font-mono text-[12px] font-bold px-2.5 py-1 rounded-full border border-current/15 opacity-80"
                     style={{ color: card.ink }}
                   >
                     {card.tag}
@@ -236,7 +236,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
         <ScrollReveal rootRef={rootRef}>
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 pt-10 border-t border-[#DFDDD5]">
             <div>
-              <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8E7334] block mb-3">
+              <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#8E7334] block mb-3">
                 Încearcă acum · Fără cont
               </span>
               <h2 className="text-[clamp(1.85rem,3.6vw,2.9rem)] font-extrabold leading-[1.06] tracking-[-0.03em] text-[#1A1A18]">
@@ -255,7 +255,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
           <ScrollReveal rootRef={rootRef} delayMs={0}>
             <div className="h-full rounded-[22px] overflow-hidden border border-[#DFDDD5] bg-[#FAF9F6] text-[#1A1A18] flex flex-col shadow-[0_14px_34px_-24px_rgba(26,26,24,0.25)]">
               <div className="p-6 pb-5 bg-[#ECE9E2] border-b border-[#DFDDD5]">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#706E67]">
+                <div className="flex items-center justify-between text-[12px] font-bold uppercase tracking-[0.12em] text-[#706E67]">
                   <span>01 · Pregătești</span>
                   <span className="font-mono text-[#354659]">±12 ST</span>
                 </div>
@@ -286,7 +286,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
                     >
                       <Minus className="w-3.5 h-3.5" />
                     </button>
-                    <span className="font-mono text-[11px] font-bold text-[#1A1A18] min-w-[3ch] text-center tabular-nums">
+                    <span className="font-mono text-[12px] font-bold text-[#1A1A18] min-w-[3ch] text-center tabular-nums">
                       {transpose > 0 ? `+${transpose}` : transpose}
                     </span>
                     <button
@@ -328,7 +328,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
           <ScrollReveal rootRef={rootRef} delayMs={70}>
             <div className="h-full rounded-[22px] overflow-hidden border border-[#354659]/20 bg-[#354659] text-[#FAF9F6] flex flex-col lg:translate-y-4 shadow-[0_20px_44px_-22px_rgba(31,31,29,0.38)]">
               <div className="p-6 pb-5 border-b border-white/12">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#D0DCE8]">
+                <div className="flex items-center justify-between text-[12px] font-bold uppercase tracking-[0.12em] text-[#D0DCE8]">
                   <span>02 · Prinzi ideile</span>
                   <span className="font-mono">AUDIO</span>
                 </div>
@@ -363,7 +363,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
                 </button>
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center justify-between text-[11px] font-semibold mb-2">
+                  <div className="flex items-center justify-between text-[12px] font-semibold mb-2">
                     <span className="text-[#FAF9F6] truncate">
                       {isRecording ? 'Captură demo activă' : 'Refren acustic — draft'}
                     </span>
@@ -396,7 +396,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
           <ScrollReveal rootRef={rootRef} delayMs={140}>
             <div className="h-full rounded-[22px] overflow-hidden border border-[#1F1F1D] bg-[#1F1F1D] text-[#FAF9F6] flex flex-col shadow-[0_20px_44px_-22px_rgba(31,31,29,0.45)]">
               <div className="p-6 pb-5 border-b border-white/10">
-                <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.12em] text-[#8BA5BE]">
+                <div className="flex items-center justify-between text-[12px] font-bold uppercase tracking-[0.12em] text-[#8BA5BE]">
                   <span>03 · Cânți</span>
                   <span className="font-mono">4/4</span>
                 </div>
@@ -414,7 +414,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
                     <span className="text-[30px] font-bold leading-none text-[#FAF9F6] tabular-nums">
                       {stageBpm}
                     </span>
-                    <span className="text-[11px] uppercase tracking-[0.12em] text-[#8BA5BE]">
+                    <span className="text-[12px] uppercase tracking-[0.12em] text-[#8BA5BE]">
                       BPM
                     </span>
                   </div>
@@ -427,7 +427,7 @@ export function WorkflowShowcase({ rootRef }: WorkflowShowcaseProps) {
                           type="button"
                           onClick={() => setStageBpm(bpm)}
                           className={cn(
-                            'px-2.5 py-1 rounded-full font-mono text-[11px] font-bold tabular-nums transition-colors',
+                            'px-2.5 py-1 rounded-full font-mono text-[12px] font-bold tabular-nums transition-colors',
                             stageBpm === bpm
                               ? 'bg-[#FAF9F6] text-[#1F1F1D]'
                               : 'text-[#A5A29A] hover:text-white'

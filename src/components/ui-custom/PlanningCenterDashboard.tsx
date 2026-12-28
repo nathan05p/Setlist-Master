@@ -467,15 +467,15 @@ export function PlanningCenterDashboard({
         {/* ==================== HEADER BAR ==================== */}
         <div className="h-14 bg-[#1D1B18] border-b border-[#2E2C27] flex items-center justify-between px-4 gap-3 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <MusicianAvatar size="sm" className="w-8 h-8 ring-1 ring-[#A4C2A5]/70" />
+            <MusicianAvatar size="sm" className="w-8 h-8 ring-1 ring-[#9BB099]/70" />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-sm text-[#FAF9F6] truncate">
                   {orgName || 'Planning Center Services'}
                 </span>
                 {isConnected && (
-                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#566246]/30 border border-[#A4C2A5]/40 text-[#A4C2A5] text-[10px] font-bold">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#A4C2A5]" />
+                  <span className="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#3E463D]/30 border border-[#9BB099]/40 text-[#9BB099] text-[11px] font-bold">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#9BB099]" />
                     Live API
                   </span>
                 )}
@@ -484,9 +484,10 @@ export function PlanningCenterDashboard({
 
             {isConnected && plans.length > 0 && (
               <select
+                aria-label="Program"
                 value={currentPlanId || ''}
                 onChange={(e) => setCurrentPlan(e.target.value)}
-                className="ml-2 max-w-[280px] sm:max-w-[360px] h-9 px-3 rounded-xl bg-[#272521] border border-[#3C3933] text-xs font-bold text-[#FAF9F6] focus:outline-none focus:border-[#76BED0] truncate"
+                className="ml-2 max-w-[280px] sm:max-w-[360px] h-9 px-3 rounded-xl bg-[#272521] border border-[#3C3933] text-xs font-bold text-[#FAF9F6] focus:outline-none focus:border-[#8BA5BE] truncate"
               >
                 {plans.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -539,32 +540,32 @@ export function PlanningCenterDashboard({
                 Conectare Planning Center API
               </h2>
               <p className="text-[#9E9A90] text-xs mb-5 leading-relaxed">
-                Introduceți <code className="text-[#F7CB15]">Application ID</code> și{' '}
-                <code className="text-[#F7CB15]">Secret</code> din Personal Access Tokens
+                Introduceți <code className="text-[#D9CCA8]">Application ID</code> și{' '}
+                <code className="text-[#D9CCA8]">Secret</code> din Personal Access Tokens
                 (Planning Center Developer).
               </p>
 
               <div className="space-y-4">
                 <div>
-                  <label className="text-[11px] font-bold text-[#B8B4AA] uppercase tracking-wider">
+                  <label className="text-[12px] font-bold text-[#B8B4AA] uppercase tracking-wider">
                     Application ID
                   </label>
                   <Input
                     value={tempId}
                     onChange={(e) => setTempId(e.target.value)}
-                    className="mt-1 bg-[#161513] border-[#38352F] text-white focus:border-[#A4C2A5] rounded-xl h-10 text-xs font-mono"
+                    className="mt-1 bg-[#161513] border-[#38352F] text-white focus:border-[#9BB099] rounded-xl h-10 text-xs font-mono"
                     placeholder="ex: ca01eeca..."
                   />
                 </div>
                 <div>
-                  <label className="text-[11px] font-bold text-[#B8B4AA] uppercase tracking-wider">
+                  <label className="text-[12px] font-bold text-[#B8B4AA] uppercase tracking-wider">
                     Secret
                   </label>
                   <Input
                     type="password"
                     value={tempSecret}
                     onChange={(e) => setTempSecret(e.target.value)}
-                    className="mt-1 bg-[#161513] border-[#38352F] text-white focus:border-[#A4C2A5] rounded-xl h-10 text-xs font-mono"
+                    className="mt-1 bg-[#161513] border-[#38352F] text-white focus:border-[#9BB099] rounded-xl h-10 text-xs font-mono"
                     placeholder="ex: pco_pat_..."
                   />
                 </div>
@@ -591,7 +592,7 @@ export function PlanningCenterDashboard({
                   <Button
                     onClick={handleConnectCustom}
                     disabled={!tempId.trim() || !tempSecret.trim()}
-                    className="flex-1 bg-[#566246] hover:bg-[#647252] text-white font-bold h-10 rounded-xl text-xs"
+                    className="flex-1 bg-[#354659] hover:bg-[#40556D] text-white font-bold h-10 rounded-xl text-xs"
                   >
                     Conectează
                   </Button>
@@ -606,15 +607,15 @@ export function PlanningCenterDashboard({
               {/* Role-Aware Mini Summary */}
               <div className="p-3.5 border-b border-[#2A2823] bg-[#211F1B]">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#F7CB15] uppercase tracking-wider">
+                  <span className="inline-flex items-center gap-1.5 text-[12px] font-extrabold text-[#D9CCA8] uppercase tracking-wider">
                     <RolePixelIcon role={userRole} className="w-4 h-4" />
                     {isMixerist ? 'Rezumat FOH / Canale' : 'Echipa Programată'}
                   </span>
-                  <span className="text-[11px] font-mono font-bold text-[#A4C2A5]">
+                  <span className="text-[12px] font-mono font-bold text-[#9BB099]">
                     {confirmedCount}/{currentPlanTeams.length} OK
                   </span>
                 </div>
-                <p className="text-[11px] text-[#9E9A90] leading-snug">
+                <p className="text-[12px] text-[#9E9A90] leading-snug">
                   {isMixerist
                     ? `${confirmedCount} membri confirmați — verifică instrumentele & vocile de mai jos pentru patch-list.`
                     : `${songItems.length} cântări • ~${totalMins} min durată totală`}
@@ -632,14 +633,14 @@ export function PlanningCenterDashboard({
                     const pend = members.filter((m) => m.status !== 'confirmed').length
                     return (
                       <div key={teamName}>
-                        <div className="flex items-center justify-between text-[#9E9A90] text-[10px] font-extrabold tracking-wider uppercase mb-2.5">
+                        <div className="flex items-center justify-between text-[#9E9A90] text-[11px] font-extrabold tracking-wider uppercase mb-2.5">
                           <span className="truncate">{teamName}</span>
                           <div className="flex items-center gap-2 shrink-0">
-                            <span className="flex items-center gap-0.5 text-[#A4C2A5]">
+                            <span className="flex items-center gap-0.5 text-[#9BB099]">
                               <CheckCircle2 className="w-3 h-3" /> {conf}
                             </span>
                             {pend > 0 && (
-                              <span className="flex items-center gap-0.5 text-[#F7CB15]">
+                              <span className="flex items-center gap-0.5 text-[#D9CCA8]">
                                 <Circle className="w-3 h-3" /> {pend}
                               </span>
                             )}
@@ -660,7 +661,7 @@ export function PlanningCenterDashboard({
                                     className="w-7 h-7 rounded-full object-cover ring-1 ring-white/20"
                                   />
                                 ) : (
-                                  <div className="w-7 h-7 rounded-full bg-[#34322C] flex items-center justify-center text-[11px] font-bold text-[#E6E3DC]">
+                                  <div className="w-7 h-7 rounded-full bg-[#34322C] flex items-center justify-center text-[12px] font-bold text-[#E6E3DC]">
                                     {m.name.charAt(0)}
                                   </div>
                                 )}
@@ -670,8 +671,8 @@ export function PlanningCenterDashboard({
                                     m.status === 'confirmed'
                                       ? 'bg-[#73B566]'
                                       : m.status === 'declined'
-                                      ? 'bg-[#E85A3C]'
-                                      : 'bg-[#F7CB15]'
+                                      ? 'bg-[#B84A39]'
+                                      : 'bg-[#D9CCA8]'
                                   )}
                                 />
                               </div>
@@ -679,10 +680,10 @@ export function PlanningCenterDashboard({
                                 <div className="text-xs font-bold text-[#F1EFEA] truncate">
                                   {m.name}
                                 </div>
-                                <div className="text-[10px] text-[#9E9A90] truncate">{m.role}</div>
+                                <div className="text-[11px] text-[#9E9A90] truncate">{m.role}</div>
                               </div>
                               {m.status === 'declined' && (
-                                <XCircle className="w-3.5 h-3.5 text-[#E85A3C] shrink-0" />
+                                <XCircle className="w-3.5 h-3.5 text-[#A33E2F] shrink-0" />
                               )}
                             </div>
                           ))}
@@ -709,7 +710,7 @@ export function PlanningCenterDashboard({
                         : 'text-[#9E9A90] hover:text-white'
                     )}
                   >
-                    <Music className="w-3.5 h-3.5 text-[#76BED0]" />
+                    <Music className="w-3.5 h-3.5 text-[#8BA5BE]" />
                     Ordinea Serviciului ({currentPlanItems.length})
                   </button>
                   <button
@@ -722,7 +723,7 @@ export function PlanningCenterDashboard({
                         : 'text-[#9E9A90] hover:text-white'
                     )}
                   >
-                    <FileText className="w-3.5 h-3.5 text-[#F7CB15]" />
+                    <FileText className="w-3.5 h-3.5 text-[#D9CCA8]" />
                     Note Plan ({currentPlanNotes.length})
                   </button>
                   <button
@@ -735,7 +736,7 @@ export function PlanningCenterDashboard({
                         : 'text-[#9E9A90] hover:text-white'
                     )}
                   >
-                    <Search className="w-3.5 h-3.5 text-[#A4C2A5]" />
+                    <Search className="w-3.5 h-3.5 text-[#9BB099]" />
                     Catalog PCO{catalogTotal ? ` (${catalogTotal})` : ''}
                   </button>
                 </div>
@@ -745,7 +746,7 @@ export function PlanningCenterDashboard({
                     size="sm"
                     onClick={handleAnalyzeTransitions}
                     disabled={isAnalyzingAi || songItems.length === 0}
-                    className="h-8 px-3 rounded-xl bg-[#2B2420] hover:bg-[#3A2F29] border border-[#E85A3C]/45 text-[#FF9B85] text-xs font-bold flex items-center gap-1.5"
+                    className="h-8 px-3 rounded-xl bg-[#2B2420] hover:bg-[#3A2F29] border border-[#354659]/45 text-[#FF9B85] text-xs font-bold flex items-center gap-1.5"
                   >
                     <Sparkles className={cn('w-3.5 h-3.5', isAnalyzingAi && 'animate-spin')} />
                     {isAnalyzingAi ? 'Analizez...' : 'Tranziții AI'}
@@ -758,7 +759,7 @@ export function PlanningCenterDashboard({
                       setIsChordUploadOpen(true)
                     }}
                     disabled={!currentPlan}
-                    className="h-8 px-3 rounded-xl bg-[#1D2D33] hover:bg-[#253B43] border border-[#31515E] text-[#8FD4E6] text-xs font-bold flex items-center gap-1.5"
+                    className="h-8 px-3 rounded-xl bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-xs font-bold flex items-center gap-1.5"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     Trimite Versuri PCO
@@ -768,9 +769,9 @@ export function PlanningCenterDashboard({
                     size="sm"
                     onClick={handleImportToSetlistMaster}
                     disabled={!currentPlan || songItems.length === 0}
-                    className="h-8 px-3.5 rounded-xl bg-gradient-to-r from-[#566246] to-[#465138] hover:from-[#647252] hover:to-[#536043] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                    className="h-8 px-3.5 rounded-xl bg-[#354659] hover:bg-[#40556D] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
                   >
-                    <Download className="w-3.5 h-3.5 text-[#F7CB15]" />
+                    <Download className="w-3.5 h-3.5 text-[#D9CCA8]" />
                     Importă în SetlistMaster ({songItems.length})
                   </Button>
                 </div>
@@ -784,21 +785,22 @@ export function PlanningCenterDashboard({
               )}
 
               {importedBanner && (
-                <div className="mx-4 mt-3 p-3 rounded-xl bg-[#566246]/30 border border-[#A4C2A5]/50 text-[#D8ECD8] text-xs font-bold flex items-center gap-2">
-                  <Check className="w-4 h-4 text-[#A4C2A5]" />
+                <div className="mx-4 mt-3 p-3 rounded-xl bg-[#3E463D]/30 border border-[#9BB099]/50 text-[#D8ECD8] text-xs font-bold flex items-center gap-2">
+                  <Check className="w-4 h-4 text-[#9BB099]" />
                   {importedBanner}
                 </div>
               )}
 
               {/* Collapsible AI Transitions Card */}
               {aiAnalysis && (
-                <div className="mx-4 mt-3 p-4 rounded-2xl bg-[#201B18] border border-[#E85A3C]/40 shadow-lg max-h-56 overflow-y-auto shrink-0">
+                <div className="mx-4 mt-3 p-4 rounded-2xl bg-[#201B18] border border-[#354659]/40 shadow-lg max-h-56 overflow-y-auto shrink-0">
                   <div className="flex items-center justify-between mb-2">
                     <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#FF9B85]">
                       <Sparkles className="w-3.5 h-3.5" />
                       Ghid AI Tranziții — {currentPlan?.dates}
                     </span>
                     <button
+                aria-label="Închide ghidul"
                       type="button"
                       onClick={() => setAiAnalysis(null)}
                       className="text-[#9E9A90] hover:text-white"
@@ -816,7 +818,7 @@ export function PlanningCenterDashboard({
               {isLoading && (
                 <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#141311]/70 backdrop-blur-xs">
                   <div className="flex flex-col items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full border-2 border-[#A4C2A5] border-t-transparent animate-spin" />
+                    <div className="w-8 h-8 rounded-full border-2 border-[#9BB099] border-t-transparent animate-spin" />
                     <span className="text-xs font-semibold text-[#C4C0B6]">
                       Se încarcă datele live din Planning Center...
                     </span>
@@ -843,7 +845,7 @@ export function PlanningCenterDashboard({
                         return (
                           <div
                             key={item.id}
-                            className="mt-3 first:mt-0 px-3.5 py-2 rounded-xl bg-[#24221E] border border-[#34312B] text-[11px] font-extrabold uppercase tracking-widest text-[#F7CB15]"
+                            className="mt-3 first:mt-0 px-3.5 py-2 rounded-xl bg-[#24221E] border border-[#34312B] text-[12px] font-extrabold uppercase tracking-widest text-[#D9CCA8]"
                           >
                             {item.title}
                           </div>
@@ -864,7 +866,7 @@ export function PlanningCenterDashboard({
                         >
                           <div className="flex items-center justify-between gap-3">
                             <div className="flex items-center gap-3 min-w-0">
-                              <span className="w-10 text-center font-mono text-[11px] text-[#8B877E] shrink-0">
+                              <span className="w-10 text-center font-mono text-[12px] text-[#8B877E] shrink-0">
                                 {item.length}
                               </span>
                               <div className="min-w-0">
@@ -880,13 +882,13 @@ export function PlanningCenterDashboard({
                                     {item.title}
                                   </span>
                                   {item.chordChart && (
-                                    <span className="px-1.5 py-0.5 rounded bg-[#566246]/30 border border-[#A4C2A5]/40 text-[#A4C2A5] text-[9px] font-bold uppercase">
+                                    <span className="px-1.5 py-0.5 rounded bg-[#3E463D]/30 border border-[#9BB099]/40 text-[#9BB099] text-[11px] font-bold uppercase">
                                       Acorduri
                                     </span>
                                   )}
                                 </div>
                                 {(item.author || item.arrangementName || item.description) && (
-                                  <div className="text-[11px] text-[#8F8B82] truncate mt-0.5">
+                                  <div className="text-[12px] text-[#8F8B82] truncate mt-0.5">
                                     {[item.author, item.arrangementName, item.description]
                                       .filter(Boolean)
                                       .join(' • ')}
@@ -906,8 +908,8 @@ export function PlanningCenterDashboard({
                                     className={cn(
                                       'inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-mono text-xs font-extrabold border transition-all active:scale-95',
                                       auditioningId === item.id
-                                        ? 'bg-[#2E8FA8] border-[#76BED0] text-white'
-                                        : 'bg-[#1D2D33] border-[#31515E] text-[#8FD4E6] hover:bg-[#253B43]'
+                                        ? 'bg-[#354659] border-[#8BA5BE] text-white'
+                                        : 'bg-[#22272D] border-[#323A44] text-[#9BB4CC] hover:bg-[#2A3038]'
                                     )}
                                   >
                                     <Volume2 className="w-3 h-3" />
@@ -920,7 +922,7 @@ export function PlanningCenterDashboard({
                                     type="button"
                                     onClick={() => handleOpenInClick(item)}
                                     title="Deschide acest BPM & măsură direct în Generatorul de Click"
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2A261B] hover:bg-[#3A3322] border border-[#5B4F30] text-[#F7CB15] font-mono text-[11px] font-bold transition-all active:scale-95"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2A261B] hover:bg-[#3A3322] border border-[#5B4F30] text-[#D9CCA8] font-mono text-[12px] font-bold transition-all active:scale-95"
                                   >
                                     <Timer className="w-3 h-3" />
                                     {item.bpm ? `${item.bpm}` : ''}
@@ -933,7 +935,7 @@ export function PlanningCenterDashboard({
                                   type="button"
                                   onClick={() => handleOpenItemInSmartChords(item)}
                                   title="Extrage versurile și deschide direct în Smart Acorduri"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#1D2D33] hover:bg-[#253B43] border border-[#31515E] text-[#8FD4E6] text-[11px] font-bold transition-all active:scale-95"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-[12px] font-bold transition-all active:scale-95"
                                 >
                                   <Wand2 className="w-3 h-3" />
                                   <span className="hidden xl:inline">Acorduri</span>
@@ -946,10 +948,10 @@ export function PlanningCenterDashboard({
                                     setIsChordUploadOpen(true)
                                   }}
                                   title="Trimite versuri/acorduri în format PCO ChordPro pentru această piesă"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#252420] hover:bg-[#33312B] border border-[#3C3932] text-[#C8C4BA] hover:text-white text-[11px] font-bold transition-all active:scale-95"
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#252420] hover:bg-[#33312B] border border-[#3C3932] text-[#C8C4BA] hover:text-white text-[12px] font-bold transition-all active:scale-95"
                                 >
-                                  <Upload className="w-3 h-3 text-[#A4C2A5]" />
-                                  <span className="hidden xl:inline">Upload</span>
+                                  <Upload className="w-3 h-3 text-[#9BB099]" />
+                                  <span className="hidden xl:inline">Încarcă</span>
                                 </button>
                               </div>
                             )}
@@ -966,9 +968,9 @@ export function PlanningCenterDashboard({
                                   <div
                                     key={idx}
                                     className={cn(
-                                      'px-2 py-0.5 rounded-lg text-[10px] border',
+                                      'px-2 py-0.5 rounded-lg text-[11px] border',
                                       isFohNote && isMixerist
-                                        ? 'bg-[#2E8FA8]/25 border-[#76BED0] text-[#CBEBF4] font-bold'
+                                        ? 'bg-[#354659]/25 border-[#8BA5BE] text-[#CBEBF4] font-bold'
                                         : 'bg-[#25231F] border-[#34312B] text-[#B8B4AA]'
                                     )}
                                   >
@@ -996,7 +998,7 @@ export function PlanningCenterDashboard({
                         key={note.id}
                         className="p-3.5 rounded-xl bg-[#1D1C19] border border-[#2E2C27]"
                       >
-                        <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#F7CB15] mb-1">
+                        <div className="text-[12px] font-extrabold uppercase tracking-wider text-[#D9CCA8] mb-1">
                           {note.category}
                         </div>
                         <div className="text-xs text-[#E6E1D8] whitespace-pre-wrap leading-relaxed">
@@ -1011,19 +1013,19 @@ export function PlanningCenterDashboard({
                   <div className="flex items-center gap-2 shrink-0">
                     <div className="relative flex-1">
                       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8B877E]" />
-                      <input
+                      <input aria-label="Caută în catalogul bisericii"
                         autoFocus
                         value={catalogQuery}
                         onChange={(e) => setCatalogQuery(e.target.value)}
                         placeholder={`Caută orice piesă din catalogul bisericii (${catalogTotal || '300+'} piese)...`}
-                        className="w-full h-10 pl-9 pr-4 rounded-xl bg-[#1E1D1A] border border-[#34322C] text-xs font-semibold text-[#FAF9F6] placeholder:text-[#8B877E] focus:outline-none focus:border-[#A4C2A5]"
+                        className="w-full h-10 pl-9 pr-4 rounded-xl bg-[#1E1D1A] border border-[#34322C] text-xs font-semibold text-[#FAF9F6] placeholder:text-[#8B877E] focus:outline-none focus:border-[#9BB099]"
                       />
                     </div>
                   </div>
 
                   <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
                     {isLoadingCatalog ? (
-                      <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#A4C2A5]">
+                      <div className="flex items-center justify-center gap-2 py-12 text-xs text-[#9BB099]">
                         <Loader2 className="w-4 h-4 animate-spin" />
                         Se caută în catalogul Planning Center...
                       </div>
@@ -1044,7 +1046,7 @@ export function PlanningCenterDashboard({
                                 {s.title}
                               </div>
                               {s.author && (
-                                <div className="text-[11px] text-[#8F8B82] truncate">
+                                <div className="text-[12px] text-[#8F8B82] truncate">
                                   {s.author}
                                 </div>
                               )}
@@ -1055,12 +1057,12 @@ export function PlanningCenterDashboard({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleImportCatalogSong(s, false)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#272621] hover:bg-[#35332C] border border-[#3E3C35] text-[#E6E3DC] text-[11px] font-bold transition-all active:scale-95"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#272621] hover:bg-[#35332C] border border-[#3E3C35] text-[#E6E3DC] text-[12px] font-bold transition-all active:scale-95"
                               >
                                 {busy ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
                                 ) : (
-                                  <Download className="w-3 h-3 text-[#A4C2A5]" />
+                                  <Download className="w-3 h-3 text-[#9BB099]" />
                                 )}
                                 Extrage în Bibliotecă
                               </button>
@@ -1069,7 +1071,7 @@ export function PlanningCenterDashboard({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => handleImportCatalogSong(s, true)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#1D2D33] hover:bg-[#253B43] border border-[#31515E] text-[#8FD4E6] text-[11px] font-bold transition-all active:scale-95"
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-[12px] font-bold transition-all active:scale-95"
                               >
                                 <Wand2 className="w-3 h-3" />
                                 Smart Acorduri

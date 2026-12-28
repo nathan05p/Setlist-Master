@@ -172,7 +172,7 @@ export function StudioTransitionOverlay() {
               isBrass ? 'bg-[#D9CCA8]' : 'bg-[#9BB099]'
             )}
           />
-          <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.18em] text-[#C8C5BA]">
+          <span className="text-[11px] font-mono font-semibold uppercase tracking-[0.18em] text-[#C8C5BA]">
             {studioTransition.sublabel}
           </span>
         </div>

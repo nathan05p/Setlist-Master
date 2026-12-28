@@ -35,6 +35,7 @@ import {
   Mic,
   Volume2,
 } from 'lucide-react'
+import { useBoardHistory } from '@/hooks/use-board-history'
 import { cn } from '@/lib/utils'
 import { LyricBlockModal } from './LyricBlockModal'
 
@@ -47,13 +48,13 @@ interface SmartDockProps {
 const QUICK_CHORDS = ['C', 'D', 'E', 'F', 'G', 'A', 'Am', 'Bm', 'Dm', 'Em', 'F#m', 'G/B']
 
 const DRAW_COLORS = [
-  { hex: '#1F1F1D', name: 'Obsidian' },
-  { hex: '#9E473E', name: 'Terracotta' },
-  { hex: '#354659', name: 'Slate' },
-  { hex: '#4A5548', name: 'Sage' },
-  { hex: '#8E7334', name: 'Brass' },
-  { hex: '#706E67', name: 'Stone' },
-  { hex: '#F2F1EC', name: 'Alabaster' },
+  { hex: '#1F1F1D', name: 'Negru' },
+  { hex: '#9E473E', name: 'Cărămiziu' },
+  { hex: '#354659', name: 'Albastru' },
+  { hex: '#4A5548', name: 'Verde' },
+  { hex: '#8E7334', name: 'Auriu' },
+  { hex: '#706E67', name: 'Gri' },
+  { hex: '#F2F1EC', name: 'Alb' },
 ]
 
 const STICKY_COLORS = [
@@ -74,10 +75,6 @@ export function SmartDock({ containerRef }: SmartDockProps) {
     setPencilColor,
     activeChordStamp,
     setActiveChordStamp,
-    undo,
-    redo,
-    past,
-    future,
     gridSnap,
     setGridSnap,
     backgroundStyle,
@@ -100,6 +97,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
     setSoundPaletteOpen,
   } = useWorkspaceStore()
   const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+
+  const { undo, redo, canUndo, canRedo } = useBoardHistory()
 
   const [activeMenu, setActiveMenu] = useState<ActiveMenu>(null)
   const [isLyricModalOpen, setIsLyricModalOpen] = useState(false)
@@ -412,10 +411,10 @@ export function SmartDock({ containerRef }: SmartDockProps) {
     : cn('w-px h-6 mx-0.5', isDarkCanvas ? 'bg-white/12' : 'bg-[#E2E0D8]')
 
   const canvasThemes: { id: BackgroundStyle; label: string; preview: string; icon: React.ReactNode }[] = [
-    { id: 'dot-grid', label: 'Alabaster Grid', preview: 'bg-[#F5F4F0] text-[#1F1F1D]', icon: <Grid className="w-3.5 h-3.5" /> },
+    { id: 'dot-grid', label: 'Puncte', preview: 'bg-[#F5F4F0] text-[#1F1F1D]', icon: <Grid className="w-3.5 h-3.5" /> },
     { id: 'minimal', label: 'Hârtie', preview: 'bg-[#F9F8F5] text-[#4A4944]', icon: <Sun className="w-3.5 h-3.5" /> },
-    { id: 'dark', label: 'Obsidian Dark', preview: 'bg-[#161615] text-[#F2F1EC]', icon: <Moon className="w-3.5 h-3.5" /> },
-    { id: 'blueprint', label: 'Studio Slate', preview: 'bg-[#1B2229] text-[#9BB4CC]', icon: <Compass className="w-3.5 h-3.5" /> },
+    { id: 'dark', label: 'Întunecat', preview: 'bg-[#161615] text-[#F2F1EC]', icon: <Moon className="w-3.5 h-3.5" /> },
+    { id: 'blueprint', label: 'Albastru', preview: 'bg-[#1B2229] text-[#9BB4CC]', icon: <Compass className="w-3.5 h-3.5" /> },
   ]
 
   return (
@@ -451,7 +450,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider opacity-60">Instrument</span>
+                  <span className="text-[12px] font-bold uppercase tracking-wider opacity-80">Instrument</span>
                   <div className="flex gap-1">
                     <MiniBtn
                       active={currentTool === 'pencil'}
@@ -481,11 +480,12 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between text-[11px] font-semibold opacity-70">
+                  <div className="flex items-center justify-between text-[12px] font-semibold opacity-70">
                     <span>Grosime linie</span>
                     <span className="font-mono">{pencilSize}px</span>
                   </div>
                   <input
+                aria-label="Grosimea liniei"
                     type="range"
                     min="1"
                     max="18"
@@ -496,7 +496,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 </div>
 
                 <div className="space-y-1.5">
-                  <span className="text-[11px] font-semibold opacity-70">Culoare</span>
+                  <span className="text-[12px] font-semibold opacity-70">Culoare</span>
                   <div className="flex items-center gap-2">
                     {DRAW_COLORS.map((c) => (
                       <button
@@ -567,7 +567,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   popoverSurface
                 )}
               >
-                <span className="text-[10px] font-bold uppercase tracking-wider opacity-60 px-1">
+                <span className="text-[11px] font-bold uppercase tracking-wider opacity-80 px-1">
                   Adaugă Notiță Adezivă
                 </span>
                 <div className="flex gap-2">
@@ -592,7 +592,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 )}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                  <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">
                     Ștampilă Acord (click pe tablă)
                   </span>
                   <span className="px-2 py-0.5 rounded-lg bg-[#EFF1F4] text-[#354659] font-mono font-bold text-xs">
@@ -631,7 +631,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 )}
               >
                 <div className="space-y-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                  <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">
                     Fundal Tablă
                   </span>
                   <div className="grid grid-cols-2 gap-1.5">
@@ -663,7 +663,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   <button
                     onClick={() => setGridSnap(!gridSnap)}
                     className={cn(
-                      'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all',
+                      'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[11px] font-bold transition-all',
                       gridSnap
                         ? 'border-[#354659] bg-[#EFF1F4] text-[#354659]'
                         : isDarkCanvas
@@ -678,7 +678,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   <button
                     onClick={() => setDockConfig({ locked: !dockConfig.locked })}
                     className={cn(
-                      'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all',
+                      'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[11px] font-bold transition-all',
                       dockConfig.locked
                         ? 'border-[#1F1F1D] bg-[#ECE9E2] text-[#1F1F1D]'
                         : isDarkCanvas
@@ -693,7 +693,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   <button
                     onClick={() => setDockConfig({ compact: !dockConfig.compact })}
                     className={cn(
-                      'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[10px] font-bold transition-all',
+                      'flex flex-col items-center gap-1 py-2 px-2 rounded-xl border text-[11px] font-bold transition-all',
                       dockConfig.compact
                         ? 'border-[#4A5548] bg-[#EAEFE9] text-[#4A5548]'
                         : isDarkCanvas
@@ -708,7 +708,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
 
                 <div className="space-y-2 pt-2 border-t border-current/10">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold uppercase tracking-wider opacity-60">
+                    <span className="text-[11px] font-bold uppercase tracking-wider opacity-80">
                       Poziție Bară
                     </span>
                     <button
@@ -717,7 +717,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                           orientation: isVertical ? 'horizontal' : 'vertical',
                         })
                       }
-                      className="flex items-center gap-1 text-[10px] font-bold text-[#1F1F1D] dark:text-[#F2F1EC] hover:underline"
+                      className="flex items-center gap-1 text-[11px] font-bold text-[#1F1F1D] dark:text-[#F2F1EC] hover:underline"
                     >
                       {isVertical ? <Rows3 className="w-3 h-3" /> : <Columns3 className="w-3 h-3" />}
                       {isVertical ? 'Fă Orizontală' : 'Fă Verticală'}
@@ -726,8 +726,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   <div className="grid grid-cols-5 gap-1">
                     {[
                       { id: 'bottom', label: 'Jos' },
-                      { id: 'left', label: 'Stg' },
-                      { id: 'right', label: 'Dr' },
+                      { id: 'left', label: 'Stânga' },
+                      { id: 'right', label: 'Dreapta' },
                       { id: 'top', label: 'Sus' },
                       { id: 'center', label: 'Centru' },
                     ].map((pos) => (
@@ -735,7 +735,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                         key={pos.id}
                         onClick={() => snapToEdge(pos.id as any)}
                         className={cn(
-                          'py-1.5 rounded-lg text-[10px] font-bold transition-colors',
+                          'py-1.5 rounded-lg text-[11px] font-bold transition-colors',
                           dockConfig.edge === pos.id
                             ? 'bg-[#1F1F1D] text-[#FAF9F6]'
                             : isDarkCanvas
@@ -749,7 +749,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   </div>
                   <button
                     onClick={() => resetDockPosition()}
-                    className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-[11px] font-semibold opacity-70 hover:opacity-100 hover:bg-current/5 transition-all"
+                    className="w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-[12px] font-semibold opacity-70 hover:opacity-100 hover:bg-current/5 transition-all"
                   >
                     <RotateCcw className="w-3 h-3" />
                     Resetează poziția implicită
@@ -764,7 +764,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
         <div
           className={cn(
             'flex items-center backdrop-blur-2xl border transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
-            isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2.5 py-1.5 rounded-full max-w-[calc(100vw-24px)] overflow-x-auto',
+            isVertical ? 'flex-col py-2 px-1.5 rounded-[28px]' : 'flex-row px-2.5 py-1.5 rounded-full max-w-[calc(100vw-24px)] overflow-x-auto [scrollbar-width:none]',
             dockConfig.compact ? 'gap-0.5' : 'gap-1',
             dockSurface,
             isDragging && 'ring-2 ring-[#1F1F1D]/40 shadow-2xl'
@@ -782,7 +782,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                   ? 'opacity-35 cursor-not-allowed'
                   : isDarkCanvas
                   ? 'text-[#A8A59B] hover:text-white hover:bg-white/10 cursor-grab active:cursor-grabbing'
-                  : 'text-[#85827A] hover:text-[#1A1A18] hover:bg-[#ECE9E2] cursor-grab active:cursor-grabbing'
+                  : 'text-[#6C6961] hover:text-[#1A1A18] hover:bg-[#ECE9E2] cursor-grab active:cursor-grabbing'
               )}
             >
               {isVertical ? <GripHorizontal className="w-4 h-4" /> : <GripVertical className="w-4 h-4" />}
@@ -796,8 +796,8 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 dockConfig.locked
                   ? 'bg-[#1F1F1D] text-[#FAF9F6]'
                   : isDarkCanvas
-                  ? 'text-[#85827A] hover:text-[#F2F1EC] hover:bg-white/10'
-                  : 'text-[#85827A] hover:text-[#1A1A18] hover:bg-[#ECE9E2]'
+                  ? 'text-[#6C6961] hover:text-[#F2F1EC] hover:bg-white/10'
+                  : 'text-[#6C6961] hover:text-[#1A1A18] hover:bg-[#ECE9E2]'
               )}
             >
               {dockConfig.locked ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
@@ -806,13 +806,13 @@ export function SmartDock({ containerRef }: SmartDockProps) {
 
           <div className={dividerClass} />
 
-          {/* Undo / Redo */}
-          <div className={cn('flex items-center', isVertical ? 'flex-col gap-0.5' : 'flex-row gap-0.5')}>
+          {/* Undo / Redo (from lg up they live in the header) */}
+          <div className={cn('flex items-center lg:hidden', isVertical ? 'flex-col gap-0.5' : 'flex-row gap-0.5')}>
             <ToolBtn
               onClick={undo}
-              disabled={past.length === 0}
+              disabled={!canUndo}
               icon={<Undo2 />}
-              label="Undo"
+              label="Anulează"
               shortcut="Ctrl+Z"
               colorClass="text-[#706E67] hover:text-[#1A1A18] hover:bg-[#F0EDE6]"
               darkColorClass="text-[#9C9A91] hover:text-[#F2F1EC] hover:bg-white/10"
@@ -824,9 +824,9 @@ export function SmartDock({ containerRef }: SmartDockProps) {
             />
             <ToolBtn
               onClick={redo}
-              disabled={future.length === 0}
+              disabled={!canRedo}
               icon={<Redo2 />}
-              label="Redo"
+              label="Refă"
               shortcut="Ctrl+Y"
               colorClass="text-[#706E67] hover:text-[#1A1A18] hover:bg-[#F0EDE6]"
               darkColorClass="text-[#9C9A91] hover:text-[#F2F1EC] hover:bg-white/10"
@@ -838,7 +838,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
             />
           </div>
 
-          <div className={dividerClass} />
+          <div className={cn(dividerClass, 'lg:hidden')} />
 
           {/* Studio Monochrome Tools — calm resting state, sharp obsidian active state */}
           <div className={cn('flex items-center', isVertical ? 'flex-col gap-1' : 'flex-row gap-1')}>
@@ -1017,7 +1017,7 @@ export function SmartDock({ containerRef }: SmartDockProps) {
                 setSoundPaletteOpen(!isSoundPaletteOpen)
               }}
               icon={<Volume2 />}
-              label="Sound Palette (Ascultă)"
+              label="Ascultă note și acorduri"
               colorClass="text-[#354659] bg-[#EFF1F4] hover:bg-[#E3E7ED]"
               darkColorClass="text-[#9BB4CC] bg-[#22272D] hover:bg-[#2A3038]"
               activeClass="bg-[#354659] text-white"
@@ -1123,13 +1123,13 @@ function ToolBtn({
       {!disabled && (
         <span
           className={cn(
-            'absolute px-2.5 py-1 rounded-xl bg-[#2F312E]/95 text-[#FAF9F6] text-[11px] font-semibold shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 pointer-events-none whitespace-nowrap flex items-center gap-1.5 z-50',
+            'absolute px-2.5 py-1 rounded-xl bg-[#1F1F1D]/95 text-[#FAF9F6] text-[12px] font-semibold shadow-lg opacity-0 scale-95 group-hover:opacity-100 group-hover:scale-100 transition-all duration-150 pointer-events-none whitespace-nowrap flex items-center gap-1.5 z-50',
             tooltipPos
           )}
         >
           <span>{label}</span>
           {shortcut && (
-            <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[9px] font-mono text-[#D8D5CA]">
+            <kbd className="px-1.5 py-0.5 rounded bg-white/15 text-[11px] font-mono text-[#D8D5CA]">
               {shortcut}
             </kbd>
           )}
@@ -1162,8 +1162,8 @@ function MiniBtn({
         active
           ? cn(accent, 'shadow-sm')
           : isDark
-          ? 'bg-white/8 hover:bg-white/15 text-[#F1F2EB]'
-          : 'bg-[#ECECE4] hover:bg-[#DFDFD6] text-[#2F312E]'
+          ? 'bg-white/8 hover:bg-white/15 text-[#F2F1EC]'
+          : 'bg-[#ECE9E2] hover:bg-[#DFDFD6] text-[#1A1A18]'
       )}
     >
       {icon}

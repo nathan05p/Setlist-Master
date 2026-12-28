@@ -5,7 +5,7 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
-import { ROLE_LABELS_EN, useProfileStore } from '@/store/useProfileStore'
+import { ROLE_OPTIONS, useProfileStore } from '@/store/useProfileStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { checkPcoStatus, fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
 import {
@@ -295,7 +295,7 @@ export function WelcomeGate() {
 
   const rawDisplayName = (currentAccount?.name || (profileName !== 'Music Director' ? profileName : '') || '').trim()
   const firstName = rawDisplayName.split(/\s+/)[0] || ''
-  const activeRoleLabel = ROLE_LABELS_EN[profileRole] || profileRole
+  const activeRoleLabel = ROLE_OPTIONS.find((r) => r.id === profileRole)?.label || profileRole
   const isNavLight = navTheme === 'light'
 
   return (
@@ -493,11 +493,11 @@ export function WelcomeGate() {
                 )}
                 style={{ animationDelay: '110ms' }}
               >
-                <span className="px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-[#C8C5BA] text-[11px] font-bold uppercase tracking-[0.12em]">
+                <span className="px-3.5 py-1.5 rounded-full bg-white/[0.08] border border-white/[0.14] text-[#C8C5BA] text-[12px] font-bold uppercase tracking-[0.12em]">
                   Studio pentru muzicieni
                 </span>
                 <span
-                  className="sl-sticker px-3 py-1 rounded-full bg-[#354659] text-[#FAF9F6] text-[11px] font-bold"
+                  className="sl-sticker px-3 py-1 rounded-full bg-[#354659] text-[#FAF9F6] text-[12px] font-bold"
                   style={{ ['--sl-rot' as string]: '-2.5deg' }}
                 >
                   gata de scenă
@@ -505,7 +505,7 @@ export function WelcomeGate() {
               </div>
 
               <h1 className="text-[clamp(2.35rem,4.7vw,4.15rem)] font-extrabold leading-[1.03] tracking-[-0.04em] text-[#FAF9F6]">
-                <span className="overflow-hidden block pb-[0.04em]">
+                <span className="overflow-hidden block pb-[0.14em]">
                   <span
                     className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
                     style={{ animationDelay: '160ms' }}
@@ -513,7 +513,7 @@ export function WelcomeGate() {
                     {isCachedAccount && firstName ? 'Duminica ta,' : 'Duminica,'}
                   </span>
                 </span>
-                <span className="overflow-hidden block pb-[0.05em]">
+                <span className="overflow-hidden block -mt-[0.1em] pb-[0.14em]">
                   <span
                     className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
                     style={{ animationDelay: '240ms' }}
@@ -524,7 +524,7 @@ export function WelcomeGate() {
                     </span>
                   </span>
                 </span>
-                <span className="overflow-hidden block pt-1">
+                <span className="overflow-hidden block -mt-[0.1em] pt-1 pb-[0.2em]">
                   <span
                     className={cn(introLifting ? 'sl-hero-mask-line' : 'block opacity-0')}
                     style={{ animationDelay: '320ms' }}
@@ -660,7 +660,7 @@ export function WelcomeGate() {
             >
               <ArrowDown className="w-4 h-4 transition-transform group-hover:translate-y-0.5" />
             </button>
-            <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#A5A29A]">
+            <span className="text-[12px] font-mono uppercase tracking-[0.14em] text-[#A5A29A]">
               SetlistMaster · Studio Monochrome
             </span>
           </div>
@@ -678,7 +678,7 @@ export function WelcomeGate() {
         <div className="mx-auto w-full max-w-[1220px] px-6 sm:px-10 py-20 sm:py-26">
           <ScrollReveal rootRef={scrollRef}>
             <div className="max-w-[860px]">
-              <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-[#8E7334] mb-5">
+              <span className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.14em] text-[#6B5520] mb-5">
                 <span className="w-5 h-[1.5px] bg-[#8E7334]" />
                 Fiecare notă contează
               </span>
@@ -762,7 +762,7 @@ export function WelcomeGate() {
           <ScrollReveal rootRef={scrollRef}>
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-14">
               <div>
-                <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#706E67] block mb-3">
+                <span className="text-[12px] font-bold uppercase tracking-[0.14em] text-[#5C5A54] block mb-3">
                   Sincronizare & Export
                 </span>
                 <h2 className="text-[clamp(1.95rem,3.8vw,3.15rem)] font-extrabold leading-[1.04] tracking-[-0.03em] text-[#1A1A18]">
@@ -783,7 +783,7 @@ export function WelcomeGate() {
               <div className="h-full rounded-[22px] bg-[#FAF9F6] p-7 sm:p-8 flex flex-col justify-between border border-[#DFDDD5] shadow-[0_14px_34px_-24px_rgba(26,26,24,0.2)]">
                 <div>
                   <div className="flex items-center justify-between mb-6">
-                    <span className="font-mono text-[11px] font-bold text-[#706E67]">
+                    <span className="font-mono text-[12px] font-bold text-[#706E67]">
                       01 · SYNC
                     </span>
                     <CalendarCheck2 className="w-5 h-5 text-[#354659]" strokeWidth={1.8} />
@@ -811,7 +811,7 @@ export function WelcomeGate() {
               <div className="h-full rounded-[22px] bg-[#1F1F1D] text-[#FAF9F6] p-7 sm:p-8 flex flex-col justify-between shadow-[0_20px_44px_-22px_rgba(26,26,24,0.42)]">
                 <div>
                   <div className="flex items-center justify-between mb-6">
-                    <span className="font-mono text-[11px] font-bold text-[#A5A29A]">
+                    <span className="font-mono text-[12px] font-bold text-[#A5A29A]">
                       02 · OFFLINE
                     </span>
                     <HardDriveDownload className="w-5 h-5 text-[#8BA5BE]" strokeWidth={1.8} />
@@ -839,7 +839,7 @@ export function WelcomeGate() {
               <div className="h-full rounded-[22px] bg-[#354659] text-[#FAF9F6] p-7 sm:p-8 flex flex-col justify-between shadow-[0_20px_44px_-22px_rgba(26,26,24,0.34)]">
                 <div>
                   <div className="flex items-center justify-between mb-6">
-                    <span className="font-mono text-[11px] font-bold text-[#D0DCE8]/80">
+                    <span className="font-mono text-[12px] font-bold text-[#D0DCE8]/80">
                       03 · EXPORT
                     </span>
                     <FileDown className="w-5 h-5 text-[#D9CCA8]" strokeWidth={1.8} />
@@ -891,7 +891,7 @@ export function WelcomeGate() {
             {/* Top Closing CTA */}
             <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-14 border-b border-white/12">
               <div>
-                <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-white/10 text-[#C8C5BA] text-[11px] font-bold uppercase tracking-[0.12em] mb-5">
+                <span className="inline-flex items-center px-3.5 py-1 rounded-full bg-white/10 text-[#C8C5BA] text-[12px] font-bold uppercase tracking-[0.12em] mb-5">
                   Gata de repetiție?
                 </span>
                 <h2 className="text-[clamp(2.1rem,4.6vw,3.9rem)] font-extrabold leading-[1.02] tracking-[-0.035em]">
@@ -929,7 +929,7 @@ export function WelcomeGate() {
             {/* 3-Column Utility Grid */}
             <div className="py-10 grid grid-cols-1 sm:grid-cols-3 gap-8 text-[13px]">
               <div>
-                <span className="inline-block px-3 py-1 rounded-full bg-white/[0.07] text-[#C8C5BA] text-[11px] font-bold uppercase tracking-[0.1em] mb-3">
+                <span className="inline-block px-3 py-1 rounded-full bg-white/[0.07] text-[#C8C5BA] text-[12px] font-bold uppercase tracking-[0.1em] mb-3">
                   platformă
                 </span>
                 <p className="text-[#A5A29A] leading-relaxed max-w-[28ch]">
@@ -939,7 +939,7 @@ export function WelcomeGate() {
               </div>
 
               <div>
-                <span className="inline-block px-3 py-1 rounded-full bg-white/[0.07] text-[#C8C5BA] text-[11px] font-bold uppercase tracking-[0.1em] mb-3">
+                <span className="inline-block px-3 py-1 rounded-full bg-white/[0.07] text-[#C8C5BA] text-[12px] font-bold uppercase tracking-[0.1em] mb-3">
                   navigare
                 </span>
                 <ul className="space-y-1.5 text-[#FAF9F6]/85 font-semibold">
@@ -995,7 +995,7 @@ export function WelcomeGate() {
                 <button
                   type="button"
                   onClick={() => setShowCredits((c) => !c)}
-                  className="self-start sm:self-end px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-[#354659] text-[#C8C5BA] hover:text-[#FAF9F6] text-[11px] font-bold uppercase tracking-[0.1em] transition-colors"
+                  className="self-start sm:self-end px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-[#354659] text-[#C8C5BA] hover:text-[#FAF9F6] text-[12px] font-bold uppercase tracking-[0.1em] transition-colors"
                 >
                   {showCredits ? 'Studio Monochrome · SetlistMaster' : 'credits'}
                 </button>

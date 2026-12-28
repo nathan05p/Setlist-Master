@@ -4,13 +4,18 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useWorkspaceStore, type HubTab } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
-import { useHubStore, type SharedAttachment } from '@/store/useHubStore'
+import { useHubStore, type HubAudioAsset, type SharedAttachment } from '@/store/useHubStore'
+import type { Song } from '@/types/database'
 import { getInitials } from '@/store/useProfileStore'
 import { BrandMark } from '@/components/landing/LandingMotion'
 import { CreateBoardModal } from '@/components/ui-custom/CreateBoardModal'
+import { HubBoards } from './HubBoards'
 import { MessagesHub } from './MessagesHub'
 import { StudioDaw } from '@/components/daw/StudioDaw'
 import { playMetronomeTick } from '@/lib/landingSetlist'
+import { confirmDelete, showToast } from '@/components/ui/feedback'
+import { buildBoardSongDropLayers } from '@/lib/smartChords'
+import { useCanvasStore } from '@/store/useCanvasStore'
 import { cn } from '@/lib/utils'
 import {
   LayoutGrid,
@@ -44,6 +49,13 @@ const NAV_ITEMS: { id: HubTab; label: string; icon: React.ComponentType<{ classN
   { id: 'daw', label: 'OpenDAW', icon: Sliders, badge: 'VIP' },
 ]
 
+const AUDIO_KIND_LABELS: Record<HubAudioAsset['kind'], string> = {
+  stem: 'Stem',
+  track: 'Negativ',
+  click: 'Click',
+  demo: 'Demo',
+}
+
 function formatDuration(sec: number) {
   const m = Math.floor(sec / 60)
   const s = Math.floor(sec % 60)
@@ -63,16 +75,18 @@ export function StudioHub() {
     setCurrentSongId,
     setMode,
   } = useWorkspaceStore()
-  const { boards, folders, songs, updateSong } = useLibraryStore()
+  const { boards, folders, songs, updateSong, addBoard } = useLibraryStore()
   const {
     documents,
     audioAssets,
     scores,
     addDocument,
+    updateDocument,
     removeDocument,
     addAudioAsset,
     removeAudioAsset,
     addScore,
+    updateScore,
     removeScore,
   } = useHubStore()
 
@@ -136,7 +150,14 @@ export function StudioHub() {
     if (dataUrl) {
       const audio = new Audio(dataUrl)
       audioElRef.current = audio
-      audio.play().catch(() => {})
+      audio.play().catch((error: DOMException) => {
+        // Pausing before playback starts also rejects; that is not a missing file
+        if (error.name === 'AbortError') return
+        setPlayingAudioId(null)
+        showToast('Fișierul nu mai este în memorie după reîncărcare. Importă-l din nou.', {
+          tone: 'error',
+        })
+      })
       audio.onended = () => setPlayingAudioId(null)
     } else {
       // Gentle rhythmic preview for sample library items
@@ -153,16 +174,29 @@ export function StudioHub() {
     const file = e.target.files?.[0]
     if (!file) return
     const url = URL.createObjectURL(file)
-    addAudioAsset({
-      title: file.name.replace(/\.[^/.]+$/, ''),
-      kind: 'stem',
-      bpm: 120,
-      songKey: 'G',
-      durationSec: 180,
-      instrument: 'Audio',
-      dataUrl: url,
-    })
     e.target.value = ''
+    const probe = new Audio()
+    const save = (durationSec: number) =>
+      addAudioAsset({
+        title: file.name.replace(/\.[^/.]+$/, ''),
+        kind: 'stem',
+        bpm: 0,
+        songKey: '',
+        durationSec,
+        instrument: 'Audio',
+        dataUrl: url,
+      })
+    probe.onloadedmetadata = () => {
+      save(Number.isFinite(probe.duration) ? probe.duration : 0)
+      showToast(`„${file.name}” este disponibil până închizi sau reîncarci pagina.`)
+    }
+    probe.onerror = () => {
+      URL.revokeObjectURL(url)
+      showToast(`„${file.name}” nu poate fi redat. Încearcă un fișier MP3, WAV sau M4A.`, {
+        tone: 'error',
+      })
+    }
+    probe.src = url
   }
 
   const handleOpenBoard = (boardId: string) => {
@@ -176,6 +210,48 @@ export function StudioHub() {
     stopAudioPreview()
     setMode('EDIT')
     setCurrentSetlistId(setlistId)
+    const setlist = allSetlists.find((sl) => sl.id === setlistId)
+    setCurrentSongId(setlist?.songIds?.[0] ?? null)
+    openCanvas()
+  }
+
+  /** Opens the program this song belongs to, or gives the song a board of its own. */
+  const handleOpenSongOnBoard = (song: Song) => {
+    stopAudioPreview()
+    setMode('EDIT')
+    const setlist = allSetlists.find((sl) => sl.songIds?.includes(song.id))
+    if (setlist) {
+      setCurrentSetlistId(setlist.id)
+    } else {
+      const { layers, addLayers } = useCanvasStore.getState()
+      const existing = boards.find(
+        (b) =>
+          b.name === song.title &&
+          layers.some((l) => l.song_id === b.id && l.songRef === song.id)
+      )
+      const boardId = existing?.id ?? addBoard(song.title)
+      setCurrentBoardId(boardId)
+      if (!existing) {
+        addLayers(
+          buildBoardSongDropLayers(
+            {
+              title: song.title,
+              songKey: song.original_key,
+              bpm: song.tempo,
+              meter: song.time_signature,
+              lyrics: song.lyrics,
+              structure: song.structure,
+              librarySongId: song.id,
+            },
+            boardId,
+            120,
+            120,
+            1
+          )
+        )
+      }
+    }
+    setCurrentSongId(song.id)
     openCanvas()
   }
 
@@ -235,7 +311,7 @@ export function StudioHub() {
                 <span className="block text-[14px] font-extrabold tracking-[-0.02em] leading-none text-[#FAF9F6]">
                   SetlistMaster
                 </span>
-                <span className="block text-[9.5px] font-mono uppercase tracking-[0.14em] text-[#8BA5BE] mt-1">
+                <span className="block text-[11px] font-mono uppercase tracking-[0.14em] text-[#8BA5BE] mt-1">
                   Studio Hub
                 </span>
               </div>
@@ -269,7 +345,7 @@ export function StudioHub() {
                   {item.badge && (
                     <span
                       className={cn(
-                        'px-1.5 py-0.5 rounded text-[9px] font-mono font-bold uppercase tracking-[0.06em]',
+                        'px-1.5 py-0.5 rounded text-[11px] font-mono font-bold uppercase tracking-[0.06em]',
                         active
                           ? 'bg-[#8E7334] text-[#FAF9F6]'
                           : 'bg-[#8E7334]/25 text-[#D9CCA8]'
@@ -301,12 +377,12 @@ export function StudioHub() {
                       {currentAccount.name}
                     </p>
                     {currentAccount.isVip && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/25 text-[#D9CCA8] text-[9px] font-mono font-bold">
+                      <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/25 text-[#D9CCA8] text-[11px] font-mono font-bold">
                         VIP
                       </span>
                     )}
                   </div>
-                  <p className="text-[10.5px] text-[#A5A29A] truncate">
+                  <p className="text-[11px] text-[#A5A29A] truncate">
                     {currentAccount.role}
                   </p>
                 </div>
@@ -316,7 +392,7 @@ export function StudioHub() {
                 <button
                   type="button"
                   onClick={() => openAuthModal('accounts')}
-                  className="flex-1 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[#FAF9F6] text-[11px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
+                  className="flex-1 h-8 rounded-lg bg-white/[0.08] hover:bg-white/[0.15] text-[#FAF9F6] text-[12px] font-bold inline-flex items-center justify-center gap-1.5 transition-colors"
                 >
                   <Users className="w-3.5 h-3.5" />
                   Schimbă
@@ -325,6 +401,7 @@ export function StudioHub() {
                   type="button"
                   onClick={handleSignOut}
                   title="Deconectare"
+                  aria-label="Deconectare"
                   className="h-8 px-2.5 rounded-lg bg-white/[0.06] hover:bg-[#9E473E]/30 text-[#C8C5BA] hover:text-white transition-colors"
                 >
                   <LogOut className="w-3.5 h-3.5" />
@@ -354,7 +431,7 @@ export function StudioHub() {
                 <div className="w-12 h-12 rounded-2xl bg-[#8E7334]/20 text-[#D9CCA8] flex items-center justify-center mx-auto mb-5">
                   <Lock className="w-5 h-5" />
                 </div>
-                <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#D9CCA8]">
+                <span className="text-[11px] font-mono uppercase tracking-[0.18em] text-[#D9CCA8]">
                   Funcție Premium · VIP
                 </span>
                 <h2 className="mt-2 text-[28px] font-extrabold tracking-[-0.03em]">
@@ -380,159 +457,12 @@ export function StudioHub() {
           <div className="max-w-[1180px] mx-auto px-5 sm:px-9 py-7 sm:py-9">
             {/* TAB: BOARDS (TABLE) */}
             {hubTab === 'boards' && (
-              <div>
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#706E67]">
-                      Workspace · Tablele tale
-                    </span>
-                    <h1 className="text-[clamp(1.8rem,3vw,2.5rem)] font-extrabold tracking-[-0.035em] mt-1">
-                      Bine ai venit, {currentAccount?.name?.split(' ')[0] || 'Director'}
-                    </h1>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateBoardOpen(true)}
-                    className="inline-flex items-center gap-2 h-11 px-5 rounded-full bg-[#1F1F1D] hover:bg-[#354659] text-[#FAF9F6] text-[13px] font-bold transition-colors self-start sm:self-end"
-                  >
-                    <Plus className="w-4 h-4" />
-                    <span>Tablă nouă</span>
-                  </button>
-                </div>
-
-                {/* Rounded-Square Minimalist Board Previews Grid */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {/* New Board Card */}
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateBoardOpen(true)}
-                    className="group rounded-[26px] border-2 border-dashed border-[#DFDDD5] hover:border-[#1F1F1D] bg-[#FAF9F6]/60 hover:bg-[#FAF9F6] aspect-[4/3] p-6 flex flex-col items-center justify-center text-center transition-all"
-                  >
-                    <div className="w-12 h-12 rounded-2xl bg-[#ECE9E2] group-hover:bg-[#1F1F1D] text-[#1A1A18] group-hover:text-[#FAF9F6] flex items-center justify-center transition-colors mb-3">
-                      <Plus className="w-5 h-5" />
-                    </div>
-                    <p className="text-[15px] font-extrabold text-[#1A1A18]">
-                      Creează o tablă nouă
-                    </p>
-                    <p className="text-[12px] text-[#6C6961] mt-1">
-                      Intri direct pe canvas-ul virtual
-                    </p>
-                  </button>
-
-                  {/* Saved Custom Boards */}
-                  {boards.map((board) => (
-                    <button
-                      key={board.id}
-                      type="button"
-                      onClick={() => handleOpenBoard(board.id)}
-                      className="group rounded-[26px] border border-[#DFDDD5] hover:border-[#354659] bg-[#FAF9F6] aspect-[4/3] p-4 flex flex-col text-left transition-all shadow-[0_14px_34px_-26px_rgba(26,26,24,0.28)] hover:-translate-y-0.5"
-                    >
-                      {/* Minimalist Graphic Wireframe Preview */}
-                      <div className="flex-1 rounded-[18px] bg-[#1F1F1D] p-4 relative overflow-hidden flex flex-col justify-between">
-                        <div
-                          className="absolute inset-0 opacity-[0.08]"
-                          style={{
-                            backgroundImage:
-                              'radial-gradient(#FAF9F6 0.8px, transparent 0.8px)',
-                            backgroundSize: '18px 18px',
-                          }}
-                        />
-                        <div className="relative flex items-center gap-1.5">
-                          <span className="px-2 py-0.5 rounded bg-[#354659] text-[#FAF9F6] font-mono text-[9px] font-bold">
-                            TABLĂ
-                          </span>
-                          <span className="w-8 h-1.5 rounded-full bg-white/15" />
-                        </div>
-                        <div className="relative grid grid-cols-3 gap-2 my-auto">
-                          <div className="h-9 rounded-lg bg-white/[0.08] border border-white/10" />
-                          <div className="h-9 rounded-lg bg-[#354659]/45 border border-[#8BA5BE]/30" />
-                          <div className="h-9 rounded-lg bg-[#8E7334]/25 border border-[#D9CCA8]/30" />
-                        </div>
-                        <div className="relative flex justify-end">
-                          <span className="w-6 h-6 rounded-full bg-white/10 group-hover:bg-[#FAF9F6] text-[#FAF9F6] group-hover:text-[#1F1F1D] flex items-center justify-center transition-colors">
-                            <ArrowUpRight className="w-3.5 h-3.5" />
-                          </span>
-                        </div>
-                      </div>
-                      <div className="pt-3 px-1">
-                        <p className="text-[15px] font-extrabold text-[#1A1A18] truncate">
-                          {board.name}
-                        </p>
-                        <p className="text-[11.5px] text-[#6C6961] truncate mt-0.5">
-                          {board.details || 'Tablă personalizată · Click pentru editare'}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-
-                  {/* Saved Setlist Boards */}
-                  {allSetlists.map((sl, idx) => {
-                    const count = (sl.songIds || []).length
-                    return (
-                      <button
-                        key={sl.id}
-                        type="button"
-                        onClick={() => handleOpenSetlist(sl.id)}
-                        className="group rounded-[26px] border border-[#DFDDD5] hover:border-[#354659] bg-[#FAF9F6] aspect-[4/3] p-4 flex flex-col text-left transition-all shadow-[0_14px_34px_-26px_rgba(26,26,24,0.28)] hover:-translate-y-0.5"
-                      >
-                        <div
-                          className={cn(
-                            'flex-1 rounded-[18px] p-4 relative overflow-hidden flex flex-col justify-between',
-                            idx % 2 === 0 ? 'bg-[#ECE9E2]' : 'bg-[#354659] text-[#FAF9F6]'
-                          )}
-                        >
-                          <div className="flex items-center justify-between">
-                            <span
-                              className={cn(
-                                'px-2 py-0.5 rounded font-mono text-[9px] font-bold uppercase',
-                                idx % 2 === 0
-                                  ? 'bg-[#1F1F1D] text-[#FAF9F6]'
-                                  : 'bg-white/15 text-[#FAF9F6]'
-                              )}
-                            >
-                              {count} {count === 1 ? 'piesă' : 'piese'}
-                            </span>
-                            <ArrowUpRight className="w-3.5 h-3.5 opacity-60 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
-                          </div>
-                          <div className="space-y-1.5 my-auto">
-                            <div
-                              className={cn(
-                                'h-5 rounded-md px-2 flex items-center justify-between text-[9px] font-mono',
-                                idx % 2 === 0
-                                  ? 'bg-white/80 text-[#1A1A18]'
-                                  : 'bg-white/10 text-[#FAF9F6]'
-                              )}
-                            >
-                              <span className="w-2/3 h-1.5 rounded bg-current opacity-30" />
-                              <span className="font-bold">G</span>
-                            </div>
-                            <div
-                              className={cn(
-                                'h-5 rounded-md px-2 flex items-center justify-between text-[9px] font-mono',
-                                idx % 2 === 0
-                                  ? 'bg-white/80 text-[#1A1A18]'
-                                  : 'bg-white/10 text-[#FAF9F6]'
-                              )}
-                            >
-                              <span className="w-1/2 h-1.5 rounded bg-current opacity-30" />
-                              <span className="font-bold">D</span>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="pt-3 px-1">
-                          <p className="text-[15px] font-extrabold text-[#1A1A18] truncate">
-                            {sl.name}
-                          </p>
-                          <p className="text-[11.5px] text-[#6C6961] truncate mt-0.5">
-                            {sl.details || sl.folderName}
-                          </p>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
+              <HubBoards
+                userName={currentAccount?.name?.split(' ')[0] || 'Director'}
+                onCreate={() => setIsCreateBoardOpen(true)}
+                onOpenBoard={handleOpenBoard}
+                onOpenSetlist={handleOpenSetlist}
+              />
             )}
 
             {/* TAB: DOCUMENTS */}
@@ -540,15 +470,12 @@ export function StudioHub() {
               <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#706E67]">
-                      Arhivă Studio
-                    </span>
                     <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">
                       Documente & Notițe
                     </h1>
                   </div>
                   <div className="flex items-center gap-2">
-                    <input
+                    <input aria-label="Titlu document nou"
                       type="text"
                       value={newDocTitle}
                       onChange={(e) => setNewDocTitle(e.target.value)}
@@ -562,7 +489,7 @@ export function StudioHub() {
                         const id = addDocument({
                           title,
                           category: 'Notițe',
-                          content: 'Scrie aici notițele pentru echipă...',
+                          content: '',
                           author: currentAccount?.name || 'Director',
                         })
                         setSelectedDocId(id)
@@ -582,26 +509,33 @@ export function StudioHub() {
                       <div
                         key={d.id}
                         className={cn(
-                          'flex items-center justify-between gap-2 p-4 rounded-2xl border cursor-pointer transition-colors',
+                          'relative flex items-center justify-between gap-2 p-4 rounded-2xl border transition-colors',
                           activeDoc?.id === d.id
                             ? 'bg-[#1F1F1D] border-[#1F1F1D] text-[#FAF9F6]'
                             : 'bg-[#FAF9F6] border-[#DFDDD5] hover:border-[#354659]'
                         )}
-                        onClick={() => setSelectedDocId(d.id)}
                       >
-                        <div className="min-w-0">
-                          <span className="text-[10px] font-mono uppercase opacity-65">
-                            {d.category}
-                          </span>
-                          <p className="text-[13.5px] font-bold truncate">{d.title}</p>
-                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={activeDoc?.id === d.id}
+                          onClick={() => setSelectedDocId(d.id)}
+                          className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-2xl"
+                        >
+                          <span className="block text-[14px] font-bold truncate">{d.title}</span>
+                          <span className="block text-[12px] opacity-75">{d.category}</span>
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
-                            removeDocument(d.id)
+                            confirmDelete({
+                              title: `Ștergi „${d.title}”?`,
+                              description: 'Documentul nu mai poate fi recuperat.',
+                              onConfirm: () => removeDocument(d.id),
+                            })
                           }}
-                          className="p-1.5 rounded-lg opacity-50 hover:opacity-100 hover:bg-white/10"
+                          aria-label={`Șterge documentul ${d.title}`}
+                          className="relative z-10 p-3 -m-1.5 rounded-lg opacity-75 hover:opacity-100 hover:bg-black/10"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -611,19 +545,27 @@ export function StudioHub() {
                   <div className="lg:col-span-8 rounded-[24px] border border-[#DFDDD5] bg-[#FAF9F6] p-6 sm:p-8 min-h-[380px]">
                     {activeDoc ? (
                       <>
-                        <div className="flex items-center justify-between pb-4 border-b border-[#DFDDD5]">
-                          <div>
-                            <span className="text-[10.5px] font-mono uppercase tracking-[0.12em] text-[#8E7334]">
-                              {activeDoc.category} · {activeDoc.author}
-                            </span>
-                            <h2 className="text-[22px] font-extrabold tracking-[-0.02em] mt-1">
-                              {activeDoc.title}
-                            </h2>
-                          </div>
+                        <div className="pb-4 border-b border-[#DFDDD5]">
+                          <input
+                            aria-label="Titlul documentului"
+                            value={activeDoc.title}
+                            onChange={(e) => updateDocument(activeDoc.id, { title: e.target.value })}
+                            className="w-full rounded-lg bg-transparent text-[22px] font-extrabold tracking-[-0.02em]"
+                          />
+                          <p className="text-[13px] text-[#6C6961] mt-1">
+                            {activeDoc.category} · {activeDoc.author} · se salvează automat pe acest
+                            dispozitiv
+                          </p>
                         </div>
-                        <pre className="mt-5 whitespace-pre-wrap font-sans text-[14.5px] leading-[1.7] text-[#33322E]">
-                          {activeDoc.content}
-                        </pre>
+                        <textarea
+                          key={activeDoc.id}
+                          aria-label="Conținutul documentului"
+                          value={activeDoc.content}
+                          onChange={(e) => updateDocument(activeDoc.id, { content: e.target.value })}
+                          placeholder="Scrie notițele pentru echipă…"
+                          rows={14}
+                          className="mt-5 w-full flex-1 resize-none rounded-lg bg-transparent text-[15px] leading-[1.7] text-[#33322E] placeholder:text-[#6C6961]"
+                        />
                       </>
                     ) : (
                       <p className="text-[#706E67]">Selectează un document.</p>
@@ -638,9 +580,6 @@ export function StudioHub() {
               <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#706E67]">
-                      Bibliotecă Audio
-                    </span>
                     <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">
                       Fișiere Audio & Stems
                     </h1>
@@ -683,6 +622,13 @@ export function StudioHub() {
                         <div className="flex items-center gap-4 min-w-0">
                           <button
                             type="button"
+                            aria-label={
+                              playing
+                                ? `Oprește ${asset.title}`
+                                : asset.dataUrl
+                                  ? `Ascultă ${asset.title}`
+                                  : `Ascultă tempo-ul pentru ${asset.title}`
+                            }
                             onClick={() =>
                               toggleAudioPreview(asset.id, asset.dataUrl, asset.bpm)
                             }
@@ -703,14 +649,16 @@ export function StudioHub() {
                             <p className="text-[14.5px] font-bold text-[#1A1A18] truncate">
                               {asset.title}
                             </p>
-                            <div className="flex items-center gap-2 text-[11px] font-mono text-[#706E67] mt-0.5">
-                              <span className="uppercase">{asset.kind}</span>
-                              <span>·</span>
-                              <span>{asset.bpm} BPM</span>
-                              <span>·</span>
-                              <span>Key {asset.songKey}</span>
-                              <span>·</span>
-                              <span>{formatDuration(asset.durationSec)}</span>
+                            <div className="flex items-center gap-2 text-[12px] font-mono text-[#706E67] mt-0.5">
+                              {[
+                                AUDIO_KIND_LABELS[asset.kind],
+                                asset.bpm > 0 && `${asset.bpm} BPM`,
+                                asset.songKey,
+                                asset.durationSec > 0 && formatDuration(asset.durationSec),
+                                !asset.dataUrl && 'exemplu',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ')}
                             </div>
                           </div>
                         </div>
@@ -719,20 +667,27 @@ export function StudioHub() {
                           <button
                             type="button"
                             onClick={() => setHubTab('daw')}
-                            className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-[#ECE9E2] hover:bg-[#354659] hover:text-[#FAF9F6] text-[11.5px] font-bold transition-colors"
+                            className="hidden sm:inline-flex px-3 py-1.5 rounded-full bg-[#ECE9E2] hover:bg-[#354659] hover:text-[#FAF9F6] text-[12px] font-bold transition-colors"
                           >
                             Deschide în DAW
                           </button>
                           <button
                             type="button"
-                            onClick={() => {
-                              if (playingAudioId === asset.id) stopAudioPreview()
-                              if (asset.dataUrl?.startsWith('blob:')) {
-                                URL.revokeObjectURL(asset.dataUrl)
-                              }
-                              removeAudioAsset(asset.id)
-                            }}
-                            className="p-2 rounded-full text-[#A5A29A] hover:text-[#9E473E]"
+                            onClick={() =>
+                              confirmDelete({
+                                title: `Ștergi „${asset.title}”?`,
+                                description: 'Fișierul dispare din bibliotecă. Originalul de pe calculator rămâne.',
+                                onConfirm: () => {
+                                  if (playingAudioId === asset.id) stopAudioPreview()
+                                  if (asset.dataUrl?.startsWith('blob:')) {
+                                    URL.revokeObjectURL(asset.dataUrl)
+                                  }
+                                  removeAudioAsset(asset.id)
+                                },
+                              })
+                            }
+                            aria-label={`Șterge ${asset.title}`}
+                            className="p-3 rounded-full text-[#6C6961] hover:text-[#8A3226]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -749,15 +704,12 @@ export function StudioHub() {
               <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#706E67]">
-                      ChordPro & Partituri
-                    </span>
                     <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">
                       Partituri
                     </h1>
                   </div>
                   <div className="flex items-center gap-2">
-                    <input
+                    <input aria-label="Titlu partitură"
                       type="text"
                       value={newScoreTitle}
                       onChange={(e) => setNewScoreTitle(e.target.value)}
@@ -791,27 +743,36 @@ export function StudioHub() {
                     {scores.map((s) => (
                       <div
                         key={s.id}
-                        onClick={() => setSelectedScoreId(s.id)}
                         className={cn(
-                          'p-4 rounded-2xl border cursor-pointer flex items-center justify-between gap-2 transition-colors',
+                          'relative p-4 rounded-2xl border flex items-center justify-between gap-2 transition-colors',
                           activeScore?.id === s.id
                             ? 'bg-[#354659] border-[#354659] text-[#FAF9F6]'
                             : 'bg-[#FAF9F6] border-[#DFDDD5] hover:border-[#354659]'
                         )}
                       >
-                        <div className="min-w-0">
-                          <p className="text-[14px] font-bold truncate">{s.title}</p>
-                          <p className="text-[11px] font-mono opacity-75 mt-0.5">
-                            Key {s.songKey} · {s.bpm} BPM · {s.meter}
-                          </p>
-                        </div>
+                        <button
+                          type="button"
+                          aria-pressed={activeScore?.id === s.id}
+                          onClick={() => setSelectedScoreId(s.id)}
+                          className="min-w-0 flex-1 text-left after:absolute after:inset-0 after:rounded-2xl"
+                        >
+                          <span className="block text-[14px] font-bold truncate">{s.title}</span>
+                          <span className="block text-[12px] opacity-75 mt-0.5">
+                            {s.songKey} · {s.bpm} BPM · {s.meter}
+                          </span>
+                        </button>
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation()
-                            removeScore(s.id)
+                            confirmDelete({
+                              title: `Ștergi „${s.title}”?`,
+                              description: 'Partitura nu mai poate fi recuperată.',
+                              onConfirm: () => removeScore(s.id),
+                            })
                           }}
-                          className="p-1.5 opacity-60 hover:opacity-100"
+                          aria-label={`Șterge partitura ${s.title}`}
+                          className="relative z-10 p-3 -m-1.5 rounded-lg opacity-75 hover:opacity-100 hover:bg-black/10"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -827,14 +788,20 @@ export function StudioHub() {
                               {activeScore.title}
                             </h2>
                             <p className="text-[12px] font-mono text-[#354659] mt-0.5">
-                              Key {activeScore.songKey} · {activeScore.bpm} BPM ·{' '}
+                              {activeScore.songKey} · {activeScore.bpm} BPM ·{' '}
                               {activeScore.meter}
                             </p>
                           </div>
                         </div>
-                        <pre className="mt-5 whitespace-pre-wrap font-mono text-[13.5px] leading-[1.85] text-[#1A1A18]">
-                          {activeScore.chordPro}
-                        </pre>
+                        <textarea
+                          key={activeScore.id}
+                          aria-label="Partitura în format ChordPro"
+                          value={activeScore.chordPro}
+                          onChange={(e) => updateScore(activeScore.id, { chordPro: e.target.value })}
+                          rows={16}
+                          spellCheck={false}
+                          className="mt-5 w-full resize-none rounded-lg bg-transparent font-mono text-[14px] leading-[1.85] text-[#1A1A18]"
+                        />
                       </>
                     ) : (
                       <p className="text-[#706E67]">Selectează o partitură.</p>
@@ -849,16 +816,13 @@ export function StudioHub() {
               <div className="space-y-6">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                   <div>
-                    <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#706E67]">
-                      Bibliotecă de versuri
-                    </span>
                     <h1 className="text-[28px] font-extrabold tracking-[-0.03em]">
                       Versuri
                     </h1>
                   </div>
                   <div className="relative w-full sm:w-[260px]">
                     <Search className="w-3.5 h-3.5 text-[#706E67] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
+                    <input aria-label="Caută după titlu sau vers"
                       type="text"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
@@ -883,8 +847,8 @@ export function StudioHub() {
                         )}
                       >
                         <p className="text-[14px] font-bold truncate">{s.title}</p>
-                        <p className="text-[11px] font-mono opacity-70 mt-0.5">
-                          Key {s.original_key || 'G'} · {s.tempo || '—'} BPM
+                        <p className="text-[12px] font-mono opacity-70 mt-0.5">
+                          {s.original_key || 'G'} · {s.tempo || '—'} BPM
                         </p>
                       </button>
                     ))}
@@ -898,7 +862,7 @@ export function StudioHub() {
                               {activeSong.title}
                             </h2>
                             <p className="text-[12px] font-mono text-[#706E67] mt-0.5">
-                              Key {activeSong.original_key || 'G'} ·{' '}
+                              {activeSong.original_key || 'G'} ·{' '}
                               {activeSong.tempo || '—'} BPM ·{' '}
                               {activeSong.theme || 'Repertoriu'}
                             </p>
@@ -909,17 +873,14 @@ export function StudioHub() {
                               onClick={() =>
                                 setLyricFontSize((sz) => (sz === 'md' ? 'lg' : 'md'))
                               }
-                              className="px-3 py-1.5 rounded-full bg-[#ECE9E2] text-[11px] font-bold"
+                              className="px-3 py-1.5 rounded-full bg-[#ECE9E2] text-[12px] font-bold"
                             >
                               {lyricFontSize === 'md' ? 'A+' : 'A−'}
                             </button>
                             <button
                               type="button"
-                              onClick={() => {
-                                setCurrentSongId(activeSong.id)
-                                openCanvas()
-                              }}
-                              className="px-3.5 py-1.5 rounded-full bg-[#1F1F1D] text-[#FAF9F6] text-[11.5px] font-bold inline-flex items-center gap-1"
+                              onClick={() => handleOpenSongOnBoard(activeSong)}
+                              className="px-3.5 py-1.5 rounded-full bg-[#1F1F1D] text-[#FAF9F6] text-[12px] font-bold inline-flex items-center gap-1"
                             >
                               Pe tablă
                               <ArrowUpRight className="w-3.5 h-3.5" />
@@ -928,6 +889,7 @@ export function StudioHub() {
                         </div>
 
                         <textarea
+                aria-label="Versurile piesei"
                           value={activeSong.lyrics || ''}
                           onChange={(e) => {
                             updateSong(activeSong.id, { lyrics: e.target.value })
@@ -947,7 +909,7 @@ export function StudioHub() {
                         />
 
                         {savedLyricToast && (
-                          <div className="pt-2 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#3E463D]">
+                          <div className="pt-2 inline-flex items-center gap-1.5 text-[12px] font-bold text-[#3E463D]">
                             <Check className="w-3.5 h-3.5" />
                             Salvat automat local
                           </div>

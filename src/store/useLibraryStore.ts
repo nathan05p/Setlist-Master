@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { createSafeStorage } from '@/lib/safeStorage'
 import { Song, Folder, Board } from '@/types/database'
 
 const generateId = () => Math.random().toString(36).substring(2, 15)
@@ -301,6 +302,7 @@ export const useLibraryStore = create<LibraryState>()(
     }),
     {
       name: 'setlist-library-storage-v2',
+      storage: createSafeStorage(),
     }
   )
 )

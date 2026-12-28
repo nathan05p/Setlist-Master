@@ -215,7 +215,7 @@ export function LandingIntro({ onLiftStart, onComplete }: LandingIntroProps) {
         <span className="absolute bottom-0 left-0 w-5 h-5 border-b border-l border-[#FAF9F6]/20" />
         <span className="absolute bottom-0 right-0 w-5 h-5 border-b border-r border-[#FAF9F6]/20" />
 
-        <div className="absolute top-0 left-8 right-8 flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.2em] text-[#A5A29A]/90 leading-none pt-1">
+        <div className="absolute top-0 left-8 right-8 flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.2em] text-[#A5A29A]/90 leading-none pt-1">
           <span className="hidden sm:inline">48kHz · 24-bit</span>
           <span
             className={cn(
@@ -228,7 +228,7 @@ export function LandingIntro({ onLiftStart, onComplete }: LandingIntroProps) {
           <span className="tabular-nums text-[#8BA5BE]">{meterLabel}</span>
         </div>
 
-        <div className="absolute bottom-0 inset-x-0 flex items-center justify-center text-[9.5px] font-mono uppercase tracking-[0.26em] text-[#A5A29A]/45">
+        <div className="absolute bottom-0 inset-x-0 flex items-center justify-center text-[11px] font-mono uppercase tracking-[0.26em] text-[#A5A29A]/45">
           Click pentru a intra
         </div>
       </div>
@@ -254,7 +254,7 @@ export function LandingIntro({ onLiftStart, onComplete }: LandingIntroProps) {
                 animationDelay: stem.delay,
               }}
             >
-              <span className="hidden sm:inline-block w-20 text-[9px] font-mono tracking-[0.16em] text-[#A5A29A]/65 shrink-0">
+              <span className="hidden sm:inline-block w-20 text-[11px] font-mono tracking-[0.16em] text-[#A5A29A]/65 shrink-0">
                 {stem.label}
               </span>
               <svg
@@ -307,7 +307,7 @@ export function LandingIntro({ onLiftStart, onComplete }: LandingIntroProps) {
         {/* Subtle Centered Stereo Lock Indicator (appears only when stems lock!) */}
         <div
           className={cn(
-            'mt-7 flex items-center gap-3 text-[10px] font-mono uppercase tracking-[0.24em] transition-all duration-500',
+            'mt-7 flex items-center gap-3 text-[11px] font-mono uppercase tracking-[0.24em] transition-all duration-500',
             phase === 'locked'
               ? 'opacity-100 translate-y-0 text-[#D9CCA8]'
               : 'opacity-45 translate-y-1 text-[#A5A29A]'

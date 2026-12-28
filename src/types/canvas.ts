@@ -32,4 +32,8 @@ export interface CanvasLayer {
   is_locked: boolean
   parent_layer_id?: string | null
   groupId?: string
+  /** Shared by all layers created when one song is placed on a board */
+  placementId?: string
+  /** Library id of the song these layers were built from */
+  songRef?: string
 }

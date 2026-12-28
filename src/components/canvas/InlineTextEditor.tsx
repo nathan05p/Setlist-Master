@@ -90,6 +90,8 @@ export default function InlineTextEditor({
       onTouchStart={(e) => e.stopPropagation()}
     >
       <textarea
+                data-own-focus
+                aria-label="Textul elementului"
         ref={textareaRef}
         value={text}
         onChange={handleChange}
@@ -111,13 +113,13 @@ export default function InlineTextEditor({
         className={cn(
           'block rounded-2xl outline-none resize-both transition-shadow shadow-xl',
           isNote
-            ? 'bg-transparent border-2 border-[#E85A3C] p-3 text-center overflow-y-auto'
+            ? 'bg-transparent border-2 border-[#354659] p-3 text-center overflow-y-auto'
             : isDarkCanvas
-            ? 'bg-[#262823]/96 border-2 border-[#76BED0] px-3 py-2 backdrop-blur-xl overflow-y-auto'
-            : 'bg-[#FAF9F6]/96 border-2 border-[#2E8FA8] px-3 py-2 backdrop-blur-xl overflow-y-auto'
+            ? 'bg-[#262823]/96 border-2 border-[#8BA5BE] px-3 py-2 backdrop-blur-xl overflow-y-auto'
+            : 'bg-[#FAF9F6]/96 border-2 border-[#354659] px-3 py-2 backdrop-blur-xl overflow-y-auto'
         )}
       />
-      <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#2F312E]/95 text-[#FAF9F6] text-[10px] font-semibold shadow-md backdrop-blur-md">
+      <div className="mt-1.5 inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#1F1F1D]/95 text-[#FAF9F6] text-[11px] font-semibold shadow-md backdrop-blur-md">
         <span className="hidden sm:inline">{isChord ? 'Enter' : 'Ctrl+Enter'} sau Esc pentru salvare</span>
         <button
           type="button"

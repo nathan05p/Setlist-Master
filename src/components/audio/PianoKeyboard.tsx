@@ -79,7 +79,7 @@ export function PianoKeyboard({
   return (
     <div className="space-y-2.5">
       {/* Keyboard Container */}
-      <div className="relative w-full h-36 sm:h-40 rounded-2xl bg-[#2F312E] p-2 shadow-inner border border-[#3B3E36] select-none overflow-x-auto">
+      <div className="relative w-full h-36 sm:h-40 rounded-2xl bg-[#1F1F1D] p-2 shadow-inner border border-[#3B3E36] select-none overflow-x-auto">
         <div className="relative flex h-full min-w-[440px]">
           {whiteKeys.map((wk) => {
             const isActive = activeMidis.has(wk.midi)
@@ -99,22 +99,22 @@ export function PianoKeyboard({
                   }}
                   aria-label={`Notă ${wk.note}`}
                   className={cn(
-                    'w-full h-full rounded-b-xl border border-[#D8DAD3] flex flex-col items-center justify-end pb-2 transition-all duration-100 active:scale-[0.98] touch-none',
+                    'w-full h-full rounded-b-xl border border-[#DFDDD5] flex flex-col items-center justify-end pb-2 transition-all duration-100 active:scale-[0.98] touch-none',
                     isActive
-                      ? 'bg-[#F55D3E] text-white border-[#E04D2F] shadow-[inset_0_-4px_12px_rgba(0,0,0,0.2)]'
+                      ? 'bg-[#A33E2F] text-white border-[#8A3226] shadow-[inset_0_-4px_12px_rgba(0,0,0,0.2)]'
                       : isSelected
-                      ? 'bg-[#CBE6EE] text-[#1D5F72] border-[#76BED0]'
-                      : 'bg-[#FAF9F6] text-[#878E88] hover:bg-white'
+                      ? 'bg-[#CBE6EE] text-[#1D5F72] border-[#8BA5BE]'
+                      : 'bg-[#FAF9F6] text-[#6C6961] hover:bg-white'
                   )}
                 >
                   <span
                     className={cn(
-                      'text-[10px] font-mono font-bold leading-none',
+                      'text-[11px] font-mono font-bold leading-none',
                       isActive
                         ? 'text-white scale-110'
                         : isSelected
                         ? 'text-[#1D5F72]'
-                        : 'text-[#878E88]/80'
+                        : 'text-[#6C6961]'
                     )}
                   >
                     {wk.label}
@@ -135,13 +135,13 @@ export function PianoKeyboard({
                     className={cn(
                       'absolute top-0 z-20 w-[68%] h-[60%] rounded-b-lg border flex flex-col items-center justify-end pb-1.5 transition-all duration-100 shadow-md active:scale-[0.97] touch-none',
                       isBlackActive
-                        ? 'bg-[#F7CB15] text-[#2F312E] border-[#D4A20A]'
+                        ? 'bg-[#D9CCA8] text-[#1A1A18] border-[#8E7334]'
                         : isBlackSelected
-                        ? 'bg-[#2E8FA8] text-white border-[#76BED0]'
+                        ? 'bg-[#354659] text-white border-[#8BA5BE]'
                         : 'bg-[#262823] text-[#A4A8A0] border-[#1C1D1A] hover:bg-[#3B3E36]'
                     )}
                   >
-                    <span className="text-[8px] font-mono font-bold leading-none">
+                    <span className="text-[11px] font-mono font-bold leading-none">
                       {wk.black.label}
                     </span>
                   </button>
@@ -153,11 +153,11 @@ export function PianoKeyboard({
       </div>
 
       {/* Note List Pill Underneath */}
-      <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#F4F3EE] border border-[#D8DAD3]">
-        <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#747A74]">
+      <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#F5F4F0] border border-[#DFDDD5]">
+        <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C6961]">
           Note:
         </span>
-        <span className="font-mono text-xs font-extrabold text-[#2F312E] tracking-wide truncate">
+        <span className="font-mono text-xs font-extrabold text-[#1A1A18] tracking-wide truncate">
           {displayList}
         </span>
       </div>

@@ -19,25 +19,21 @@ export const ROLE_OPTIONS: { id: MusicianRole; label: string }[] = [
   { id: 'Worship Leader', label: 'Worship Leader' },
   { id: 'Music Director', label: 'Music Director' },
   { id: 'Vocalist', label: 'Vocalist' },
-  { id: 'Chitarist', label: 'Guitarist' },
-  { id: 'Clăpar', label: 'Keys' },
-  { id: 'Bassist', label: 'Bassist' },
-  { id: 'Toboșar', label: 'Drummer' },
-  { id: 'Mixerist / Sunetist', label: 'Sound Engineer' },
-  { id: 'Producător', label: 'Producer' },
+  { id: 'Chitarist', label: 'Chitarist' },
+  { id: 'Clăpar', label: 'Clape' },
+  { id: 'Bassist', label: 'Basist' },
+  { id: 'Toboșar', label: 'Tobe' },
+  { id: 'Mixerist / Sunetist', label: 'Sunet' },
+  { id: 'Producător', label: 'Producător' },
 ]
-
-export const ROLE_LABELS_EN: Record<MusicianRole, string> = Object.fromEntries(
-  ROLE_OPTIONS.map((r) => [r.id, r.label])
-) as Record<MusicianRole, string>
 
 export const AVATAR_GRADIENTS: Record<AvatarBgId, { label: string; from: string; to: string }> = {
   coral: { label: 'Coral', from: '#E85A3C', to: '#F5916B' },
-  sky: { label: 'Sky', from: '#2E8FA8', to: '#76BED0' },
-  sage: { label: 'Sage', from: '#566246', to: '#8CA78A' },
-  amber: { label: 'Amber', from: '#C88D0A', to: '#F2BE32' },
-  plum: { label: 'Plum', from: '#574278', to: '#9474AD' },
-  espresso: { label: 'Charcoal', from: '#2F312E', to: '#5A5E56' },
+  sky: { label: 'Turcoaz', from: '#2E8FA8', to: '#76BED0' },
+  sage: { label: 'Verde', from: '#566246', to: '#8CA78A' },
+  amber: { label: 'Chihlimbar', from: '#C88D0A', to: '#F2BE32' },
+  plum: { label: 'Prună', from: '#574278', to: '#9474AD' },
+  espresso: { label: 'Grafit', from: '#2F312E', to: '#5A5E56' },
 }
 
 export function getInitials(name: string): string {

@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog'
 import { useAuthStore } from '@/store/useAuthStore'
 import { ROLE_OPTIONS, useProfileStore, getInitials, type MusicianRole } from '@/store/useProfileStore'
+import { confirmDelete } from '@/components/ui/feedback'
 import { cn } from '@/lib/utils'
 import {
   ArrowRight,
@@ -146,43 +147,36 @@ export function AuthModal({
         {/* Top Obsidian Header Strip */}
         <div className="bg-[#1F1F1D] text-[#FAF9F6] px-6 pt-6 pb-5 border-b border-white/10">
           <DialogHeader>
-            <div className="flex items-center justify-between gap-3 mb-1.5 pr-8">
-              <span className="text-[10.5px] font-mono uppercase tracking-[0.18em] text-[#8BA5BE]">
-                SetlistMaster · Acces
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-[0.1em] px-2.5 py-1 rounded-full bg-white/[0.08] text-[#C8C5BA]">
-                {isSupabaseReady ? (
-                  <>
-                    <Cloud className="w-3 h-3 text-[#9BB099]" />
-                    Cloud + Local
-                  </>
-                ) : (
-                  <>
-                    <HardDrive className="w-3 h-3 text-[#D9CCA8]" />
-                    Local
-                  </>
-                )}
-              </span>
-            </div>
             <DialogTitle className="text-[22px] font-extrabold tracking-[-0.03em] text-[#FAF9F6] text-left">
               {tab === 'accounts'
                 ? 'Alege contul tău'
                 : tab === 'signin'
                   ? 'Bine ai revenit'
-                  : 'Creează contul Studio'}
+                  : 'Creează un cont'}
             </DialogTitle>
+            <p className="flex items-center gap-1.5 text-[13px] text-[#C8C5BA]">
+              {isSupabaseReady ? (
+                <Cloud aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              ) : (
+                <HardDrive aria-hidden="true" className="w-3.5 h-3.5 shrink-0" />
+              )}
+              {isSupabaseReady
+                ? 'Contul este în cloud. Tablele rămân pe acest dispozitiv.'
+                : 'Contul și tablele rămân doar pe acest dispozitiv.'}
+            </p>
           </DialogHeader>
 
           {/* Segmented Mode Tabs */}
           <div className="mt-4 grid grid-cols-3 gap-1 p-1 rounded-full bg-white/[0.07] border border-white/10">
             <button
               type="button"
+              aria-pressed={tab === 'accounts'}
               onClick={() => {
                 setTab('accounts')
                 setError(null)
               }}
               className={cn(
-                'inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-[11.5px] font-bold transition-colors',
+                'inline-flex items-center justify-center gap-1.5 h-10 rounded-full text-[13px] font-bold transition-colors',
                 tab === 'accounts'
                   ? 'bg-[#FAF9F6] text-[#1F1F1D]'
                   : 'text-[#C8C5BA] hover:text-white'
@@ -193,12 +187,13 @@ export function AuthModal({
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'signin'}
               onClick={() => {
                 setTab('signin')
                 setError(null)
               }}
               className={cn(
-                'inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-[11.5px] font-bold transition-colors',
+                'inline-flex items-center justify-center gap-1.5 h-10 rounded-full text-[13px] font-bold transition-colors',
                 tab === 'signin'
                   ? 'bg-[#FAF9F6] text-[#1F1F1D]'
                   : 'text-[#C8C5BA] hover:text-white'
@@ -209,12 +204,13 @@ export function AuthModal({
             </button>
             <button
               type="button"
+              aria-pressed={tab === 'signup'}
               onClick={() => {
                 setTab('signup')
                 setError(null)
               }}
               className={cn(
-                'inline-flex items-center justify-center gap-1.5 py-1.5 rounded-full text-[11.5px] font-bold transition-colors',
+                'inline-flex items-center justify-center gap-1.5 h-10 rounded-full text-[13px] font-bold transition-colors',
                 tab === 'signup'
                   ? 'bg-[#FAF9F6] text-[#1F1F1D]'
                   : 'text-[#C8C5BA] hover:text-white'
@@ -228,14 +224,14 @@ export function AuthModal({
 
         <div className="p-6">
           {error && (
-            <div className="mb-4 flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#9E473E]/10 border border-[#9E473E]/25 text-[#7F2F28] text-[12.5px] font-medium">
+            <div role="alert" className="mb-4 flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#9E473E]/10 border border-[#9E473E]/25 text-[#7F2F28] text-[12.5px] font-medium">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {notice && (
-            <div className="mb-4 flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#3E463D]/10 border border-[#3E463D]/25 text-[#2E352D] text-[12.5px] font-medium">
+            <div role="status" className="mb-4 flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#3E463D]/10 border border-[#3E463D]/25 text-[#2E352D] text-[12.5px] font-medium">
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{notice}</span>
             </div>
@@ -293,12 +289,12 @@ export function AuthModal({
                                   {acc.name}
                                 </p>
                                 {acc.isVip && (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/15 text-[#8E7334] text-[9.5px] font-mono font-bold uppercase">
+                                  <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/15 text-[#6B5520] text-[11px] font-mono font-bold uppercase">
                                     VIP
                                   </span>
                                 )}
                               </div>
-                              <p className="text-[11.5px] text-[#6C6961] truncate">
+                              <p className="text-[12px] text-[#6C6961] truncate">
                                 {acc.role} · {acc.email}
                               </p>
                             </div>
@@ -307,9 +303,20 @@ export function AuthModal({
 
                           <button
                             type="button"
-                            onClick={() => removeSavedAccount(acc.id)}
+                            onClick={() =>
+                              confirmDelete({
+                                title: `Elimini contul „${acc.name}”?`,
+                                description:
+                                  acc.provider === 'supabase'
+                                    ? 'Dispare din lista de pe acest dispozitiv. Te poți autentifica din nou oricând.'
+                                    : 'Contul există doar pe acest dispozitiv și nu poate fi recuperat.',
+                                confirmLabel: 'Elimină',
+                                onConfirm: () => removeSavedAccount(acc.id),
+                              })
+                            }
+                            aria-label={`Elimină contul ${acc.name}`}
                             title="Șterge contul de pe acest dispozitiv"
-                            className="p-1.5 rounded-full text-[#A5A29A] hover:text-[#9E473E] hover:bg-[#9E473E]/10 transition-colors"
+                            className="p-2.5 rounded-full text-[#6C6961] hover:text-[#8A3226] hover:bg-[#9E473E]/10 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -335,30 +342,34 @@ export function AuthModal({
           {tab === 'signin' && (
             <form onSubmit={handleSignIn} className="space-y-3.5">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#706E67] mb-1.5">
+                <label htmlFor="auth-email" className="block text-[13px] font-bold text-[#4A4944] mb-1.5">
                   Email
                 </label>
                 <input
+                  id="auth-email"
+                  autoComplete="email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nume@echipa.ro"
-                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] text-[#1A1A18] placeholder:text-[#A5A29A] focus:outline-none focus:border-[#354659]"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] text-[#1A1A18] placeholder:text-[#706E67] focus:border-[#354659]"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#706E67] mb-1.5">
+                <label htmlFor="auth-password" className="block text-[13px] font-bold text-[#4A4944] mb-1.5">
                   Parolă
                 </label>
                 <input
+                  id="auth-password"
+                  autoComplete="current-password"
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] text-[#1A1A18] placeholder:text-[#A5A29A] focus:outline-none focus:border-[#354659]"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[14px] text-[#1A1A18] placeholder:text-[#706E67] focus:border-[#354659]"
                 />
               </div>
 
@@ -388,57 +399,64 @@ export function AuthModal({
           {tab === 'signup' && (
             <form onSubmit={handleSignUp} className="space-y-3">
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#706E67] mb-1.5">
+                <label htmlFor="auth-name" className="block text-[13px] font-bold text-[#4A4944] mb-1.5">
                   Nume complet
                 </label>
                 <input
+                  id="auth-name"
+                  autoComplete="name"
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="ex: Andrei Popa"
-                  className="w-full h-10 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#A5A29A] focus:outline-none focus:border-[#354659]"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#706E67] focus:border-[#354659]"
                 />
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#706E67] mb-1.5">
+                  <label htmlFor="auth-new-email" className="block text-[13px] font-bold text-[#4A4944] mb-1.5">
                     Email
                   </label>
                   <input
+                    id="auth-new-email"
+                    autoComplete="email"
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="nume@echipa.ro"
-                    className="w-full h-10 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#A5A29A] focus:outline-none focus:border-[#354659]"
+                    className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#706E67] focus:border-[#354659]"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#706E67] mb-1.5">
+                  <label htmlFor="auth-new-password" className="block text-[13px] font-bold text-[#4A4944] mb-1.5">
                     Parolă (min. 6)
                   </label>
                   <input
+                    id="auth-new-password"
+                    autoComplete="new-password"
                     type="password"
                     required
                     minLength={6}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••"
-                    className="w-full h-10 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#A5A29A] focus:outline-none focus:border-[#354659]"
+                    className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] placeholder:text-[#706E67] focus:border-[#354659]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold uppercase tracking-[0.1em] text-[#706E67] mb-1.5">
+                <label htmlFor="auth-role" className="block text-[13px] font-bold text-[#4A4944] mb-1.5">
                   Rol în echipă
                 </label>
                 <select
+                  id="auth-role"
                   value={role}
                   onChange={(e) => setRole(e.target.value as MusicianRole)}
-                  className="w-full h-10 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] focus:outline-none focus:border-[#354659]"
+                  className="w-full h-11 px-3.5 rounded-xl bg-white border border-[#DFDDD5] text-[13.5px] text-[#1A1A18] focus:border-[#354659]"
                 >
                   {ROLE_OPTIONS.map((r) => (
                     <option key={r.id} value={r.id}>
@@ -451,6 +469,8 @@ export function AuthModal({
               {/* Optional VIP Access Preview for OpenDAW */}
               <button
                 type="button"
+                role="switch"
+                aria-checked={enableVip}
                 onClick={() => setEnableVip((v) => !v)}
                 className={cn(
                   'w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-colors',
@@ -465,7 +485,7 @@ export function AuthModal({
                     <p className="text-[12px] font-bold leading-tight">
                       Include acces VIP · OpenDAW Studio
                     </p>
-                    <p className="text-[10.5px] opacity-75">
+                    <p className="text-[11px] opacity-75">
                       Mixer multitrack, MIDI Piano Roll, Stems & export WAV
                     </p>
                   </div>
@@ -500,11 +520,11 @@ export function AuthModal({
               onClick={handleGuestContinue}
               className="w-full h-10 rounded-full border border-[#DFDDD5] bg-[#F5F4F0] hover:bg-[#ECE9E2] hover:border-[#354659]/40 text-[#1A1A18] text-[12.5px] font-bold inline-flex items-center justify-center gap-2 transition-colors"
             >
-              <span>Continuă ca invitat · Acces instant local</span>
+              <span>Continuă ca invitat</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#354659]" />
             </button>
-            <p className="text-center text-[10.5px] text-[#706E67]">
-              Salvare locală automată — poți crea cont oricând mai târziu.
+            <p className="text-center text-[11px] text-[#706E67]">
+              Poți crea un cont oricând, mai târziu.
             </p>
           </div>
         </div>

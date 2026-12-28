@@ -63,7 +63,9 @@ export function formatChord(
   targetKey?: string,
   display_format: 'letters' | 'nashville' | 'solfege' = 'letters'
 ): string {
-  const transposedRoot = (chord.rootIndex + transpose_steps + 120) % 12
+  // Nashville numbers describe the degree inside the key, so transposing the song never changes them
+  const steps = display_format === 'nashville' ? 0 : transpose_steps
+  const transposedRoot = (chord.rootIndex + steps + 120) % 12
   const useFlats = targetKey ? FLAT_KEYS.includes(targetKey) : false
   const notesArray = useFlats ? NOTES_FLAT : NOTES_SHARP
 
@@ -100,7 +102,7 @@ export function formatChord(
   let result = rootStr + chord.quality
 
   if (chord.bassIndex !== null) {
-    const transposedBass = (chord.bassIndex + transpose_steps + 120) % 12
+    const transposedBass = (chord.bassIndex + steps + 120) % 12
     let bassStr = notesArray[transposedBass]
     
     if (display_format === 'solfege') {
@@ -130,6 +132,15 @@ export function formatChord(
   }
 
   return result
+}
+
+const CHROMATIC_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+
+/** Name of `key` after moving it by `steps` semitones, e.g. ('D', 2) => 'E' */
+export function transposeKeyName(key: string, steps: number): string {
+  const parsed = parseChord(key)
+  if (!parsed || steps === 0) return key
+  return CHROMATIC_KEYS[(parsed.rootIndex + steps + 120) % 12] + parsed.quality
 }
 
 export function getDiatonicChords(keyString: string): string[] {

@@ -133,7 +133,7 @@ export function HeroSetlistCard({
       {/* Minimal Floating Sticker Tag */}
       <div
         aria-hidden="true"
-        className="sl-sticker hidden sm:inline-flex items-center gap-1.5 absolute -top-3.5 right-6 z-20 px-3 py-1 rounded-full bg-[#FAF9F6] text-[#1F1F1D] text-[10.5px] font-bold uppercase tracking-[0.1em] border border-[#DFDDD5] shadow-md"
+        className="sl-sticker hidden sm:inline-flex items-center gap-1.5 absolute -top-3.5 right-6 z-20 px-3 py-1 rounded-full bg-[#FAF9F6] text-[#1F1F1D] text-[11px] font-bold uppercase tracking-[0.1em] border border-[#DFDDD5] shadow-md"
         style={{ ['--sl-rot' as string]: '3deg' }}
       >
         <span className="w-1.5 h-1.5 rounded-full bg-[#8E7334]" />
@@ -169,7 +169,7 @@ export function HeroSetlistCard({
         {/* Card Header */}
         <div className="relative z-10 px-6 sm:px-7 pt-6 pb-4 border-b border-white/[0.09]">
           <div className="flex items-center justify-between gap-3 mb-2">
-            <span className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-[#8BA5BE]">
+            <span className="inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#8BA5BE]">
               <span
                 className={cn(
                   'w-1.5 h-1.5 rounded-full',
@@ -193,7 +193,7 @@ export function HeroSetlistCard({
                   <RefreshCw className={cn('w-3.5 h-3.5', isSyncingPco && 'animate-spin')} />
                 </button>
               )}
-              <span className="text-[11px] font-mono tabular-nums text-[#A5A29A]">
+              <span className="text-[12px] font-mono tabular-nums text-[#A5A29A]">
                 {activeOption.songs.length}{' '}
                 {activeOption.songs.length === 1 ? 'piesă' : 'piese'}
               </span>
@@ -215,7 +215,7 @@ export function HeroSetlistCard({
                     type="button"
                     onClick={() => onSelectIdx(idx)}
                     className={cn(
-                      'shrink-0 px-3 py-1 rounded-full text-[11px] font-bold transition-all',
+                      'shrink-0 px-3 py-1 rounded-full text-[12px] font-bold transition-all',
                       active
                         ? 'bg-[#FAF9F6] text-[#1F1F1D]'
                         : 'bg-white/[0.07] text-[#C8C5BA] hover:bg-white/[0.14] hover:text-[#FAF9F6]'
@@ -263,7 +263,7 @@ export function HeroSetlistCard({
                   )}
                 >
                   <div className="flex items-start sm:items-center gap-3 min-w-0 flex-1">
-                    <span className="font-mono text-[11px] tabular-nums text-[#8A9688] w-5 shrink-0 mt-0.5 sm:mt-0">
+                    <span className="font-mono text-[12px] tabular-nums text-[#8A9688] w-5 shrink-0 mt-0.5 sm:mt-0">
                       0{idx + 1}
                     </span>
                     <div className="min-w-0 flex-1">
@@ -271,7 +271,7 @@ export function HeroSetlistCard({
                         {song.title}
                       </p>
                       {(song.note || song.meter) && (
-                        <p className="text-[11px] text-[#A5A29A] mt-0.5 truncate">
+                        <p className="text-[12px] text-[#A5A29A] mt-0.5 truncate">
                           {song.note ? `${song.note} · ` : ''}
                           {song.meter}
                         </p>
@@ -304,7 +304,7 @@ export function HeroSetlistCard({
                           : 'bg-white/[0.04] border-white/[0.12] text-[#C8C5BA] hover:border-[#8BA5BE]/60 hover:text-[#FAF9F6]'
                       )}
                     >
-                      <span className="font-mono text-[11px] font-bold tabular-nums">
+                      <span className="font-mono text-[12px] font-bold tabular-nums">
                         {song.bpm ? (
                           <>
                             {song.bpm}

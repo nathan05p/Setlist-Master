@@ -369,14 +369,14 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
         onDragLeave={() => setIsDraggingOver(false)}
         onDrop={handleDrop}
         onPaste={handlePaste}
-        className="fixed top-3 left-3 right-3 bottom-3 md:top-16 md:left-auto md:right-4 md:bottom-4 md:w-[420px] z-[60] rounded-[24px] md:rounded-[28px] apple-glass border border-[#D8DAD3] shadow-apple-card flex flex-col overflow-hidden animate-dock-pop"
+        className="fixed top-3 left-3 right-3 bottom-3 md:top-16 md:left-auto md:right-4 md:bottom-4 md:w-[420px] z-[60] rounded-[24px] md:rounded-[28px] apple-glass border border-[#DFDDD5] shadow-apple-card flex flex-col overflow-hidden animate-dock-pop"
       >
         {/* Drag & Drop Overlay */}
         {isDraggingOver && (
-          <div className="pointer-events-none absolute inset-0 z-50 bg-[#2E3440]/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-[#E6EBEF] border-2 border-dashed border-[#8FB3C8] rounded-[28px]">
-            <ImagePlus className="w-10 h-10 text-[#8FB3C8]" />
+          <div className="pointer-events-none absolute inset-0 z-50 bg-[#1F1F1D]/85 backdrop-blur-sm flex flex-col items-center justify-center gap-3 text-[#F2F1EC] border-2 border-dashed border-[#8BA5BE] rounded-[28px]">
+            <ImagePlus className="w-10 h-10 text-[#8BA5BE]" />
             <p className="text-sm font-extrabold">Lasă poza aici</p>
-            <p className="text-xs text-[#B5C6D1]">Extragem versurile, acordurile și notițele</p>
+            <p className="text-xs text-[#C8C5BA]">Extragem versurile, acordurile și notițele</p>
           </div>
         )}
 
@@ -399,17 +399,17 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
         />
 
         {/* Header */}
-        <div className="px-5 pt-4 pb-3 border-b border-[#D8DAD3]/80 bg-[#F4F3EE]/90">
+        <div className="px-5 pt-4 pb-3 border-b border-[#DFDDD5]/80 bg-[#F5F4F0]/90">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-[#F55D3E] to-[#E24B2C] text-white flex items-center justify-center shadow-glow-accent">
+              <div className="w-9 h-9 rounded-2xl bg-[#1F1F1D] text-white flex items-center justify-center shadow-glow-accent">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div>
-                <h2 className="text-sm font-extrabold text-[#2F312E]">AI Studio Co-Pilot</h2>
-                <p className="text-[11px] text-[#747A74]">
+                <h2 className="text-sm font-extrabold text-[#1A1A18]">Asistent AI</h2>
+                <p className="text-[12px] text-[#6C6961]">
                   Foto OCR & Acorduri • Gama{' '}
-                  <span className="font-mono font-bold text-[#2E8FA8]">{effectiveKey}</span>
+                  <span className="font-mono font-bold text-[#354659]">{effectiveKey}</span>
                 </p>
               </div>
             </div>
@@ -419,14 +419,14 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 <button
                   onClick={() => setMessages([])}
                   title="Curăță conversația"
-                  className="p-2 rounded-full hover:bg-[#ECECE4] text-[#878E88] hover:text-[#E85A3C] transition-colors"
+                  className="p-2 rounded-full hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#A33E2F] transition-colors"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               )}
               <button
                 onClick={onClose}
-                className="p-2 rounded-full hover:bg-[#ECECE4] text-[#878E88] hover:text-[#2F312E] transition-colors"
+                className="p-2 rounded-full hover:bg-[#ECE9E2] text-[#6C6961] hover:text-[#1A1A18] transition-colors"
                 aria-label="Închide AI Studio"
               >
                 <X className="w-4 h-4" />
@@ -442,11 +442,11 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
               className={cn(
                 'flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all',
                 mode === 'creative'
-                  ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                  : 'text-[#747A74] hover:text-[#2F312E]'
+                  ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                  : 'text-[#6C6961] hover:text-[#1A1A18]'
               )}
             >
-              <Music className="w-3.5 h-3.5 text-[#E85A3C]" />
+              <Music className="w-3.5 h-3.5 text-[#A33E2F]" />
               Creativ & OCR
             </button>
             <button
@@ -455,18 +455,18 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
               className={cn(
                 'flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-bold transition-all',
                 mode === 'help'
-                  ? 'bg-[#FAF9F6] text-[#2F312E] shadow-xs'
-                  : 'text-[#747A74] hover:text-[#2F312E]'
+                  ? 'bg-[#FAF9F6] text-[#1A1A18] shadow-xs'
+                  : 'text-[#6C6961] hover:text-[#1A1A18]'
               )}
             >
-              <HelpCircle className="w-3.5 h-3.5 text-[#2E8FA8]" />
+              <HelpCircle className="w-3.5 h-3.5 text-[#354659]" />
               Ghid Aplicație
             </button>
           </div>
 
           {/* Model Switcher */}
           <div className="flex items-center gap-1 mt-2">
-            <Cpu className="w-3.5 h-3.5 text-[#878E88] mr-1 flex-shrink-0" />
+            <Cpu className="w-3.5 h-3.5 text-[#6C6961] mr-1 flex-shrink-0" />
             {MODEL_OPTIONS.map((m) => (
               <button
                 key={m.id}
@@ -474,10 +474,10 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 onClick={() => setModelKey(m.id)}
                 title={m.desc}
                 className={cn(
-                  'flex-1 py-1 px-2 rounded-xl text-[10px] font-bold transition-all border',
+                  'flex-1 py-1 px-2 rounded-xl text-[11px] font-bold transition-all border',
                   modelKey === m.id
-                    ? 'bg-[#2F312E] text-[#FAF9F6] border-[#2F312E]'
-                    : 'bg-[#FAF9F6] text-[#566246] border-[#D8DAD3] hover:border-[#566246]'
+                    ? 'bg-[#1F1F1D] text-[#FAF9F6] border-[#1F1F1D]'
+                    : 'bg-[#FAF9F6] text-[#4A4944] border-[#DFDDD5] hover:border-[#3E463D]'
                 )}
               >
                 {m.label}
@@ -490,7 +490,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
         <div ref={scrollRef} className="flex-1 overflow-y-auto p-4 space-y-3 bg-[#FAF9F6]/70">
           {messages.length === 0 ? (
             <div className="space-y-3 py-2">
-              <div className="p-4 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] text-xs text-[#4A4A48] leading-relaxed">
+              <div className="p-4 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-xs text-[#4A4944] leading-relaxed">
                 {mode === 'creative' ? (
                   <>
                     Întreabă-mă despre <strong>acorduri și structură</strong> sau{' '}
@@ -510,23 +510,23 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 <button
                   type="button"
                   onClick={() => cameraInputRef.current?.click()}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-[#2E3440] hover:bg-[#3A5A5E] text-[#E6EBEF] text-xs font-bold transition-all active:scale-[0.98]"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-[#1F1F1D] hover:bg-[#354659] text-[#F2F1EC] text-xs font-bold transition-all active:scale-[0.98]"
                 >
-                  <Camera className="w-4 h-4 text-[#8FB3C8]" />
+                  <Camera className="w-4 h-4 text-[#8BA5BE]" />
                   Fă poză acum
                 </button>
                 <button
                   type="button"
                   onClick={() => galleryInputRef.current?.click()}
-                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-white hover:bg-[#E6F3F7] border border-[#D8DAD3] hover:border-[#76BED0] text-[#2F312E] text-xs font-bold transition-all active:scale-[0.98]"
+                  className="flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl bg-white hover:bg-[#EFF1F4] border border-[#DFDDD5] hover:border-[#8BA5BE] text-[#1A1A18] text-xs font-bold transition-all active:scale-[0.98]"
                 >
-                  <ImagePlus className="w-4 h-4 text-[#2E8FA8]" />
+                  <ImagePlus className="w-4 h-4 text-[#354659]" />
                   Încarcă poză
                 </button>
               </div>
 
               <div className="space-y-1.5">
-                <p className="text-[10px] font-extrabold uppercase tracking-wider text-[#878E88] px-1">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#6C6961] px-1">
                   Idei rapide
                 </p>
                 {quickPrompts.map((q) => (
@@ -534,7 +534,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     key={q}
                     type="button"
                     onClick={() => sendMessage(q)}
-                    className="w-full text-left p-2.5 rounded-2xl bg-white hover:bg-[#E6F3F7] border border-[#D8DAD3] hover:border-[#76BED0] text-xs font-semibold text-[#2F312E] transition-all active:scale-[0.99]"
+                    className="w-full text-left p-2.5 rounded-2xl bg-white hover:bg-[#EFF1F4] border border-[#DFDDD5] hover:border-[#8BA5BE] text-xs font-semibold text-[#1A1A18] transition-all active:scale-[0.99]"
                   >
                     {q}
                   </button>
@@ -571,7 +571,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                           type="button"
                           onClick={() => setLightboxUrl(img.dataUrl)}
                           title="Click pentru a mări poza"
-                          className="relative w-24 h-24 rounded-2xl overflow-hidden border border-[#D8DAD3] shadow-xs hover:scale-[1.03] transition-transform"
+                          className="relative w-24 h-24 rounded-2xl overflow-hidden border border-[#DFDDD5] shadow-xs hover:scale-[1.03] transition-transform"
                         >
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
@@ -589,8 +589,8 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       className={cn(
                         'max-w-[92%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap',
                         msg.role === 'user'
-                          ? 'bg-[#2F312E] text-[#FAF9F6] rounded-br-md'
-                          : 'bg-white border border-[#D8DAD3] text-[#2F312E] rounded-bl-md shadow-xs'
+                          ? 'bg-[#1F1F1D] text-[#FAF9F6] rounded-br-md'
+                          : 'bg-white border border-[#DFDDD5] text-[#1A1A18] rounded-bl-md shadow-xs'
                       )}
                     >
                       {display}
@@ -599,9 +599,9 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
                   {/* Extracted Song Card Action (1-click Add to Library + Add Lyrics to Board) */}
                   {parsed?.lyricsBlock && (
-                    <div className="w-[92%] p-2.5 rounded-2xl bg-[#EEF4EE] border border-[#A4C2A5]/70 flex flex-col gap-2">
-                      <div className="flex items-center justify-between gap-2 text-[11px]">
-                        <span className="font-extrabold text-[#2F312E] truncate">
+                    <div className="w-[92%] p-2.5 rounded-2xl bg-[#EDF0EC] border border-[#9BB099]/70 flex flex-col gap-2">
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="font-extrabold text-[#1A1A18] truncate">
                           {parsed.songMeta?.title || 'Versuri extrase din poză'}
                         </span>
                         {parsed.songMeta && (
@@ -616,9 +616,9 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                         <button
                           type="button"
                           onClick={() => handleAddLyricsToBoard(parsed.lyricsBlock!)}
-                          className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-white hover:bg-[#FAF9F6] text-[#2F312E] font-bold text-[11px] border border-[#A4C2A5] transition-all active:scale-95"
+                          className="flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-white hover:bg-[#FAF9F6] text-[#1A1A18] font-bold text-[12px] border border-[#9BB099] transition-all active:scale-95"
                         >
-                          <FileText className="w-3.5 h-3.5 text-[#3A5A5E]" />
+                          <FileText className="w-3.5 h-3.5 text-[#354659]" />
                           Pune versuri pe tablă
                         </button>
                         <button
@@ -628,19 +628,19 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                             handleCreateSongFromAi(msg.id, parsed.songMeta, parsed.lyricsBlock!)
                           }
                           className={cn(
-                            'flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl font-bold text-[11px] transition-all active:scale-95',
+                            'flex-1 min-w-[120px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl font-bold text-[12px] transition-all active:scale-95',
                             songAdded
-                              ? 'bg-[#566246] text-white cursor-default'
-                              : 'bg-[#2E3440] hover:bg-[#3A5A5E] text-[#E6EBEF]'
+                              ? 'bg-[#3E463D] text-white cursor-default'
+                              : 'bg-[#1F1F1D] hover:bg-[#354659] text-[#F2F1EC]'
                           )}
                         >
                           {songAdded ? (
                             <>
-                              <Check className="w-3.5 h-3.5" /> Adăugată în Librărie
+                              <Check className="w-3.5 h-3.5" /> Adăugată în bibliotecă
                             </>
                           ) : (
                             <>
-                              <BookPlus className="w-3.5 h-3.5" /> Adaugă în Librărie
+                              <BookPlus className="w-3.5 h-3.5" /> Adaugă în bibliotecă
                             </>
                           )}
                         </button>
@@ -656,13 +656,13 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                         return (
                           <div
                             key={keyId}
-                            className="p-2.5 rounded-2xl bg-[#E6F3F7] border border-[#76BED0]/50 flex flex-col gap-2"
+                            className="p-2.5 rounded-2xl bg-[#EFF1F4] border border-[#8BA5BE]/50 flex flex-col gap-2"
                           >
                             <div className="flex flex-wrap gap-1.5">
                               {group.map((ch, i) => (
                                 <span
                                   key={`${ch}-${i}`}
-                                  className="px-2 py-0.5 rounded-lg bg-white text-[#23748A] font-mono font-bold text-xs shadow-xs"
+                                  className="px-2 py-0.5 rounded-lg bg-white text-[#354659] font-mono font-bold text-xs shadow-xs"
                                 >
                                   {ch}
                                 </span>
@@ -672,12 +672,12 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                               <button
                                 type="button"
                                 onClick={() => handleAuditionChords(group, keyId)}
-                                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-white hover:bg-[#FAF9F6] text-[#23748A] font-bold text-[11px] border border-[#76BED0]/40 transition-all active:scale-95"
+                                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-white hover:bg-[#FAF9F6] text-[#354659] font-bold text-[12px] border border-[#8BA5BE]/40 transition-all active:scale-95"
                               >
                                 <Volume2
                                   className={cn(
                                     'w-3.5 h-3.5',
-                                    playingIdx === keyId && 'animate-pulse text-[#E85A3C]'
+                                    playingIdx === keyId && 'animate-pulse text-[#A33E2F]'
                                   )}
                                 />
                                 {playingIdx === keyId ? 'Se redă...' : 'Ascultă'}
@@ -685,7 +685,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                               <button
                                 type="button"
                                 onClick={() => handleAddChordsToBoard(group)}
-                                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-[#2E8FA8] hover:bg-[#23748A] text-white font-bold text-[11px] transition-all active:scale-95"
+                                className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white font-bold text-[12px] transition-all active:scale-95"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 Pune pe Tablă
@@ -700,7 +700,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   {msg.role === 'assistant' && (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
                       {msg.modelLabel && (
-                        <span className="text-[10px] font-semibold text-[#878E88]">
+                        <span className="text-[11px] font-semibold text-[#6C6961]">
                           {msg.modelLabel}
                           {msg.usedVision ? ' · Vision OCR' : ''}
                         </span>
@@ -708,7 +708,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       <button
                         type="button"
                         onClick={() => handleCopyText(copyTarget, msg.id)}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2E8FA8] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#354659] hover:underline"
                       >
                         {hasCopied ? (
                           <>
@@ -723,7 +723,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                       <button
                         type="button"
                         onClick={() => handleAddNoteToBoard(msg.content)}
-                        className="inline-flex items-center gap-1 text-[10px] font-bold text-[#9B7A07] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#6E5A28] hover:underline"
                       >
                         <StickyNote className="w-3 h-3" /> Salvează ca notiță pe tablă
                       </button>
@@ -735,8 +735,8 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
           )}
 
           {isLoading && (
-            <div className="flex items-center gap-2 p-3 rounded-2xl bg-[#F4F3EE] border border-[#D8DAD3] text-xs font-semibold text-[#566246] w-fit">
-              <Loader2 className="w-4 h-4 animate-spin text-[#E85A3C]" />
+            <div className="flex items-center gap-2 p-3 rounded-2xl bg-[#F5F4F0] border border-[#DFDDD5] text-xs font-semibold text-[#4A4944] w-fit">
+              <Loader2 className="w-4 h-4 animate-spin text-[#A33E2F]" />
               <span>
                 Se analizează ({MODEL_OPTIONS.find((m) => m.id === modelKey)?.label})...
               </span>
@@ -744,7 +744,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
           )}
 
           {error && (
-            <div className="p-3 rounded-2xl bg-[#FDECE8] border border-[#F55D3E]/40 text-xs font-semibold text-[#B93822]">
+            <div className="p-3 rounded-2xl bg-[#F7E9E5] border border-[#A33E2F]/40 text-xs font-semibold text-[#8A3226]">
               {error}
             </div>
           )}
@@ -752,12 +752,12 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
         {/* Attached Images Preview Strip + Quick OCR Chips */}
         {(attachedImages.length > 0 || isCompressing) && (
-          <div className="px-3 pt-2.5 pb-2 border-t border-[#D8DAD3]/70 bg-[#EEF2F5]/95 space-y-2">
+          <div className="px-3 pt-2.5 pb-2 border-t border-[#DFDDD5]/70 bg-[#EEF2F5]/95 space-y-2">
             <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
               {attachedImages.map((img) => (
                 <div
                   key={img.id}
-                  className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#C9D3DC] shrink-0 bg-white group"
+                  className="relative w-14 h-14 rounded-xl overflow-hidden border border-[#DFDDD5] shrink-0 bg-white group"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -769,18 +769,18 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                     type="button"
                     onClick={() => removeAttachedImage(img.id)}
                     aria-label="Elimină poza"
-                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#2E3440]/85 text-white flex items-center justify-center hover:bg-[#E85A3C] transition-colors"
+                    className="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#1F1F1D]/85 text-white flex items-center justify-center hover:bg-[#B84A39] transition-colors"
                   >
                     <X className="w-3 h-3" />
                   </button>
-                  <span className="absolute bottom-0 inset-x-0 bg-[#2E3440]/70 text-[9px] font-mono text-white text-center leading-tight py-0.5">
+                  <span className="absolute bottom-0 inset-x-0 bg-[#1F1F1D]/70 text-[11px] font-mono text-white text-center leading-tight py-0.5">
                     {img.sizeKb}KB
                   </span>
                 </div>
               ))}
               {isCompressing && (
-                <div className="w-14 h-14 rounded-xl border border-[#C9D3DC] bg-white flex items-center justify-center shrink-0">
-                  <Loader2 className="w-4 h-4 animate-spin text-[#3A5A5E]" />
+                <div className="w-14 h-14 rounded-xl border border-[#DFDDD5] bg-white flex items-center justify-center shrink-0">
+                  <Loader2 className="w-4 h-4 animate-spin text-[#354659]" />
                 </div>
               )}
               {attachedImages.length < MAX_AI_IMAGES && !isCompressing && (
@@ -788,7 +788,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   type="button"
                   onClick={() => galleryInputRef.current?.click()}
                   title="Mai adaugă o poză"
-                  className="w-14 h-14 rounded-xl border border-dashed border-[#8FB3C8] bg-white/70 hover:bg-white flex items-center justify-center text-[#3A5A5E] shrink-0 transition-colors"
+                  className="w-14 h-14 rounded-xl border border-dashed border-[#8BA5BE] bg-white/70 hover:bg-white flex items-center justify-center text-[#354659] shrink-0 transition-colors"
                 >
                   <Plus className="w-4 h-4" />
                 </button>
@@ -802,7 +802,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                   type="button"
                   onClick={() => sendMessage(chip)}
                   disabled={isLoading || isCompressing}
-                  className="shrink-0 px-2.5 py-1 rounded-full bg-white hover:bg-[#3A5A5E] hover:text-[#E6EBEF] border border-[#C9D3DC] text-[10px] font-bold text-[#2E3440] transition-colors disabled:opacity-50"
+                  className="shrink-0 px-2.5 py-1 rounded-full bg-white hover:bg-[#354659] hover:text-[#F2F1EC] border border-[#DFDDD5] text-[11px] font-bold text-[#1F1F1D] transition-colors disabled:opacity-50"
                 >
                   {idx === 0
                     ? 'Extrage versuri + acorduri'
@@ -821,7 +821,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
             e.preventDefault()
             sendMessage()
           }}
-          className="p-3 border-t border-[#D8DAD3] bg-[#F4F3EE]/90 flex items-center gap-1.5"
+          className="p-3 border-t border-[#DFDDD5] bg-[#F5F4F0]/90 flex items-center gap-1.5"
         >
           <button
             type="button"
@@ -829,7 +829,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
             disabled={isLoading || isCompressing || attachedImages.length >= MAX_AI_IMAGES}
             title="Fă o poză cu camera (program, versuri, acorduri)"
             aria-label="Fă poză cu camera"
-            className="h-10 w-10 rounded-2xl bg-white hover:bg-[#E6F3F7] disabled:opacity-40 border border-[#D8DAD3] text-[#2E3440] flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
+            className="h-10 w-10 rounded-2xl bg-white hover:bg-[#EFF1F4] disabled:opacity-40 border border-[#DFDDD5] text-[#1F1F1D] flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
           >
             <Camera className="w-4 h-4" />
           </button>
@@ -840,12 +840,12 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
             disabled={isLoading || isCompressing || attachedImages.length >= MAX_AI_IMAGES}
             title="Încarcă poză din galerie (sau Ctrl+V / drag & drop)"
             aria-label="Încarcă poză"
-            className="h-10 w-10 rounded-2xl bg-white hover:bg-[#E6F3F7] disabled:opacity-40 border border-[#D8DAD3] text-[#2E8FA8] flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
+            className="h-10 w-10 rounded-2xl bg-white hover:bg-[#EFF1F4] disabled:opacity-40 border border-[#DFDDD5] text-[#354659] flex items-center justify-center transition-all active:scale-95 flex-shrink-0"
           >
             <ImagePlus className="w-4 h-4" />
           </button>
 
-          <input
+          <input aria-label="Mesaj pentru asistent"
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
@@ -856,13 +856,13 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
                 ? 'Scrie sau atașează o poză...'
                 : 'Întreabă sau pune o captură...'
             }
-            className="flex-1 min-w-0 h-10 px-3 rounded-2xl bg-white border border-[#D8DAD3] text-xs font-medium text-[#2F312E] placeholder:text-[#878E88] focus:border-[#E85A3C] focus:ring-4 focus:ring-[#E85A3C]/12 outline-none"
+            className="flex-1 min-w-0 h-10 px-3 rounded-2xl bg-white border border-[#DFDDD5] text-xs font-medium text-[#1A1A18] placeholder:text-[#6C6961] focus:border-[#354659] focus:ring-4 focus:ring-[#354659]/12 outline-none"
           />
 
           <button
             type="submit"
             disabled={(!input.trim() && attachedImages.length === 0) || isLoading || isCompressing}
-            className="h-10 w-10 rounded-2xl bg-[#E85A3C] hover:bg-[#D94D2F] disabled:opacity-40 text-white flex items-center justify-center shadow-sm transition-all active:scale-95 flex-shrink-0"
+            className="h-10 w-10 rounded-2xl bg-[#1F1F1D] hover:bg-[#354659] disabled:opacity-40 text-white flex items-center justify-center shadow-sm transition-all active:scale-95 flex-shrink-0"
             aria-label="Trimite"
           >
             <Send className="w-4 h-4" />

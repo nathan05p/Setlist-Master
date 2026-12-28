@@ -7,6 +7,8 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { clickLiveScheduler, VisualBeatState } from '@/lib/click/liveScheduler'
 import { auditionChordText, soundEngine } from '@/lib/audio/soundEngine'
+import { transposeKeyName } from '@/lib/chordEngine'
+import { useBoardProgram } from '@/hooks/use-board-program'
 import { cn } from '@/lib/utils'
 import {
   GripVertical,
@@ -66,6 +68,24 @@ export function DawTransportDock({
   useEffect(() => {
     setBpmDraft(String(config.bpm))
   }, [config.bpm])
+
+  // The click starts from the tempo, meter and key of the song being worked on
+  const { song } = useBoardProgram()
+  const songKey = song ? transposeKeyName(song.original_key || 'C', song.transpose_steps || 0) : null
+  const songTempo = song?.tempo
+  const songMeter = song?.time_signature
+  useEffect(() => {
+    const [num, den] = (songMeter || '').split('/').map(Number)
+    if (num && den) {
+      setNumerator(num)
+      updateConfig({ denominator: den as 2 | 4 | 8 | 16 })
+    }
+    if (songTempo) updateConfig({ bpm: songTempo })
+    if (songKey) {
+      setBoardMusicSettings({ boardKey: songKey })
+      setPitchMode(/m$/.test(songKey) ? 'minor' : 'major')
+    }
+  }, [song?.id, songTempo, songMeter, songKey, setNumerator, updateConfig, setBoardMusicSettings])
 
   // Subscribe to live metronome beat & state
   useEffect(() => {
@@ -249,7 +269,7 @@ export function DawTransportDock({
             {isPlaying ? (
               <Square className="w-3 h-3 fill-current text-[#C75D4B]" />
             ) : (
-              <Play className="w-3.5 h-3.5 fill-current text-[#1F1F1D] dark:text-[#F2F1EC]" />
+              <Play className="w-3.5 h-3.5 fill-current" />
             )}
             <span className="hidden sm:inline">{isPlaying ? 'Stop' : 'Click'}</span>
           </button>
@@ -297,7 +317,7 @@ export function DawTransportDock({
           >
             <Minus className="w-3 h-3" />
           </button>
-          <input
+          <input aria-label="Tempo BPM"
             type="number"
             min={20}
             max={300}
@@ -318,7 +338,7 @@ export function DawTransportDock({
             className="w-10 text-center bg-transparent font-mono font-extrabold text-xs focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
             title="Tempo BPM"
           />
-          <span className="text-[9px] font-bold opacity-55 pr-0.5">BPM</span>
+          <span className="text-[11px] font-bold opacity-80 pr-0.5">BPM</span>
           <button
             type="button"
             onClick={() => applyBpm(config.bpm + 1)}
@@ -334,7 +354,7 @@ export function DawTransportDock({
           onClick={handleTapTempo}
           title="Apasă în ritm pentru Tap Tempo"
           className={cn(
-            'h-8 px-2.5 rounded-xl font-mono font-extrabold text-[10px] uppercase tracking-wider border transition-all active:scale-90',
+            'h-8 px-2.5 rounded-xl font-mono font-extrabold text-[11px] uppercase tracking-wider border transition-all active:scale-90',
             isDarkSurface
               ? 'bg-[#262623] hover:bg-[#30302C] border-[#363632] text-[#D8D5CA]'
               : 'bg-[#F3F1EB] hover:bg-[#EAE7DF] border-[#DFDDD5] text-[#3A3832]'
@@ -343,12 +363,12 @@ export function DawTransportDock({
           TAP
         </button>
 
-        <select
+        <select aria-label="Măsură (Time Signature)"
           value={METERS.includes(currentMeter as any) ? currentMeter : '4/4'}
           onChange={(e) => handleMeterChange(e.target.value)}
-          title="Măsură (Time Signature)"
+          title="Măsură"
           className={cn(
-            'h-8 px-1.5 rounded-xl font-mono font-extrabold text-[11px] border focus:outline-none cursor-pointer',
+            'h-8 px-1.5 rounded-xl font-mono font-extrabold text-[12px] border focus:outline-none cursor-pointer',
             isDarkSurface
               ? 'bg-[#161615] border-[#2C2C29] text-[#F2F1EC]'
               : 'bg-[#F3F1EB] border-[#E2E0D8] text-[#1A1A18]'
@@ -365,7 +385,7 @@ export function DawTransportDock({
 
         {/* === 3. MUSICAL NOTE / KEY REFERENCE + 1-CLICK LISTEN === */}
         <div className="flex items-center gap-1">
-          <select
+          <select aria-label="Nota muzicală / Tonalitate de referință"
             value={normalizedRoot}
             onChange={(e) => handleRootChange(e.target.value)}
             title="Nota muzicală / Tonalitate de referință"
@@ -388,7 +408,7 @@ export function DawTransportDock({
             onClick={handlePitchModeCycle}
             title="Schimbă modul de redare: Acord Major / Minor / Notă simplă"
             className={cn(
-              'h-8 px-2 rounded-xl font-mono font-bold text-[10px] border transition-colors',
+              'h-8 px-2 rounded-xl font-mono font-bold text-[11px] border transition-colors',
               isDarkSurface
                 ? 'bg-[#242421] border-[#343430] text-[#C8C5BA] hover:text-white'
                 : 'bg-[#F3F1EB] border-[#DFDDD5] text-[#5C5A54] hover:bg-[#EAE7DF]'
@@ -401,7 +421,7 @@ export function DawTransportDock({
             type="button"
             onClick={handlePlayPitch}
             onDoubleClick={() => setSoundPaletteOpen(true)}
-            title="Ascultă instant nota / acordul (dublu-click pentru Sound Palette complet)"
+            title="Ascultă instant nota / acordul (dublu-click pentru toate sunetele)"
             className={cn(
               'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1 border transition-all active:scale-95',
               isAuditioning
@@ -425,7 +445,7 @@ export function DawTransportDock({
         <button
           type="button"
           onClick={() => toggleSetlistVisible(boardId)}
-          title="Arată / Ascunde Smart Setlist Order pe tablă"
+          title="Arată sau ascunde ordinea pieselor pe tablă"
           className={cn(
             'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1.5 transition-all active:scale-95 border',
             boardSetlist.visible
@@ -442,7 +462,7 @@ export function DawTransportDock({
           {boardSetlist.items.length > 0 && (
             <span
               className={cn(
-                'px-1.5 py-0 rounded-md font-mono text-[10px] font-extrabold',
+                'px-1.5 py-0 rounded-md font-mono text-[11px] font-extrabold',
                 boardSetlist.visible
                   ? isDarkSurface
                     ? 'bg-[#1A1A18]/12 text-[#1A1A18]'
