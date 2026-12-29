@@ -84,6 +84,27 @@ function parseLine(line: string): ChartChunk[] {
   return chunks
 }
 
+/** A row of chords with nothing to sing, only bars and repeats between them */
+export const isMarkedRow = (line: ChartChunk[]): boolean =>
+  line.some((c) => c.chord) && line.every((c) => c.text.split(/\s+/).every((t) => !t || isRowMark(t)))
+
+/** A line cut where it may break on a narrow screen: whole words, each with the chords inside it */
+export function lineWords(line: ChartChunk[]): ChartChunk[][] {
+  const words: ChartChunk[][] = []
+  let isInWord = false
+  for (const { chord, text } of line) {
+    text.split(/\s+/).forEach((part, i) => {
+      if (i > 0) isInWord = false
+      const chunk = { chord: i === 0 ? chord : null, text: part }
+      if (!chunk.chord && !part) return
+      if (isInWord) words[words.length - 1].push(chunk)
+      else words.push([chunk])
+      isInWord = true
+    })
+  }
+  return words
+}
+
 export function chartSections(chart: string): ChartSection[] {
   const sections: ChartSection[] = []
   const rows = chart.split(/\r?\n/).map((r) => r.trimEnd())

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
 import { Ellipsis, House, Music2 } from 'lucide-react'
 import { BrandMark } from '@/components/landing/LandingMotion'
 import { cn } from '@/lib/utils'
@@ -14,6 +15,9 @@ const PLACES = [
 
 /** The three places of the app: a column on a large screen, a bar at the bottom of a phone. */
 export function AppNav({ path }: { path: string }) {
+  // The board of a song takes the whole screen, as the one of a program does
+  const view = useSearchParams().get('view')
+  if (path === '/piesa' && view === 'tabla') return null
   return (
     <div className="shrink-0 bg-[#1F1F1D] pb-[env(safe-area-inset-bottom,0px)] text-[#FAF9F6] md:w-[208px] md:pt-[env(safe-area-inset-top,0px)]">
       <div className="hidden items-center gap-2.5 px-5 pb-4 pt-6 md:flex">

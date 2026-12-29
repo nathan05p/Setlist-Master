@@ -19,6 +19,8 @@ export interface SmartLine {
   kind: 'section' | 'lyric' | 'blank' | 'comment'
   text: string
   tokens: ChordToken[]
+  /** The rows of the chart it was read from, exactly as they were written */
+  source?: string
 }
 
 export interface SmartSectionGroup {
@@ -194,27 +196,31 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
   if (!rawText || !rawText.trim()) return []
   const rawLines = rawText.split(/\r?\n/)
   const result: SmartLine[] = []
+  const blanksAbove: string[] = []
+  const add = (line: Omit<SmartLine, 'id' | 'source'>, ...rows: string[]) =>
+    result.push({ id: uid(), ...line, source: [...blanksAbove.splice(0), ...rows].join('\n') })
 
   for (let i = 0; i < rawLines.length; i++) {
     const raw = rawLines[i]
     const trimmed = raw.trim()
 
     if (!trimmed) {
-      if (result.length > 0 && result[result.length - 1].kind !== 'blank') {
-        result.push({ id: uid(), kind: 'blank', text: '', tokens: [] })
-      }
+      const last = result[result.length - 1]
+      if (!last) blanksAbove.push(raw)
+      else if (last.kind === 'blank') last.source += `\n${raw}`
+      else add({ kind: 'blank', text: '', tokens: [] }, raw)
       continue
     }
 
     const isRow = isChordRow(raw)
     if (trimmed.startsWith('(') && trimmed.endsWith(')') && !isRow && !raw.includes('[')) {
-      result.push({ id: uid(), kind: 'comment', text: trimmed.slice(1, -1).trim(), tokens: [] })
+      add({ kind: 'comment', text: trimmed.slice(1, -1).trim(), tokens: [] }, raw)
       continue
     }
 
     const sectionHeader = formatSectionHeader(trimmed, true) ?? headingName(trimmed)
     if (sectionHeader) {
-      result.push({ id: uid(), kind: 'section', text: sectionHeader, tokens: [] })
+      add({ kind: 'section', text: sectionHeader, tokens: [] }, raw)
       continue
     }
 
@@ -267,14 +273,14 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
 
       // A row with more chords than places keeps them all by standing on its own
       if (!collided) {
-        result.push({ id: uid(), kind: 'lyric', text: next, tokens })
+        add({ kind: 'lyric', text: next, tokens }, raw, next)
         i += 1
         continue
       }
     }
 
     const tokens = parseLyricLineToTokens(isRow ? bracketRow(trimmed) : trimmed)
-    result.push({ id: uid(), kind: 'lyric', text: trimmed, tokens })
+    add({ kind: 'lyric', text: trimmed, tokens }, raw)
   }
 
   return result
@@ -283,6 +289,39 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
 /** Whether the word before token `i` goes on in it, or after the chords standing there */
 const isInsideWord = (tokens: ChordToken[], i: number) =>
   !!tokens.slice(i).find((t) => !t.isGap)?.isJoined
+
+/** The words of a line with each chord in brackets before its own */
+function lyricText({ tokens }: SmartLine): string {
+  let text = ''
+  tokens.forEach((t, i) => {
+    const chunk = `${t.chord ? `[${t.chord}]` : ''}${t.isGap ? '' : t.word}`
+    if (chunk) text += `${text && !isInsideWord(tokens, i) ? ' ' : ''}${chunk}`
+  })
+  return text
+}
+
+/** Only the words and chords of a line can be changed in the studio */
+const isAsWritten = (line: SmartLine) =>
+  line.source !== undefined &&
+  (line.kind !== 'lyric' || lyricText(line) === lyricText(parseToSmartLines(line.source)[0]))
+
+/**
+ * The chart of lines worked on in the chord studio. Everything that was not changed stays exactly as
+ * the user wrote it: section names, spaces, empty rows and text the studio only passes along.
+ */
+export function writeChart(lines: SmartLine[]): string {
+  const textOf = (line: SmartLine) =>
+    line.source !== undefined && isAsWritten(line) ? line.source : serializeToChordPro([line])
+  return lines
+    .map((line, i) => {
+      const next = lines[i + 1]
+      const text = textOf(line)
+      if (!next || isAsWritten(next) || !isRowOfChords(line)) return text
+      // Words that have just lost their chords must not take those of the row above them
+      return parseToSmartLines(`${text}\n${textOf(next)}`).length > 1 ? text : serializeToChordPro([line])
+    })
+    .join('\n')
+}
 
 /**
  * Serializes interactive SmartLines into 100% valid Planning Center ChordPro text.
@@ -308,12 +347,7 @@ export function serializeToChordPro(
       continue
     }
 
-    let text = ''
-    line.tokens.forEach((t, i) => {
-      const chunk = `${t.chord ? `[${t.chord}]` : ''}${t.isGap ? '' : t.word}`
-      if (chunk) text += `${text && !isInsideWord(line.tokens, i) ? ' ' : ''}${chunk}`
-    })
-    out.push(text)
+    out.push(lyricText(line))
   }
   return out.join('\n').trim()
 }

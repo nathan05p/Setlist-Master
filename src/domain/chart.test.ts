@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartSections, composeChart } from './chart'
+import { chartSections, composeChart, isMarkedRow, lineWords } from './chart'
 
 describe('chartSections', () => {
   it('reads inline chords and chords written above the words', () => {
@@ -134,4 +134,26 @@ describe('composeChart', () => {
       '[Tag]\n[G]   Numele-Ți   Pre-Chorus'
     )
   })
+})
+
+describe('a line laid out on the screen', () => {
+  const words = (chart: string) =>
+    lineWords(chartSections(chart)[0].lines[0]).map((w) => w.map((c) => `${c.chord ? `[${c.chord}]` : ''}${c.text}`).join('+'))
+
+  it.each([
+    ['[G]Lampa arde [C]în', ['[G]Lampa', 'arde', '[C]în']],
+    ['Lam[D]pa', ['Lam+[D]pa']],
+    ['[G] [D]Lampa', ['[G]', '[D]Lampa']],
+    ['[G]-[D]  lin[Em]', ['[G]-+[D]', 'lin+[Em]']],
+    ['  Doar vorbe ', ['Doar', 'vorbe']],
+  ])('%s breaks only between words', (chart, wanted) => expect(words(chart)).toEqual(wanted))
+
+  it.each([
+    ['| [G] | [D] | x2', true],
+    ['G  D', true],
+    ['[G]Lampa', false],
+    ['Lampa', false],
+  ])('%s is a row of chords: %s', (chart, isRow) =>
+    expect(isMarkedRow(chartSections(chart)[0].lines[0])).toBe(isRow)
+  )
 })

@@ -133,7 +133,7 @@ test('a new program opens, and Acasă shows it as the last one opened', async ({
 
 test('a song opens the program it belongs to', async ({ page }) => {
   await openAs(page, OLD_USER, '/piese')
-  await page.getByRole('button', { name: /Cât de Mare Ești/ }).click()
-  await page.getByRole('button', { name: 'Pe tablă' }).click()
-  await expect(page).toHaveURL('/program?id=sl2&view=tabla')
+  await page.getByRole('link', { name: /Cât de Mare Ești/ }).click()
+  await page.getByRole('region', { name: 'Folosită în' }).getByRole('link').first().click()
+  await expect(page).toHaveURL('/program?id=sl2&view=fir')
 })

@@ -59,8 +59,8 @@ async function placeWholeProgram(page: Page) {
 
 test('a song in no program stays the current one on its new board', async ({ page }) => {
   await openAs(page, withLooseSong(), '/piese')
-  await page.getByRole('button', { name: /Vrednic Ești/ }).click()
-  await page.getByRole('button', { name: 'Pe tablă' }).click()
+  await page.getByRole('link', { name: /Vrednic Ești/ }).click()
+  await page.getByRole('button', { name: 'Fă un program cu ea' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vrednic Ești')
   await openPanel(page)
   await expect(keyControl(page)).toHaveValue('E')

@@ -9,6 +9,7 @@ import {
   parseToSmartLines,
   placementTags,
   serializeToChordPro,
+  writeChart,
 } from './smartChords'
 
 const place = (chordChart: string) =>
@@ -176,5 +177,59 @@ describe('the layers of a placed song', () => {
     expect(card.every((l) => l.chartStamp)).toBe(true)
     expect([...new Set(card.map((l) => l.programItemId))]).toEqual(['r1', 'r2'])
     expect(new Set(layers.map((l) => l.id)).size).toBe(layers.length)
+  })
+})
+
+describe('a chart saved from the chord studio', () => {
+  const HAND_WRITTEN = [
+    '',
+    '{comment: încet}',
+    '[Strofa 1]',
+    '  G         D/F#',
+    'Lampa   arde în fereastră',
+    '',
+    '',
+    '',
+    'Refren:',
+    '(de două ori)',
+    '| G | D | x2',
+    '[G]Seara vi[C]ne,   iar  ',
+    'G  D  Em  C',
+    'Doar două',
+    '# nota mea [',
+    '',
+  ].join('\n')
+  /** Takes the chords off the line that has these words, as pressing them away does */
+  const withoutChords = (chart: string, words: string) =>
+    parseToSmartLines(chart).map((l) =>
+      l.tokens.some((t) => t.word === words)
+        ? { ...l, tokens: l.tokens.map((t) => ({ ...t, chord: undefined })) }
+        : l
+    )
+
+  it('is the same text when nothing was changed', () => {
+    expect(writeChart(parseToSmartLines(HAND_WRITTEN))).toBe(HAND_WRITTEN)
+  })
+
+  it('changes only the line that was changed', () => {
+    const rows = HAND_WRITTEN.split('\n')
+    rows[11] = 'Seara vine, iar'
+    expect(writeChart(withoutChords(HAND_WRITTEN, 'Seara'))).toBe(rows.join('\n'))
+  })
+
+  it('writes a changed row and its words as one line', () => {
+    const lines = parseToSmartLines(HAND_WRITTEN)
+    const at = lines.findIndex((l) => l.tokens.some((t) => t.word === 'Lampa'))
+    lines[at] = { ...lines[at], tokens: lines[at].tokens.map((t) => (t.word === 'arde' ? { ...t, chord: 'C' } : t)) }
+    const rows = HAND_WRITTEN.split('\n')
+    rows.splice(3, 2, '[G]Lampa [C]arde [D/F#]în fereastră')
+    expect(writeChart(lines)).toBe(rows.join('\n'))
+  })
+
+  it('does not let a row fall onto words that have just lost their chords', () => {
+    const chart = 'G      D\n[Em]Lampa arde sus'
+    const saved = writeChart(withoutChords(chart, 'Lampa'))
+    expect(saved).toBe('[G] [D]\nLampa arde sus')
+    expect(parseToSmartLines(saved)).toHaveLength(2)
   })
 })

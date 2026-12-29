@@ -47,10 +47,14 @@ import { HOME_HREF } from '@/features/shell/routes'
 const ExportPdfDialog = dynamic(() => import('@/components/export/ExportPdfDialog'), { ssr: false })
 
 interface WorkspaceHeaderProps {
-  liveHref: string
+  /** Without it there is no Live, as on the board of a single song */
+  liveHref?: string
+  back?: { href: string; label: string }
 }
 
-export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
+const HOME = { href: HOME_HREF, label: 'Acasă' }
+
+export function WorkspaceHeader({ liveHref, back = HOME }: WorkspaceHeaderProps) {
   const {
     isRightPanelOpen,
     toggleRightPanel,
@@ -91,11 +95,11 @@ export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
       {/* Row 1: Way back, title and Live */}
       <div className="flex h-[60px] items-center justify-between gap-2 border-b border-[#EAE8E1] px-2 sm:gap-3 sm:px-4">
         <Link
-          href={HOME_HREF}
+          href={back.href}
           className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl pl-1.5 pr-3 text-[14px] font-bold text-[#354659] transition-colors hover:bg-[#F0EDE6]"
         >
           <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-          Acasă
+          {back.label}
         </Link>
 
         <div className="flex min-w-0 flex-1 flex-col justify-center">
@@ -151,13 +155,15 @@ export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#556654] border-[1.5px] border-[#FDFCFA]" />
           </button>
 
-          <Link
-            href={liveHref}
-            className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1F1F1D] px-4 text-[14px] font-bold text-[#FAF9F6] transition-colors hover:bg-[#354659]"
-          >
-            <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
-            Live
-          </Link>
+          {liveHref && (
+            <Link
+              href={liveHref}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1F1F1D] px-4 text-[14px] font-bold text-[#FAF9F6] transition-colors hover:bg-[#354659]"
+            >
+              <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
+              Live
+            </Link>
+          )}
         </div>
       </div>
 

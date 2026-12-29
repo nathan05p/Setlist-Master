@@ -49,13 +49,19 @@ test('the same title with other chords keeps them, and a transposed song stays t
   await expect(page.getByTestId('live-title')).toHaveText('Oceans')
   await expect.poll(() => drawnTexts(page, 'chords')).toEqual(['Em', 'C', 'B', 'F#/A#'])
   await page.goto('/piese')
-  const sheet = page.getByRole('textbox', { name: /Versurile/ })
-  const songs = page.getByRole('button', { name: /^Oceans/ })
+  const songs = page.getByRole('link', { name: /^Oceans/ })
   await expect(songs).toHaveCount(2)
-  await songs.first().click()
-  await expect(sheet).toHaveValue(/\[D\]Pașii mei pe \[A\]mal/)
-  await songs.last().click()
-  await expect(sheet).toHaveValue(/\[Em\]Altă cale \[C\]spre izvor/)
+  const charts: string[] = []
+  for (const song of [songs.first(), songs.last()]) {
+    await song.click()
+    await page.getByRole('button', { name: 'Scrie', exact: true }).click()
+    charts.push(await page.getByLabel('Foaia piesei').inputValue())
+    await page.goto('/piese')
+  }
+  expect(charts.sort()).toEqual([
+    expect.stringContaining('[D]Pașii mei pe [A]mal'),
+    expect.stringContaining('[Em]Altă cale [C]spre izvor'),
+  ])
 })
 
 test('a setlist that never had a board keeps its songs and chords in Live', async ({ page }) => {

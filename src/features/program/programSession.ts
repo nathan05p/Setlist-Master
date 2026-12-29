@@ -36,7 +36,15 @@ export function openProgram(id: string) {
   }
 }
 
-/** Ends everything that was started for the program being left. */
+/** Points the board tools at the own board of a song, outside any program. */
+export function openSongBoard(songId: string) {
+  const workspace = useWorkspaceStore.getState()
+  workspace.setCurrentProgramId(null)
+  workspace.setCurrentSongId(songId)
+  workspace.setMode('EDIT')
+}
+
+/** Ends everything that was started for the program, or the board of a song, being left. */
 export function closeProgram() {
   // Nothing outside the board shows that the click is still running
   clickLiveScheduler.stop()
