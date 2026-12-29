@@ -25,6 +25,7 @@ export const headerTexts = {
   more: 'Mai multe',
   pdf: 'PDF',
   share: 'Partajează',
+  planningCenter: 'Planning Center',
   duplicate: 'Duplică',
   remove: 'Șterge',
   copyOf: (title: string) => `${title} (copie)`,

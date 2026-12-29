@@ -2,33 +2,16 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { program, row, song } from '@/domain/testData'
 import { songsForProgram } from '@/domain/program'
 import { useLibraryStore } from '@/store/useLibraryStore'
-import type { PcoItem, PcoPlan } from '@/store/usePcoStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { fetchMissingChart } from './fetchMissingChart'
 import { installMemoryStorage } from './memoryStorage'
-import { addSongFromAi, createProgramFromPlan, newSongRow, rowInChosenKey, rowInKey, songOfPlanItem } from './songRows'
+import { addSongFromAi, newSongRow, rowInChosenKey, rowInKey, songOfPlanItem } from './songRows'
 import { chooseKey, stepsOf, transposeTo } from './songKey'
 import { useProgramStore } from './useProgramStore'
 
 const { fetchPcoSongLyrics } = vi.hoisted(() => ({ fetchPcoSongLyrics: vi.fn() }))
 vi.mock('@/lib/pcoApi', () => ({ fetchPcoSongLyrics }))
 
-const PLAN: PcoPlan = {
-  id: 'pl1',
-  serviceTypeId: 'st1',
-  serviceTypeName: 'Duminică',
-  title: 'Serviciu',
-  dates: '3 ianuarie 2027',
-  sortDate: '2027-01-03T10:00:00Z',
-}
-const item = (id: string, title: string, more: Partial<PcoItem> = {}): PcoItem => ({
-  id,
-  title,
-  itemType: 'song',
-  length: '',
-  sequence: 1,
-  ...more,
-})
 const songs = () => useLibraryStore.getState().songs
 
 beforeEach(() => {
@@ -46,30 +29,6 @@ test('a new row starts in the key the song was last used in', () => {
   expect(newSongRow(oceans).transpose).toBe(1)
   useProgramStore.setState({ programs: [program('p1', { items: [row('r1', 's1', { transpose: 3 })] })] })
   expect(newSongRow(oceans)).toMatchObject({ songId: 's1', transpose: 3, bpm: null })
-})
-
-test('a plan becomes a program: its order, the key of the day, and no invented key', () => {
-  useLibraryStore.setState({
-    songs: [song('s1', { title: 'Oceans', original_key: 'D', tempo: 66, chart: '[D]al meu' })],
-  })
-  const id = createProgramFromPlan(
-    PLAN,
-    [
-      item('i1', 'Har', { bpm: 70, description: 'doar pian' }),
-      item('i0', 'Anunțuri', { itemType: 'item' }),
-      item('i2', 'oceans', { songKey: 'E', bpm: 64, chordChart: '[E]al lor' }),
-    ],
-    'Duminică'
-  )
-  const created = useProgramStore.getState().programs.find((p) => p.id === id)!
-  expect(created).toMatchObject({ date: '2027-01-03', source: { planId: 'pl1' } })
-  const rows = songsForProgram(created, songs())
-  expect(rows.map((r) => [r.song.title, r.key, r.bpm, r.item.note])).toEqual([
-    ['Har', '', 70, 'doar pian'],
-    ['Oceans', 'E', 64, ''],
-  ])
-  // The chart written here is not replaced
-  expect(songs().map((s) => s.chart)).toEqual(['[D]al meu', ''])
 })
 
 test('the same song from Planning Center is not added twice', () => {
@@ -91,18 +50,6 @@ test('a song known by its title is linked to Planning Center, keeping what it ha
   expect(songOfPlanItem({ ...from, title: 'Har (nou)' }).id).toBe('s1')
   expect(songOfPlanItem({ title: 'Har', songId: '9' }).id).not.toBe('s1')
   expect(songs()[0].pco).toMatchObject({ songId: '7' })
-})
-
-test.each([
-  ['2027-01-03T23:30:00Z', '2027-01-04'],
-  ['2027-01-03', '2027-01-03'],
-  ['cândva', null],
-  [undefined, null],
-])('the program of a plan dated %s is on the day it is here: %s', (sortDate, date) => {
-  vi.stubEnv('TZ', 'Europe/Bucharest')
-  const id = createProgramFromPlan({ ...PLAN, sortDate } as PcoPlan, [], 'Seara')
-  vi.unstubAllEnvs()
-  expect(useProgramStore.getState().programs.find((p) => p.id === id)!.date).toBe(date)
 })
 
 test('a row takes the key asked for, or keeps it as a note when no transposition leads there', () => {
@@ -198,6 +145,23 @@ test('a fetched chart fills an empty song and never replaces one written meanwhi
   const waiting = fetchMissingChart('s2', '8')
   useLibraryStore.getState().updateSong('s2', { chart: '[C]scris acum' })
   expect(await waiting).toBe('[C]scris acum')
+
+  // Its own arrangement before the first one with chords, and in the key the song has here
+  useLibraryStore.setState({
+    songs: [song('s3', { chart: '', original_key: 'D', pco: { songId: '7', arrangementId: '71', chartSnapshot: '' } })],
+  })
+  const arrangements = [
+    { id: '70', chordChart: '[C]altul', lyrics: '', chordChartKey: 'C' },
+    { id: '71', chordChart: '[G]al ei', lyrics: '', chordChartKey: 'G' },
+  ]
+  fetchPcoSongLyrics.mockResolvedValue({ best: arrangements[0], arrangements })
+  expect(await fetchMissingChart('s3', '7')).toBe('[D]al ei')
+  expect(songs()[0].original_key).toBe('D')
+
+  useLibraryStore.setState({ songs: [song('s1', { chart: '', original_key: '' })] })
+  fetchPcoSongLyrics.mockResolvedValue({ best: { chordChart: '[G]adus', chordChartKey: 'necunoscută' } })
+  expect(await fetchMissingChart('s1', '7')).toBe('[G]adus')
+  expect(songs()[0].original_key).toBe('')
 
   vi.spyOn(console, 'error').mockImplementation(() => {})
   fetchPcoSongLyrics.mockRejectedValue(new Error('fără net'))

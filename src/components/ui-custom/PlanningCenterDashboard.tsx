@@ -4,11 +4,9 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
-import { createProgramFromPlan, songOfPlanItem } from '@/data/songRows'
-import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
+import { songOfPlanItem } from '@/data/songRows'
+import { chartFor } from '@/domain/importPlan'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { useRouter } from 'next/navigation'
-import { programHref } from '@/features/shell/routes'
 import { useClickStore } from '@/store/useClickStore'
 import { useProfileStore } from '@/store/useProfileStore'
 import {
@@ -46,6 +44,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { planningCenterTexts as t } from '@/features/planning-center/texts'
+import { messageOf, planInfo, usePlanImport } from '@/features/planning-center/usePlanImport'
 import { cn } from '@/lib/utils'
 
 interface PlanningCenterDashboardProps {
@@ -77,7 +76,7 @@ export function PlanningCenterDashboard({
     serverConnected,
     orgName,
     setCredentials,
-    clearCredentials,
+    dropKeys,
     setServerStatus,
     plans,
     setPlansData,
@@ -93,7 +92,8 @@ export function PlanningCenterDashboard({
     setError,
   } = usePcoStore()
 
-  const router = useRouter()
+  const planImport = usePlanImport()
+  const { stop: stopImport } = planImport
   const { setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
     useWorkspaceStore()
   const { updateConfig, setNumerator } = useClickStore()
@@ -115,9 +115,14 @@ export function PlanningCenterDashboard({
   const [isChordUploadOpen, setIsChordUploadOpen] = useState(false)
   const [uploadTargetItem, setUploadTargetItem] = useState<PcoItem | null>(null)
 
-  const [access, setAccess] = useState<'checking' | 'open' | 'disabled'>('checking')
+  /** 'connect' = the server has no keys, or Planning Center refused them */
+  const [access, setAccess] = useState<'checking' | 'open' | 'connect' | 'disabled' | 'failed'>('checking')
+  /** The keys saved here were refused, and the server has its own */
+  const [hasServerKeys, setHasServerKeys] = useState(false)
+  const [attempt, setAttempt] = useState(0)
+  // Until the server answers, whoever was connected before sees what was brought last time
   const isConnected =
-    access !== 'disabled' && (serverConnected || !!(appId && appSecret)) && !showCustomForm
+    !showCustomForm && (access === 'open' || (access === 'checking' && (serverConnected || !!(appId && appSecret))))
   const currentPlan = useMemo(
     () => plans.find((p) => p.id === currentPlanId) || null,
     [plans, currentPlanId]
@@ -145,20 +150,21 @@ export function PlanningCenterDashboard({
           setAccess('disabled')
           return
         }
-        setAccess('open')
+        setHasServerKeys(!!status.hasServerKeys)
+        setAccess(status.configured ? 'open' : 'connect')
         if (status.configured) {
           setServerStatus(status.source === 'server', status.orgName || null)
-          if (plans.length === 0) {
-            await loadPlans()
-          }
+          // The saved ones may have been moved or renamed since
+          await loadPlans()
         } else {
           setServerStatus(false, null)
           if (status.error) setError(status.error)
         }
-      } catch (err: any) {
+      } catch (err) {
         if (cancelled) return
-        setAccess('open')
-        setError(err?.message || 'Nu s-a putut verifica conexiunea PCO.')
+        // Without an answer there is no telling whether keys would be of any use here
+        setAccess('failed')
+        setError(messageOf(err))
       }
     }
 
@@ -167,10 +173,12 @@ export function PlanningCenterDashboard({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, appId, appSecret])
+  }, [open, appId, appSecret, attempt])
 
   // Load details whenever the selected plan changes
   useEffect(() => {
+    // What was said about the plan chosen before
+    stopImport()
     if (!open || !isConnected || !currentPlan) return
     loadPlanDetails(currentPlan.serviceTypeId, currentPlan.id)
     setAiAnalysis(null)
@@ -191,7 +199,7 @@ export function PlanningCenterDashboard({
           setCatalogTotal(res.totalCount)
         }
       } catch (err: any) {
-        if (!cancelled) setError(err?.message || 'Eroare la încărcarea catalogului PCO.')
+        if (!cancelled) setError(messageOf(err))
       } finally {
         if (!cancelled) setIsLoadingCatalog(false)
       }
@@ -204,17 +212,17 @@ export function PlanningCenterDashboard({
 
   const handleOpenItemInSmartChords = async (item: PcoItem) => {
     let extractedLyrics = item.chordChart || item.lyrics || ''
-    let resolvedKey = item.songKey
+    let chartKey = item.chartKey
     let resolvedBpm = item.bpm
     let resolvedMeter = item.meter
 
     if (!extractedLyrics && item.songId) {
       try {
-        const res = await fetchPcoSongLyrics(item.songId)
-        extractedLyrics = res.best?.chordChart || res.best?.lyrics || ''
-        if (res.best?.chordChartKey) resolvedKey = res.best.chordChartKey
-        if (res.best?.bpm) resolvedBpm = res.best.bpm
-        if (res.best?.meter) resolvedMeter = res.best.meter
+        const from = chartFor(await fetchPcoSongLyrics(item.songId), item.arrangementId)
+        extractedLyrics = from?.chordChart || from?.lyrics || ''
+        if (from?.chordChartKey) chartKey = from.chordChartKey
+        if (from?.bpm) resolvedBpm = from.bpm
+        if (from?.meter) resolvedMeter = from.meter
       } catch {
         // fallback to empty
       }
@@ -223,7 +231,7 @@ export function PlanningCenterDashboard({
     const song = songOfPlanItem({
       ...item,
       chordChart: extractedLyrics,
-      songKey: resolvedKey,
+      chartKey,
       bpm: resolvedBpm,
       meter: resolvedMeter,
     })
@@ -248,7 +256,7 @@ export function PlanningCenterDashboard({
         arrangementName: best?.name,
         chordChart: best?.chordChart,
         lyrics: best?.lyrics,
-        songKey: best?.chordChartKey,
+        chartKey: best?.chordChartKey,
         bpm: best?.bpm,
         meter: best?.meter,
       })
@@ -277,13 +285,15 @@ export function PlanningCenterDashboard({
       const data = await fetchPcoPlans()
       setPlansData(data.serviceTypes, data.plans)
       if (data.plans.length > 0) {
-        const alreadyValid = data.plans.some((p) => p.id === currentPlanId)
+        // Another one may have been chosen while the list was on its way
+        const chosen = usePcoStore.getState().currentPlanId
+        const alreadyValid = data.plans.some((p) => p.id === chosen)
         if (!alreadyValid) {
           setCurrentPlan(data.plans[0].id)
         }
       }
     } catch (err: any) {
-      setError(err?.message || 'Eroare la încărcarea planurilor din Planning Center.')
+      setError(messageOf(err))
     } finally {
       setLoading(false)
     }
@@ -296,7 +306,7 @@ export function PlanningCenterDashboard({
       const data = await fetchPlanDetails(serviceTypeId, planId)
       setCurrentPlanData(data.items, data.teams, data.planNotes)
     } catch (err: any) {
-      setError(err?.message || 'Eroare la încărcarea detaliilor planului.')
+      setError(messageOf(err))
     } finally {
       setLoading(false)
     }
@@ -306,28 +316,25 @@ export function PlanningCenterDashboard({
     if (!tempId.trim() || !tempSecret.trim()) return
     setCredentials(tempId.trim(), tempSecret.trim())
     setShowCustomForm(false)
+    // Also for the same keys once more
+    setAttempt((n) => n + 1)
   }
 
-  const handleDisconnectCustom = () => {
-    clearCredentials()
+  const handleServerKeys = () => {
+    dropKeys()
     setTempId('')
     setTempSecret('')
-    setShowCustomForm(true)
+    setShowCustomForm(false)
+    setAttempt((n) => n + 1)
   }
 
-  // 1-Click Import PCO Sunday Plan → a program of its own
-  const handleImportToSetlistMaster = () => {
-    if (!currentPlan) return
+  const close = () => {
+    planImport.stop()
+    onOpenChange(false)
+  }
 
-    const title = `${currentPlan.dates} — ${currentPlan.title}`.slice(0, 64)
-    const programId = createProgramFromPlan(currentPlan, songItems, title)
-    useBoardSetlistStore.getState().setVisible(programId, true)
-
-    router.push(programHref(programId, 'tabla'))
-    setImportedBanner(`Importat „${title}” (${songItems.length} piese) în SetlistMaster!`)
-    setTimeout(() => {
-      onOpenChange(false)
-    }, 950)
+  const handleImport = async () => {
+    if (currentPlan && (await planImport.open(planInfo(currentPlan)))) close()
   }
 
   // Handoff song BPM + Meter straight into Click Generator
@@ -416,7 +423,7 @@ export function PlanningCenterDashboard({
   const totalMins = Math.round(totalSeconds / 60)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent
         showCloseButton={false}
         className="max-w-[95vw] w-[1240px] h-[92vh] p-0 bg-[#161513] text-[#F1EFEA] border border-[#32302B] rounded-2xl overflow-hidden flex flex-col shadow-2xl"
@@ -482,7 +489,7 @@ export function PlanningCenterDashboard({
             )}
             <button
               type="button"
-              onClick={() => onOpenChange(false)}
+              onClick={close}
               className="w-11 h-11 flex items-center justify-center rounded-xl bg-[#282622] hover:bg-[#36332D] text-[#B8B4AA] hover:text-white transition-colors"
               title="Închide"
             >
@@ -492,11 +499,19 @@ export function PlanningCenterDashboard({
         </div>
 
         {/* ==================== AUTH FORM (if not connected or switching account) ==================== */}
-        {!isConnected && access !== 'open' && !showCustomForm ? (
-          <div role="status" className="flex flex-1 items-center justify-center bg-[#181714] p-6">
+        {access === 'failed' || access === 'disabled' || (access === 'checking' && !isConnected && !showCustomForm) ? (
+          <div role="status" className="flex flex-1 flex-col items-center justify-center bg-[#181714] p-6">
             <p className="max-w-[44ch] text-center text-[16px] leading-relaxed text-[#F1EFEA]">
-              {t[access]}
+              {access === 'failed' ? error || t.checking : t[access]}
             </p>
+            {access === 'failed' && (
+              <Button
+                onClick={() => setAttempt((n) => n + 1)}
+                className="mt-5 h-11 rounded-xl bg-[#354659] px-5 text-[14px] font-bold text-white hover:bg-[#40556D]"
+              >
+                {t.retry}
+              </Button>
+            )}
           </div>
         ) : !isConnected ? (
           <div className="flex-1 flex items-center justify-center bg-[#181714] p-4">
@@ -542,16 +557,13 @@ export function PlanningCenterDashboard({
                 )}
 
                 <div className="flex gap-2 pt-1">
-                  {serverConnected && (
+                  {(serverConnected || hasServerKeys) && (
                     <Button
-                      onClick={() => {
-                        handleDisconnectCustom()
-                        setShowCustomForm(false)
-                      }}
+                      onClick={handleServerKeys}
                       variant="ghost"
-                      className="flex-1 h-10 rounded-xl bg-[#2B2924] text-[#E6E3DC] hover:bg-[#38352F] text-xs font-bold"
+                      className="flex-1 h-11 rounded-xl bg-[#2B2924] text-[#E6E3DC] hover:bg-[#38352F] text-xs font-bold"
                     >
-                      Folosește Cheia Serverului
+                      {t.serverKeys}
                     </Button>
                   )}
                   <Button
@@ -732,20 +744,22 @@ export function PlanningCenterDashboard({
 
                   <Button
                     size="sm"
-                    onClick={handleImportToSetlistMaster}
-                    disabled={!currentPlan || songItems.length === 0}
-                    className="h-8 px-3.5 rounded-xl bg-[#354659] hover:bg-[#40556D] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                    onClick={() => void handleImport()}
+                    disabled={!currentPlan}
+                    // Not `disabled`, which would lose the focus; a second press does nothing anyway
+                    aria-disabled={!!planImport.opening}
+                    className="h-11 px-3.5 rounded-xl bg-[#354659] hover:bg-[#40556D] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5 text-[#D9CCA8]" />
-                    Importă în SetlistMaster ({songItems.length})
+                    {planImport.opening ? t.opening : t.bring}
                   </Button>
                 </div>
               </div>
 
               {/* Status / Feedback Banners */}
-              {error && (
-                <div className="mx-4 mt-3 p-3 rounded-xl bg-red-950/50 border border-red-900/70 text-red-200 text-xs">
-                  {error}
+              {(planImport.error || error) && (
+                <div role="alert" className="mx-4 mt-3 p-3 rounded-xl bg-red-950/50 border border-red-900/70 text-red-200 text-xs">
+                  {planImport.error || error}
                 </div>
               )}
 

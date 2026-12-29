@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import dynamic from 'next/dynamic'
 import { useRouter } from 'next/navigation'
-import { Copy, Download, Ellipsis, Share2, Trash2 } from 'lucide-react'
+import { CalendarCheck2, Copy, Download, Ellipsis, Share2, Trash2 } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -82,6 +82,9 @@ export function ProgramMenu({ program, onDeleted }: ProgramMenuProps) {
           </DropdownMenuItem>
           <DropdownMenuItem onClick={() => show('share')} className={MENU_ITEM}>
             <Share2 aria-hidden="true" /> {t.share}
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => show('planning')} className={MENU_ITEM}>
+            <CalendarCheck2 aria-hidden="true" /> {t.planningCenter}
           </DropdownMenuItem>
           <DropdownMenuItem onClick={duplicate} className={MENU_ITEM}>
             <Copy aria-hidden="true" /> {t.duplicate}

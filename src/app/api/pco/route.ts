@@ -10,15 +10,25 @@ const refuse = () =>
   NextResponse.json({ source: 'disabled', error: t.disabled }, { status: 403 })
 
 /** Its message may be shown to the user, so it never holds what Planning Center answered */
-class PcoError extends Error {}
+class PcoError extends Error {
+  constructor(
+    message: string,
+    /** The keys were not accepted; anything else says nothing about them */
+    readonly isRefusal: boolean
+  ) {
+    super(message)
+  }
+}
 
 function failure(err: unknown): string {
   // Not the error itself: a parsing error quotes the answer
   console.error('[PCO]', err instanceof PcoError ? err.message : 'răspuns neașteptat')
-  return err instanceof PcoError ? err.message : 'Eroare la comunicarea cu Planning Center.'
+  return err instanceof PcoError ? err.message : t.unreachable
 }
 
 const PCO_BASE = 'https://api.planningcenteronline.com/services/v2'
+
+const hasServerKeys = () => !!process.env.PCO_APP_ID?.trim() && !!process.env.PCO_APP_SECRET?.trim()
 
 function getAuthCredentials(req: NextRequest): {
   appId: string
@@ -60,8 +70,9 @@ async function pcoGet(path: string, headers: HeadersInit) {
   if (!res.ok) {
     throw new PcoError(
       res.status === 401
-        ? 'Planning Center nu a acceptat datele de conectare.'
-        : `Planning Center a răspuns cu eroarea ${res.status}.`
+        ? t.refused
+        : `Planning Center a răspuns cu eroarea ${res.status}.`,
+      res.status === 401 || res.status === 403
     )
   }
 
@@ -108,11 +119,18 @@ export async function GET(req: NextRequest) {
         orgName: root?.data?.attributes?.name || 'Planning Center Services',
       })
     } catch (err) {
+      const error = failure(err)
+      // The keys may be good, so nobody should be asked for others
+      if (!(err instanceof PcoError && err.isRefusal)) {
+        return NextResponse.json({ configured: false, source: creds.source, reason: 'unreachable', error }, { status: 502 })
+      }
       return NextResponse.json(
         {
           configured: false,
           source: creds.source,
-          error: failure(err),
+          reason: 'refused',
+          error: t.refused,
+          ...(creds.source === 'custom' && { hasServerKeys: hasServerKeys() }),
         },
         { status: 401 }
       )
@@ -136,6 +154,7 @@ export async function GET(req: NextRequest) {
         name: st.attributes?.name || 'Serviciu',
       }))
 
+      const failures: unknown[] = []
       const plansPerType = await Promise.all(
         serviceTypes.slice(0, 8).map(async (st) => {
           const collected: any[] = []
@@ -155,8 +174,9 @@ export async function GET(req: NextRequest) {
                 isPast: false,
               })
             }
-          } catch {
-            // ignore individual service type errors
+          } catch (err) {
+            // The other service types can still be shown
+            failures.push(err)
           }
 
           // Also include the 2 most recent past plans so users can reference or copy them
@@ -176,14 +196,16 @@ export async function GET(req: NextRequest) {
                 isPast: true,
               })
             }
-          } catch {
-            // ignore
+          } catch (err) {
+            failures.push(err)
           }
           return collected
         })
       )
 
       const allPlans = plansPerType.flat()
+      // An empty list would say that the church has no plans
+      if (!allPlans.length && failures.length) throw failures[0]
       // Sort upcoming plans first (soonest first), then recent past plans (most recent first)
       allPlans.sort((a, b) => {
         if (a.isPast !== b.isPast) return a.isPast ? 1 : -1
@@ -278,6 +300,7 @@ export async function GET(req: NextRequest) {
         const bpmVal = arrObj?.attributes?.bpm
         const bpm = typeof bpmVal === 'number' && bpmVal > 0 ? Math.round(bpmVal) : undefined
         const meter = arrObj?.attributes?.meter || undefined
+        const chartKey = arrObj?.attributes?.chord_chart_key || undefined
         const rawLyrics = arrObj?.attributes?.lyrics || undefined
         const chordChart = arrObj?.attributes?.chord_chart || rawLyrics || undefined
         const arrangementName = arrObj?.attributes?.name || undefined
@@ -294,6 +317,7 @@ export async function GET(req: NextRequest) {
           sequence: attr.sequence ?? idx + 1,
           description: attr.description || undefined,
           songKey,
+          chartKey,
           bpm,
           meter,
           author,
@@ -388,7 +412,8 @@ export async function GET(req: NextRequest) {
           name: attr.name || 'Default Arrangement',
           lyrics: attr.lyrics || '',
           chordChart: attr.chord_chart || '',
-          chordChartKey: attr.chord_chart_key || keys[0] || undefined,
+          // With several keys there is no telling in which one the chords are written
+          chordChartKey: attr.chord_chart_key || (keys.length === 1 ? keys[0] : undefined),
           bpm: typeof attr.bpm === 'number' && attr.bpm > 0 ? Math.round(attr.bpm) : undefined,
           meter: attr.meter || undefined,
           keys,

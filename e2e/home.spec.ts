@@ -330,26 +330,20 @@ test('a program needs a name or a date', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Duminică, 24 ianuarie')
 })
 
-test('Planning Center opens from the empty screen and from the dialog, without board tools', async ({ page }) => {
+test('Planning Center opens from the empty screen and from the dialog', async ({ page }) => {
   const plan = { id: 'pl1', serviceTypeId: 'st1', serviceTypeName: 'Duminică', title: 'Serviciu', dates: '3 ianuarie 2027' }
   await page.route('**/api/pco*', (route) => {
     const answers: Record<string, object> = {
       status: { configured: true, source: 'server' },
       plans: { serviceTypes: [], plans: [plan] },
-      'plan-details': {
-        items: [{ id: 'i1', title: 'Cântec din plan', itemType: 'song', length: '', sequence: 1, songId: '7' }],
-        teams: [],
-        planNotes: [],
-      },
     }
     return route.fulfill({ json: answers[new URL(route.request().url()).searchParams.get('action')!] ?? {} })
   })
   await openAs(page, {}, '/acasa')
-  const planning = page.getByRole('dialog', { name: 'Integrare Planning Center Services' })
+  const planning = page.getByRole('dialog', { name: 'Alege un plan din Planning Center' })
   await page.getByRole('button', { name: 'Din Planning Center' }).click()
-  await expect(planning.getByText('Cântec din plan')).toBeVisible()
-  await expect(planning.getByTitle(/Smart Acorduri/)).toHaveCount(0)
-  await planning.getByTitle('Închide').click()
+  await expect(planning.getByRole('button', { name: /^Serviciu/ })).toBeVisible()
+  await planning.getByRole('button', { name: 'Închide' }).click()
   await expect(planning).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Din Planning Center' })).toBeFocused()
 
@@ -359,9 +353,9 @@ test('Planning Center opens from the empty screen and from the dialog, without b
   const add = page.getByRole('button', { name: 'Adaugă program' })
   await add.click()
   await page.getByRole('dialog').getByRole('button', { name: 'Din Planning Center' }).click()
-  await expect(planning.getByText('Cântec din plan')).toBeVisible()
+  await expect(planning.getByRole('button', { name: /^Serviciu/ })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(1)
-  await planning.getByTitle('Închide').click()
+  await planning.getByRole('button', { name: 'Închide' }).click()
   await expect(planning).toHaveCount(0)
   await expect(add).toBeFocused()
 })

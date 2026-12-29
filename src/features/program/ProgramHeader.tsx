@@ -9,6 +9,7 @@ import type { Program } from '@/domain/model'
 import { songsForProgram, toLocalDate } from '@/domain/program'
 import { DATE_LIMITS } from '@/features/home/dateField'
 import { subtitleOf } from '@/features/home/programFacts'
+import { PlanNews } from '@/features/planning-center/PlanNews'
 import { HOME_HREF, programHref } from '@/features/shell/routes'
 import { FIELD, LABEL } from '@/features/song/field'
 import { useName } from '@/features/song/useName'
@@ -220,6 +221,7 @@ export function ProgramHeader({ program, onDeleted }: ProgramHeaderProps) {
         </div>
         <ProgramMenu program={program} onDeleted={onDeleted} />
       </div>
+      <PlanNews program={program} />
     </header>
   )
 }

@@ -10,7 +10,7 @@ export const homeTexts = {
   emptyTitle: 'Pregătește primul program',
   emptyHint: 'Adu un plan din Planning Center sau începe unul nou. Totul se salvează pe acest dispozitiv.',
   fromPlanningCenter: 'Din Planning Center',
-  fromPlanningCenterHint: 'Aduce piesele în ordinea din plan, cu tonalitățile lor.',
+  fromPlanningCenterHint: 'Aduce piesele și momentele în ordinea din plan, cu tonalitățile lor.',
   newProgram: 'Program nou',
   example: 'Vezi un exemplu',
 

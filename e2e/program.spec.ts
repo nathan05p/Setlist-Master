@@ -390,7 +390,7 @@ test('the song list adds, copies, moves and removes songs of the open program', 
   expect(await savedRows(page, 'Duminică, 3 aug')).toEqual(['Oceans D 0', 'Mărețul Har F 0'])
 })
 
-test('a program made from a Planning Center plan has its songs in order', async ({ page }) => {
+test('a program made from a Planning Center plan has its songs in order on Tablă too', async ({ page }) => {
   const plan = {
     id: 'pl1',
     serviceTypeId: 'st1',
@@ -424,10 +424,11 @@ test('a program made from a Planning Center plan has its songs in order', async 
   await openAs(page, OLD_USER, '/acasa')
   await page.getByRole('button', { name: 'Adaugă program' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Din Planning Center' }).click()
-  await page.getByRole('button', { name: /^Importă în SetlistMaster/ }).click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('3 ianuarie 2027 — Serviciu')
+  await page.getByRole('button', { name: /^Serviciu/ }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Serviciu')
+  await page.getByRole('link', { name: 'Tablă' }).click()
   await expect(row(page, 'Cântec din plan')).toHaveAttribute('aria-current', 'true')
-  expect(await savedRows(page, '3 ianuarie 2027 — Serviciu')).toEqual(['Cântec din plan  0', 'Oceans D 2'])
+  expect(await savedRows(page, 'Serviciu')).toEqual(['Cântec din plan  0', 'Oceans D 2'])
 })
 
 test('a song brought from the Planning Center catalog is called new only when it is', async ({ page }) => {

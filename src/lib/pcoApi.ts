@@ -22,11 +22,18 @@ export async function checkPcoStatus(): Promise<{
   source: 'server' | 'custom' | 'none' | 'disabled'
   orgName?: string
   error?: string
+  /** The keys saved in this browser were refused, but the server has its own */
+  hasServerKeys?: boolean
 }> {
   const res = await fetch('/api/pco?action=status', {
     headers: getProxyHeaders(),
   })
-  return res.json()
+  const answer = await res.json()
+  // Something on the way can answer in place of the server, as a hotel network does
+  if (!answer?.source) throw new TypeError('unexpected answer')
+  // It says nothing about the keys
+  if (answer.reason === 'unreachable') throw new Error(answer.error)
+  return answer
 }
 
 export async function fetchPcoPlans(): Promise<{
