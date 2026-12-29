@@ -13,7 +13,7 @@ const dayNumber = (date: string) => Date.parse(`${date}T00:00:00Z`) / 86_400_000
 
 export const daysUntil = (date: string, today: string): number => dayNumber(date) - dayNumber(today)
 
-function isDate(date: string | null): date is string {
+export function isDate(date: string | null): date is string {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
   const time = Date.parse(`${date}T00:00:00Z`)
   // Date.parse rolls "2027-02-30" over into March

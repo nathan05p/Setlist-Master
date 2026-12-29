@@ -39,16 +39,16 @@ export function ProgramScreen() {
 
   useEffect(followSelection, [])
 
-  // Leaving Live goes back to the board it was opened from, so it adds nothing to the history
-  const boardBehind = useRef<string | null>(null)
+  // Leaving Live goes back to the view it was opened from, so it adds nothing to the history
+  const viewBehind = useRef<string | null>(null)
   useEffect(() => {
-    if (view === 'tabla') boardBehind.current = id
-  }, [id, view])
+    if (!isLive) viewBehind.current = id
+  }, [id, isLive])
   const exitLive = useCallback(() => {
     if (!id) return
-    if (boardBehind.current === id) {
+    if (viewBehind.current === id) {
       // A second press before the page changes must not go back twice
-      boardBehind.current = null
+      viewBehind.current = null
       router.back()
     } else {
       router.replace(programHref(id, 'tabla'))

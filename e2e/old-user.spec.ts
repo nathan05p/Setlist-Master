@@ -21,7 +21,7 @@ const drawnTexts = (page: Page, kind: 'chords' | 'all' = 'all') =>
 
 test('an existing user finds the same order and the same chords', async ({ page }) => {
   await openAs(page, OLD_USER_FULL, '/acasa')
-  await expect(page.getByRole('button', { name: /^1 Har.*Duminică, 3 aug/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Duminică, 3 aug' })).toBeVisible()
   await page.goto('/program?id=sl1&view=live')
   const seen: string[] = []
   for (let i = 0; i < 3; i++) {
@@ -107,7 +107,7 @@ test('a new user starts empty, and every place works without songs', async ({ pa
   await page.goto('/acasa')
   await page.getByRole('button', { name: 'Program nou' }).click()
   await page.getByLabel('Numele programului').fill('Primul')
-  await page.getByRole('button', { name: 'Creează programul' }).click()
+  await page.getByRole('button', { name: 'Creează' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Primul')
   await expect(page.locator('canvas').first()).toBeVisible()
   await page.getByRole('link', { name: 'Live' }).click()
@@ -144,15 +144,15 @@ test('a shared link opens even where the data of this browser is damaged', async
 
 test('a change refused because the data is damaged says why', async ({ page }) => {
   await openAs(page, OLD_USER_FULL, '/acasa')
-  await expect(page.getByRole('button', { name: 'Program nou' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Adaugă program' })).toBeVisible()
   await page.evaluate(() => {
     localStorage.setItem('setlist-programs-v1', '{rupt')
     // As if another window had saved it
     window.dispatchEvent(new StorageEvent('storage', { key: 'setlist-programs-v1' }))
   })
-  await page.getByRole('button', { name: 'Program nou' }).click()
+  await page.getByRole('button', { name: 'Adaugă program' }).click()
   await page.getByLabel('Numele programului').fill('Al doilea')
-  await page.getByRole('button', { name: 'Creează programul' }).click()
+  await page.getByRole('button', { name: 'Creează' }).click()
   await expect(page.getByText(/datele de pe acest dispozitiv nu pot fi citite/)).toBeVisible()
   await expect(page.getByText(/spațiul browserului este plin/)).toHaveCount(0)
   expect(await page.evaluate(() => localStorage.getItem('setlist-programs-v1'))).toBe('{rupt')

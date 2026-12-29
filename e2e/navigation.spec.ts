@@ -4,8 +4,8 @@ import { OLD_USER, openAs } from './support'
 test('every place has an address and Back works', async ({ page }) => {
   await openAs(page, OLD_USER, '/')
   await expect(page).toHaveURL(/\/acasa$/)
-  await page.getByRole('button', { name: /Duminică, 3 aug/ }).first().click()
-  await expect(page).toHaveURL(/\/program\?id=sl1/)
+  await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
+  await expect(page).toHaveURL('/program?id=sl1&view=fir')
   await page.getByRole('link', { name: 'Acasă' }).click()
   await page.getByRole('link', { name: 'Piese' }).click()
   await expect(page).toHaveURL(/\/piese$/)
@@ -68,16 +68,17 @@ test('Live opens from its address, survives a reload and returns to the board', 
   await expect(page.getByRole('heading', { level: 1, name: 'Duminică, 3 aug' })).toBeVisible()
 })
 
-test('after Live, Back goes where the board was opened from', async ({ page }) => {
+test('after Live, Back goes where the program was opened from', async ({ page }) => {
   await openAs(page, OLD_USER, '/acasa')
-  await page.getByRole('button', { name: /Duminică, 3 aug/ }).first().click()
+  await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
+  await expect(page).toHaveURL('/program?id=sl1&view=fir')
   await page.getByRole('link', { name: 'Live' }).click()
   await expect(page).toHaveURL('/program?id=sl1&view=live')
   // The address changes a moment before Live is there to hear the key
   await expect(page.getByRole('button', { name: 'Ieși din Live' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('link', { name: 'Live' })).toBeVisible()
-  await expect(page).toHaveURL('/program?id=sl1&view=tabla')
+  await expect(page).toHaveURL('/program?id=sl1&view=fir')
   await page.goBack()
   await expect(page).toHaveURL('/acasa')
 })
@@ -117,15 +118,17 @@ test('the song sheet opens from the row menu on the board', async ({ page }) => 
   await expect(page.getByLabel('Versurile piesei')).toHaveValue(/Stele multe s-au aprins/)
 })
 
-test('a new program opens on its board', async ({ page }) => {
+test('a new program opens, and Acasă shows it as the last one opened', async ({ page }) => {
   await openAs(page, OLD_USER, '/acasa')
-  await page.getByRole('button', { name: 'Program nou' }).click()
+  await page.getByRole('button', { name: 'Adaugă program' }).click()
   await page.getByLabel('Numele programului').fill('Vineri seara')
-  await page.getByRole('button', { name: 'Creează programul' }).click()
-  await expect(page).toHaveURL(/\/program\?id=.+&view=tabla$/)
+  await page.getByRole('button', { name: 'Creează' }).click()
+  await expect(page).toHaveURL(/\/program\?id=.+&view=fir$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vineri seara')
   await page.getByRole('link', { name: 'Acasă' }).click()
-  await expect(page.getByRole('button', { name: /^Nicio piesă încă Vineri seara/ })).toBeVisible()
+  const last = page.getByRole('region', { name: 'Ultimul program deschis' })
+  await expect(last).toContainText('Vineri seara')
+  await expect(last).toContainText('Nicio piesă încă')
 })
 
 test('a song opens the program it belongs to', async ({ page }) => {

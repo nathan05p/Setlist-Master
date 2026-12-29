@@ -23,6 +23,8 @@ export function openProgram(id: string) {
   const { songs } = useLibraryStore.getState()
   const workspace = useWorkspaceStore.getState()
   workspace.setCurrentProgramId(id)
+  // Acasă shows the last program opened when none is ahead
+  useProgramStore.getState().updateProgram(id, { lastOpenedAt: new Date().toISOString() })
 
   // A song can also exist only as layers, like one placed by hand
   const songIds = [

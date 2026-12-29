@@ -221,3 +221,106 @@ export const OLD_USER_FULL = {
     version: 3,
   },
 }
+
+const SAVED_AT = '2026-12-15T09:00:00.000Z'
+
+/** The same data the way the app keeps it since programs exist. */
+const newSong = (id: string, title: string, key: string, tempo: number | null, chart: string) => ({
+  id,
+  user_id: 'local',
+  title,
+  original_key: key,
+  tempo,
+  time_signature: '4/4',
+  chart,
+  notes: '',
+  has_track: false,
+  track_url: null,
+  created_at: SAVED_AT,
+  updated_at: SAVED_AT,
+})
+
+const songRow = (id: string, songId: string, more: { keyHint?: string } = {}) => ({
+  id,
+  kind: 'song',
+  songId,
+  transpose: 0,
+  bpm: null,
+  note: '',
+  transitionAfter: '',
+  ...more,
+})
+
+const moment = (id: string, title: string, durationSec: number) => ({
+  id,
+  kind: 'moment',
+  title,
+  durationSec,
+  note: '',
+  transitionAfter: '',
+})
+
+export const newProgram = (id: string, title: string, date: string | null, items: object[]) => ({
+  id,
+  title,
+  date,
+  details: '',
+  items,
+  source: null,
+  lastView: 'fir',
+  createdAt: SAVED_AT,
+  updatedAt: SAVED_AT,
+  lastOpenedAt: null,
+})
+
+const saved = (songs: object[], programs: object[]) => ({
+  'setlist-library-v3': { state: { songs, customDraggables: {} }, version: 0 },
+  'setlist-programs-v1': { state: { programs }, version: 0 },
+})
+
+/** Seen on 29 December 2026: two programs ahead, one without a date and one in the past. */
+export const PROGRAMS = saved(
+  [
+    newSong(
+      's1',
+      'Oceans',
+      'D',
+      66,
+      '[Verse 1]\n[D]Pașii mei pe [A]mal se duc\n[G]Vântul bate lin spre nuc\n\n[Chorus]\n[Bm]Valul [G]vine, valul [D]trece'
+    ),
+    newSong('s2', 'Har', 'F', 70, ''),
+    newSong('s3', 'Fără ton', '', null, '[Verse 1]\n[G]Lampa arde [C]în fereastră\nNoaptea-i lungă și albastră'),
+  ],
+  [
+    newProgram('p1', 'Duminică, 3 ianuarie', '2027-01-03', [
+      songRow('p1-1', 's1'),
+      songRow('p1-2', 's2'),
+      moment('p1-3', 'Predică', 2100),
+    ]),
+    newProgram('p2', 'Duminică, 10 ianuarie', '2027-01-10', [songRow('p2-1', 's1')]),
+    newProgram('p3', 'Repetiție joi', null, [songRow('p3-1', 's3')]),
+    newProgram('p4', 'Listă veche', '2026-12-20', [songRow('p4-1', 's1', { keyHint: 'E' })]),
+  ]
+)
+
+const LONG_CHART = ['Verse 1', 'Chorus', 'Verse 2', 'Chorus', 'Bridge', 'Chorus']
+  .map(
+    (name) =>
+      `[${name}]\n[G]Drumul trece [C]peste deal\n[D]Apa curge [G]lângă mal\n[Em]Norii pleacă [C]către zări\n[D]Vântul cântă [G]prin cărări`
+  )
+  .join('\n\n')
+
+/** A long service: 20 songs of 6 sections each. */
+export const LONG_PROGRAM = saved(
+  Array.from({ length: 20 }, (_, i) =>
+    newSong(`long${i + 1}`, `Cântecul ${String(i + 1).padStart(2, '0')}`, 'G', 60 + i * 4, LONG_CHART)
+  ),
+  [
+    newProgram(
+      'p20',
+      'Seară de cântări',
+      '2027-01-03',
+      Array.from({ length: 20 }, (_, i) => songRow(`p20-${i + 1}`, `long${i + 1}`))
+    ),
+  ]
+)

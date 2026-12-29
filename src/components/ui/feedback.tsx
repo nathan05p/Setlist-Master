@@ -87,19 +87,19 @@ export function FeedbackHost() {
   return (
     <>
       <Dialog open={isConfirmOpen} onOpenChange={(open) => !open && closeConfirm()}>
-        <DialogContent showCloseButton={false} className="max-w-sm">
+        <DialogContent showCloseButton={false} className="w-[calc(100%-2rem)] max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-lg font-extrabold leading-snug">{confirm?.title}</DialogTitle>
             <DialogDescription>{confirm?.description}</DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" size="lg" className="h-10 px-4" onClick={closeConfirm}>
+            <Button variant="outline" size="lg" className="h-11 px-4" onClick={closeConfirm}>
               Renunță
             </Button>
             <Button
               size="lg"
               className={cn(
-                'h-10 px-4',
+                'h-11 px-4',
                 confirm?.isDanger && 'bg-[#A33E2F] text-white hover:bg-[#8A3226]'
               )}
               onClick={() => {

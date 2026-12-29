@@ -50,6 +50,8 @@ import { cn } from '@/lib/utils'
 interface PlanningCenterDashboardProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The chord studio belongs to an open board; elsewhere its buttons would lead nowhere */
+  hasBoard?: boolean
 }
 
 function parseMeter(meter?: string): { num: number; den: 2 | 4 | 8 | 16 } | null {
@@ -66,6 +68,7 @@ function parseMeter(meter?: string): { num: number; den: 2 | 4 | 8 | 16 } | null
 export function PlanningCenterDashboard({
   open,
   onOpenChange,
+  hasBoard = true,
 }: PlanningCenterDashboardProps) {
   const {
     appId,
@@ -876,15 +879,17 @@ export function PlanningCenterDashboard({
                                   </button>
                                 )}
 
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenItemInSmartChords(item)}
-                                  title="Extrage versurile și deschide direct în Smart Acorduri"
-                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-[12px] font-bold transition-all active:scale-95"
-                                >
-                                  <Wand2 className="w-3 h-3" />
-                                  <span className="hidden xl:inline">Acorduri</span>
-                                </button>
+                                {hasBoard && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleOpenItemInSmartChords(item)}
+                                    title="Extrage versurile și deschide direct în Smart Acorduri"
+                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-[12px] font-bold transition-all active:scale-95"
+                                  >
+                                    <Wand2 className="w-3 h-3" />
+                                    <span className="hidden xl:inline">Acorduri</span>
+                                  </button>
+                                )}
 
                                 <button
                                   type="button"
@@ -1012,15 +1017,17 @@ export function PlanningCenterDashboard({
                                 Extrage în Bibliotecă
                               </button>
 
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => handleImportCatalogSong(s, true)}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-[12px] font-bold transition-all active:scale-95"
-                              >
-                                <Wand2 className="w-3 h-3" />
-                                Smart Acorduri
-                              </button>
+                              {hasBoard && (
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleImportCatalogSong(s, true)}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#22272D] hover:bg-[#2A3038] border border-[#323A44] text-[#9BB4CC] text-[12px] font-bold transition-all active:scale-95"
+                                >
+                                  <Wand2 className="w-3 h-3" />
+                                  Smart Acorduri
+                                </button>
+                              )}
                             </div>
                           </div>
                         )
