@@ -6,7 +6,7 @@ import type { PcoItem, PcoPlan } from '@/store/usePcoStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { fetchMissingChart } from './fetchMissingChart'
 import { installMemoryStorage } from './memoryStorage'
-import { createProgramFromPlan, newSongRow, songOfPlanItem } from './songRows'
+import { addSongFromAi, createProgramFromPlan, newSongRow, rowInKey, songOfPlanItem } from './songRows'
 import { transposeSong } from './transposeSong'
 import { useProgramStore } from './useProgramStore'
 
@@ -78,6 +78,64 @@ test('the same song from Planning Center is not added twice', () => {
   expect(songOfPlanItem({ ...from, title: 'Har (nou)' }).id).toBe(first.id)
   expect(songOfPlanItem({ ...from, arrangementId: 'a2' }).id).not.toBe(first.id)
   expect(songs()).toHaveLength(2)
+})
+
+test('a song known by its title is linked to Planning Center, keeping what it has', () => {
+  useLibraryStore.setState({ songs: [song('s1', { title: 'Har', chart: '[F]al meu' })] })
+  const from = { title: 'har', songId: '7', arrangementId: 'a1', chordChart: '[F]al lor' }
+  expect(songOfPlanItem(from)).toMatchObject({
+    id: 's1',
+    chart: '[F]al meu',
+    pco: { songId: '7', arrangementId: 'a1', chartSnapshot: '[F]al lor' },
+  })
+  expect(songOfPlanItem({ ...from, title: 'Har (nou)' }).id).toBe('s1')
+  expect(songOfPlanItem({ title: 'Har', songId: '9' }).id).not.toBe('s1')
+  expect(songs()[0].pco).toMatchObject({ songId: '7' })
+})
+
+test.each([
+  ['2027-01-03T23:30:00Z', '2027-01-04'],
+  ['2027-01-03', '2027-01-03'],
+  ['cândva', null],
+  [undefined, null],
+])('the program of a plan dated %s is on the day it is here: %s', (sortDate, date) => {
+  vi.stubEnv('TZ', 'Europe/Bucharest')
+  const id = createProgramFromPlan({ ...PLAN, sortDate } as PcoPlan, [], 'Seara')
+  vi.unstubAllEnvs()
+  expect(useProgramStore.getState().programs.find((p) => p.id === id)!.date).toBe(date)
+})
+
+test('a row takes the key asked for, or keeps it as a note when no transposition leads there', () => {
+  const oceans = song('s1', { original_key: 'D' })
+  const start = row('r1', 's1', { transpose: 1 })
+  expect(rowInKey(start, oceans, 'E')).toEqual({ ...start, transpose: 2 })
+  expect(rowInKey(start, oceans, 'Bm')).toEqual({ ...start, keyHint: 'Bm' })
+  expect(rowInKey(start, song('s2', { original_key: 'Bm' }), 'D')).toEqual({ ...start, keyHint: 'D' })
+  expect(rowInKey(start, oceans, '')).toEqual(start)
+})
+
+test('a song read from a photo fills the one with its title, or stands beside it', () => {
+  useLibraryStore.setState({
+    songs: [song('s1', { title: 'Har', chart: '', original_key: '', tempo: null }), song('s2', { title: 'Oceans', chart: '[D]al meu' })],
+  })
+  const meta = (title: string) => ({ title, key: 'G', bpm: 70, meter: '3/4' })
+  expect(addSongFromAi(meta('har'), '[G]Citit')).toMatchObject({
+    id: 's1',
+    title: 'Har',
+    chart: '[G]Citit',
+    original_key: 'G',
+    tempo: 70,
+  })
+  expect(addSongFromAi(meta('Har'), '[G]Citit ').id).toBe('s1')
+  expect(addSongFromAi(meta('Oceans'), '[D]al  meu').id).toBe('s2')
+  expect(songs()).toHaveLength(2)
+
+  const other = addSongFromAi(meta('Oceans'), '[G]Alt text')
+  expect(other).toMatchObject({ title: 'Oceans', chart: '[G]Alt text', arrangement: 'Varianta citită de AI' })
+  expect(songs().map((s) => s.chart)).toEqual(['[G]Citit', '[D]al meu', '[G]Alt text'])
+  expect(addSongFromAi(meta('Oceans'), '[G]Alt text').id).toBe(other.id)
+  expect(addSongFromAi(null, 'Vers')).toMatchObject({ title: 'Piesă extrasă din poză', original_key: '' })
+  expect(songs().at(-1)).not.toHaveProperty('arrangement')
 })
 
 test('transposing moves the rows of that song in the open program only', () => {

@@ -69,6 +69,8 @@ export interface OldData {
   order: Record<string, { items: OldOrderItem[]; sourceLabel?: string }>
   /** Per board, in reading order. Every board that has layers is listed, even with no songs on it */
   drawn: Record<string, DrawnSong[]>
+  /** One value for all boards, which moved the chords of every song the library did not have */
+  boardTranspose: number
   openProgramId: string | null
 }
 
@@ -122,6 +124,7 @@ interface Shelf extends Stamp {
   byId: Map<string, LibrarySong>
   /** Lyrics and structure are needed again when a row has only one of the two */
   oldContent: Map<LibrarySong, OldContent>
+  boardTranspose: number
 }
 
 /** The songs of the old library only, without any made during the migration */
@@ -200,8 +203,22 @@ interface Row {
   title: string
 }
 
+/** The board whose rows and drawings are being read */
+interface Board {
+  title: string
+  /** How a song that was in no library was shown on it */
+  look: Pick<LibrarySong, 'transpose_steps' | 'display_format'>
+}
+
+function boardLook(shelf: Shelf, originals: Originals, id: string): Board['look'] {
+  // On a song's own board, that song decided for everything that had no song
+  const { transpose_steps: steps = 0, display_format: format }: Board['look'] =
+    originals.byId.get(id) ?? { transpose_steps: shelf.boardTranspose }
+  return { ...(steps && { transpose_steps: steps }), ...(format && { display_format: format }) }
+}
+
 /** The song of a board row: the library one, or a separate arrangement when the row differs from it */
-function songForItem(shelf: Shelf, item: Raw, match: LibrarySong | undefined, programTitle: string) {
+function songForItem(shelf: Shelf, item: Raw, match: LibrarySong | undefined, board: Board) {
   const title = text(item.title).trim()
   const note = text(item.note).trim()
   let chart = ownChart(
@@ -224,7 +241,7 @@ function songForItem(shelf: Shelf, item: Raw, match: LibrarySong | undefined, pr
       : shelf.songs.find((s) => normalizeTitle(s.title) === normalizeTitle(name) && sameChart(s.chart, chart!))
   if (twin) return twin
 
-  const arrangement = note || (match ? `Varianta din ${programTitle}` : '')
+  const arrangement = note || (match ? `Varianta din ${board.title}` : '')
   return createSong(shelf, {
     title: name,
     original_key: text(item.songKey).trim() || match?.original_key || '',
@@ -232,6 +249,7 @@ function songForItem(shelf: Shelf, item: Raw, match: LibrarySong | undefined, pr
     time_signature: text(item.meter).trim() || (match?.time_signature ?? null),
     chart: chart ?? '',
     ...(arrangement && { arrangement }),
+    ...(!match && board.look),
     ...(match?.theme && { theme: match.theme }),
     ...(match?.display_format && { display_format: match.display_format }),
     ...(match?.transpose_steps !== undefined && { transpose_steps: match.transpose_steps }),
@@ -257,10 +275,10 @@ function rowNote(item: Raw, song: LibrarySong): string {
 }
 
 /** A row of the board's own list */
-function rowFromItem(shelf: Shelf, item: Raw, id: string, programTitle: string): Row | null {
+function rowFromItem(shelf: Shelf, item: Raw, id: string, board: Board): Row | null {
   const title = text(item.title).trim()
   const match = shelf.byId.get(text(item.librarySongId)) ?? findByTitle(shelf.songs, title)
-  const song = songForItem(shelf, item, match, programTitle)
+  const song = songForItem(shelf, item, match, board)
   if (!song) return null
 
   const note = text(item.note).trim()
@@ -290,7 +308,8 @@ function placeDrawings(
   originals: Originals,
   drawings: Raw[],
   rows: Row[],
-  rowId: () => string
+  rowId: () => string,
+  board: Board
 ): { added: SongItem[]; placed: [key: string, itemId: string][] } {
   const drawn: DrawnSong[] = drawings.map((d) => {
     const title = text(d.title)
@@ -314,7 +333,7 @@ function placeDrawings(
   for (const d of extras) {
     const match = shelf.byId.get(d.songId ?? '') ?? findByTitle(shelf.songs, d.title)
     if (!match && !d.title.trim()) continue
-    const row = songRow(rowId(), match ?? createSong(shelf, { title: d.title.trim() }))
+    const row = songRow(rowId(), match ?? createSong(shelf, { title: d.title.trim(), ...board.look }))
     added.push(row)
     placed.push([d.key, row.id])
   }
@@ -343,14 +362,15 @@ function buildProgram(
     return unique
   }
 
-  let rows = items.flatMap((item) => rowFromItem(shelf, item, rowId(text(item.id)), title) ?? [])
+  const board: Board = { title, look: boardLook(shelf, originals, id) }
+  let rows = items.flatMap((item) => rowFromItem(shelf, item, rowId(text(item.id)), board) ?? [])
   if (!rows.length) {
     rows = (Array.isArray(songIds) ? songIds : []).flatMap((songId) => {
       const song = shelf.byId.get(text(songId))
       return song ? [{ row: songRow(rowId(), song), pairSongId: song.id, title: song.title }] : []
     })
   }
-  const { added, placed } = placeDrawings(shelf, originals, drawings, rows, rowId)
+  const { added, placed } = placeDrawings(shelf, originals, drawings, rows, rowId, board)
 
   const program: Program = {
     id,
@@ -422,7 +442,14 @@ export function migrateToPrograms(
   const itemsOf = (id: string) => list(raw(own(order, id)).items)
   const drawnOn = (id: string) => list(own(drawn, id))
 
-  const shelf: Shelf = { now: opts.now, newId: opts.newId, songs: [], byId: new Map(), oldContent: new Map() }
+  const shelf: Shelf = {
+    now: opts.now,
+    newId: opts.newId,
+    songs: [],
+    byId: new Map(),
+    oldContent: new Map(),
+    boardTranspose: numeric(old.boardTranspose) ?? 0,
+  }
   for (const s of list(source.songs)) readSong(shelf, s)
   const originals: Originals = { songs: [...shelf.songs], byId: new Map(shelf.byId) }
 

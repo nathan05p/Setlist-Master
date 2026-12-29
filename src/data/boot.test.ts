@@ -12,6 +12,8 @@ import {
   PROGRAMS_KEY,
   WORKSPACE_STORAGE_KEY,
 } from '@/lib/storageKeys'
+import type { CanvasLayer } from '@/types/canvas'
+import type { Song } from '@/types/database'
 import { failOn, installMemoryStorage, snapshot, writtenKeys } from './memoryStorage'
 
 const NEW_KEYS = [PROGRAMS_KEY, LIBRARY_KEY, BOARD_WIDGET_KEY]
@@ -236,6 +238,65 @@ describe('first start of an existing user', () => {
     expect(savedTies()).toBe(6)
   })
 
+  it.each(['letters', 'nashville', 'solfege'] as const)('shows every chord as before, in %s', async (boardDisplayFormat) => {
+    seedOldUser()
+    const library = read(OLD_LIBRARY_KEY).state
+    library.songs[0].transpose_steps = 3
+    library.songs[1].display_format = 'letters'
+    library.boards = [{ id: 'b9', name: 'Repetiție' }]
+    save(OLD_LIBRARY_KEY, library)
+    const order = read(OLD_ORDER_KEY).state
+    order.byBoard.sl1.items.push({ id: 'r3', title: 'Din plan', songKey: 'E', bpm: null, meter: '4/4' })
+    save(OLD_ORDER_KEY, order)
+    const chord = (id: string, board: string, text: string, content = {}) =>
+      layer(id, board, 'CHORD', { chord: text, ...content }, { x: 9000, y: -500 })
+    const layers = [
+      ...LAYERS,
+      ...placed('p4', 'sl1', 'Din plan', 4500),
+      chord('loose1', 'sl1', 'F#m/A'),
+      ...placed('p5', 'b9', 'Fără bibliotecă', 0),
+      chord('loose2', 'b9', 'Bb'),
+      chord('loose3', 'b9', 'Bb', { display_format: 'nashville' }),
+      ...placed('p6', 'sl2', 'Har', 0, 's2'),
+      chord('loose4', 'sl2', 'G'),
+    ]
+    const board = { boardKey: 'E', boardTranspose: 2, boardDisplayFormat }
+    save(CANVAS_KEY, { layers, ...board }, 3)
+    // What was current on each board: a row outside the library left no song current
+    const activeBefore: Record<string, string | null> = { sl1: null, b9: null, sl2: 's2' }
+
+    const page = await openPage()
+    const [{ createChordLabeler }, { openProgram }, { useWorkspaceStore }, { useLibraryStore }] = await Promise.all([
+      import('@/lib/boardSongs'),
+      import('@/features/program/programSession'),
+      import('@/store/useWorkspaceStore'),
+      import('@/store/useLibraryStore'),
+    ])
+    const labels = (all: CanvasLayer[], songs: Song[], activeOn: (id: string) => string | null, look: typeof board) =>
+      ['sl1', 'b9', 'sl2'].flatMap((id) => {
+        const onBoard = all.filter((l) => l.song_id === id)
+        const label = createChordLabeler(onBoard, songs, activeOn(id), look)
+        return onBoard.filter((l) => l.type === 'CHORD').map((l) => `${l.id}: ${label(l)}`)
+      })
+    const before = labels(layers as unknown as CanvasLayer[], library.songs, (id) => activeBefore[id], board)
+
+    expect(page.bootData()).toEqual({ status: 'ready' })
+    const canvas = page.useCanvasStore.getState()
+    const songs = useLibraryStore.getState().songs
+    const activeAfter = (id: string) => {
+      openProgram(id)
+      // The row that was chosen on the first board
+      if (id === 'sl1') return songRows('sl1')[2].songId
+      return useWorkspaceStore.getState().currentSongId
+    }
+    expect(labels(canvas.layers, songs, activeAfter, canvas)).toEqual(before)
+    if (boardDisplayFormat === 'letters') {
+      expect(before).toEqual(
+        expect.arrayContaining(['p2-ch: F', 'p1-ch: D', 'p4-ch: E', 'loose1: G#m/B', 'p5-ch: E', 'loose2: C', 'loose4: G'])
+      )
+    }
+  })
+
   it('does not rewrite boards that have no songs on them', async () => {
     seedOldUser()
     save(CANVAS_KEY, { layers: LAYERS.filter((l) => l.type === 'NOTE') }, 3)
@@ -249,7 +310,7 @@ describe('first start of an existing user', () => {
   it('keeps a used example without a saved library, and lists boards that only hold notes', async () => {
     save(CANVAS_KEY, { layers: [layer('n', 'sl1', 'NOTE', { text: 'x' })] }, 3)
     const { bootData, readOldData } = await openPage()
-    expect(readOldData()).toEqual({ library: null, order: {}, drawn: { sl1: [] }, openProgramId: null })
+    expect(readOldData()).toEqual({ library: null, order: {}, drawn: { sl1: [] }, boardTranspose: 0, openProgramId: null })
     expect(bootData().status).toBe('ready')
     expect(programs().map((p) => p.id)).toEqual(['sl1'])
   })

@@ -81,6 +81,7 @@ const old = (over: Partial<OldData> = {}): OldData => ({
   library: library(),
   order: {},
   drawn: {},
+  boardTranspose: 0,
   openProgramId: null,
   ...over,
 })
@@ -123,6 +124,35 @@ describe('migrateToPrograms', () => {
     const made = songs.at(-1)!
     expect(made).toMatchObject({ title: 'Sfânt', original_key: '', chart: '' })
     expect(rows(programs[0])).toEqual(['s1', 's2', made.id, 's2'])
+  })
+
+  it('rule 3: a song the library did not have keeps the transposition its board was shown with', () => {
+    const { programs, songs } = run({
+      boardTranspose: 2,
+      order: { sl1: { items: [item('i1', 's1'), item('i2', 's2'), item('i3', undefined, { title: 'Nou', songKey: 'D' })] } },
+      drawn: { sl1: [{ key: 'a', title: 'Sfânt' }, { key: 'b', title: 'Har', songId: 's2' }] },
+    })
+    // s1 has 2 steps of its own; s2 has none, and the board never counted for it
+    expect(songRows(programs[0]).map((r) => [songs.find((s) => s.id === r.songId)!.title, r.transpose])).toEqual([
+      ['Oceans', 2],
+      ['Har', 0],
+      ['Nou', 2],
+      ['Sfânt', 2],
+    ])
+    expect(songs.map((s) => s.transpose_steps)).toEqual([2, undefined, 2, 2])
+  })
+
+  it('rule 3: on the board of a song, that song decided the transposition, not the board', () => {
+    const { programs, songs } = run({
+      boardTranspose: 5,
+      order: { s1: { items: [item('i1', undefined, { title: 'Nou' })] } },
+    })
+    expect(songRows(programs.at(-1)!)).toMatchObject([{ songId: songs.at(-1)!.id, transpose: 2 }])
+  })
+
+  it('rule 3: damaged board settings leave new songs as written', () => {
+    const { songs } = run({ boardTranspose: 'x' as never, drawn: { sl1: [{ key: 'a', title: 'Sfânt' }] } })
+    expect(songs.at(-1)).not.toHaveProperty('transpose_steps')
   })
 
   it('rule 3: pairs a drawing of the original song with a row that got its own arrangement', () => {

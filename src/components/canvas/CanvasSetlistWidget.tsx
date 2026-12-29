@@ -2,9 +2,8 @@
 
 import React, { useEffect, useRef, useState } from 'react'
 import { fetchMissingChart } from '@/data/fetchMissingChart'
-import { newSongRow } from '@/data/songRows'
+import { newSongRow, rowInKey } from '@/data/songRows'
 import { newId, useProgramStore } from '@/data/useProgramStore'
-import { semitonesBetween } from '@/domain/key'
 import type { SongItem } from '@/domain/model'
 import { normalizeTitle, songsForProgram, type ProgramSong } from '@/domain/program'
 import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
@@ -146,7 +145,7 @@ export function CanvasSetlistWidget({
   const chooseRow = (row: ProgramSong) => {
     setActiveItem(boardId, row.item.id)
     setCurrentSongId(row.song.id)
-    if (row.song.original_key) setBoardMusicSettings({ boardKey: row.song.original_key })
+    if (row.key) setBoardMusicSettings({ boardKey: row.key })
     applySongClick(row)
   }
 
@@ -261,9 +260,9 @@ export function CanvasSetlistWidget({
     const bpm = parsedBpm >= 20 && parsedBpm <= 300 ? parsedBpm : null
 
     if (matchedSong) {
-      const row = newSongRow(matchedSong)
+      let row = newSongRow(matchedSong)
       if (newKey && !matchedSong.original_key) updateSong(matchedSong.id, { original_key: newKey })
-      else if (newKey) row.transpose = semitonesBetween(matchedSong.original_key, newKey) ?? row.transpose
+      else row = rowInKey(row, matchedSong, newKey)
       addRows([{ ...row, bpm: bpm === matchedSong.tempo ? null : bpm }])
     } else {
       const id = addSong(

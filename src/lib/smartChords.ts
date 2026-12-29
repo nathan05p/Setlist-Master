@@ -1,6 +1,6 @@
 import { Key, Note } from '@tonaljs/tonal'
 import type { CanvasLayer } from '@/types/canvas'
-import { formatSectionHeader } from './pcoChordPro'
+import { formatSectionHeader, isSpacedOver } from './pcoChordPro'
 
 export interface ChordToken {
   id: string
@@ -246,9 +246,10 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
 
     // Detect chord-over-lyrics pair (line of chords followed by a lyric line)
     const rawTokens = trimmed.split(/\s+/)
-    // A row already in brackets stands on its own, like the progressions of migrated songs
+    // A row in brackets stands on its own, like the progressions of migrated songs, unless its
+    // spacing places the chords
     const isChordOnly =
-      !raw.includes('[') &&
+      (!raw.includes('[') || isSpacedOver(raw, rawLines[i + 1] ?? '')) &&
       rawTokens.every((t) => CHORD_ONLY_RE.test(t.replace(/^[\[(]|[\])]$/g, '')))
 
     if (
@@ -279,6 +280,7 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
       }
 
       const tokens: ChordToken[] = words.map((w) => ({ id: uid(), word: w }))
+      let collided = false
       for (const cm of chordMatches) {
         let bestIdx = 0
         let bestDist = Infinity
@@ -290,13 +292,17 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
           }
         })
         if (tokens[bestIdx]) {
+          collided ||= !!tokens[bestIdx].chord
           tokens[bestIdx].chord = cm.chord
         }
       }
 
-      result.push({ id: uid(), kind: 'lyric', text: nextLyric, tokens })
-      i += 1
-      continue
+      // A bracketed row with more chords than places keeps them all by standing on its own
+      if (!collided || !raw.includes('[')) {
+        result.push({ id: uid(), kind: 'lyric', text: nextLyric, tokens })
+        i += 1
+        continue
+      }
     }
 
     const tokens = parseLyricLineToTokens(trimmed)

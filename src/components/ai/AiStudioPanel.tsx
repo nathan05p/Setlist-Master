@@ -22,11 +22,11 @@ import {
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { newSongRow } from '@/data/songRows'
+import { addSongFromAi, newSongRow } from '@/data/songRows'
 import { useProgramStore } from '@/data/useProgramStore'
 import type { ProgramSong } from '@/domain/program'
 import { useBoardProgram } from '@/hooks/use-board-program'
-import { newSong, useLibraryStore } from '@/store/useLibraryStore'
+import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { auditionChordProgression } from '@/lib/audio/soundEngine'
 import {
@@ -84,7 +84,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
 
   const { currentSongId, setCurrentSongId } = useWorkspaceStore()
   const { program, rows, currentRow } = useBoardProgram()
-  const { songs, addSong } = useLibraryStore()
+  const { songs } = useLibraryStore()
   const { addLayers, addLayer, stagePosition, stageScale, layers, setCurrentTool, boardKey } =
     useCanvasStore()
 
@@ -329,19 +329,10 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
     meta: ExtractedSongMeta | null,
     lyrics: string
   ) => {
-    const title = meta?.title || 'Piesă extrasă din poză'
-    const id = addSong(
-      newSong({
-        title,
-        original_key: meta?.key || '',
-        tempo: meta?.bpm || null,
-        time_signature: meta?.meter || null,
-        chart: lyrics,
-      })
-    )
-    const song = useLibraryStore.getState().songs.find((s) => s.id === id)
-    if (program && song) useProgramStore.getState().addItems(program.id, [newSongRow(song)])
-    setCurrentSongId(id)
+    const song = addSongFromAi(meta, lyrics)
+    const listed = program?.items.some((i) => i.kind === 'song' && i.songId === song.id)
+    if (program && !listed) useProgramStore.getState().addItems(program.id, [newSongRow(song)])
+    setCurrentSongId(song.id)
     setAddedSongIds((prev) => ({ ...prev, [msgId]: true }))
   }
 

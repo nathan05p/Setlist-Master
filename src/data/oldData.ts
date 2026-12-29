@@ -109,7 +109,8 @@ function readOpenProgramId(): string | null {
 /** Everything the app saved before programs existed. Throws rather than leave out damaged content. */
 export function readOldData(): OldData {
   const library = readLibrary()
-  const layers = readCanvas()?.layers ?? []
+  const canvas = readCanvas()
+  const layers = canvas?.layers ?? []
   const order = readWidgets().map(([id, widget]) => [
     id,
     { ...widget, items: listIn(widget, 'items', ORDER) },
@@ -122,6 +123,7 @@ export function readOldData(): OldData {
     library,
     order: Object.fromEntries(order),
     drawn: Object.fromEntries(drawn),
+    boardTranspose: (canvas?.saved.state.boardTranspose ?? 0) as number,
     openProgramId: readOpenProgramId(),
   }
 }

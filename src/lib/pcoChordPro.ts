@@ -83,6 +83,14 @@ export function formatSectionHeader(rawLine: string, normalizeToEnglish = true):
 }
 
 /**
+ * A row of bracketed chords that was spaced by hand over the words below it. The rows the app
+ * writes have one or three spaces between chords, so only other gaps say where a chord belongs.
+ */
+export const isSpacedOver = (row: string, words: string): boolean =>
+  !words.includes('[') &&
+  (/^\s/.test(row) || (row.trimEnd().match(/\s+/g) ?? []).some((gap) => gap !== ' ' && gap !== '   '))
+
+/**
  * Inserts chords placed spatially above a lyric line at their exact character offsets.
  */
 function mergeSpatialChordsIntoLine(
@@ -145,8 +153,8 @@ export function buildPcoChordProFromSong(
         tokens.length > 0 &&
         tokens.every((t) => CHORD_TOKEN_RE.test(t.replace(/^[\[(]|[\])]$/g, '')))
 
-      // A row already in brackets is ChordPro as it is
-      if (isChordOnlyLine && !line.includes('[') && i + 1 < lines.length && lines[i + 1].trim() && !formatSectionHeader(lines[i + 1], normalize)) {
+      // A row in brackets is ChordPro as it is, unless its spacing places the chords
+      if (isChordOnlyLine && (!line.includes('[') || isSpacedOver(line, lines[i + 1] ?? '')) && i + 1 < lines.length && lines[i + 1].trim() && !formatSectionHeader(lines[i + 1], normalize)) {
         const nextLine = lines[i + 1]
         const positioned: { chord: string; charIdx: number }[] = []
         const re = /\S+/g

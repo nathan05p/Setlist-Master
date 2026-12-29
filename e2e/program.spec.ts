@@ -109,13 +109,60 @@ test('a row of the song list makes its song the current one, from the keyboard t
 })
 
 test('the transport bar shows the key of the chosen row', async ({ page }) => {
-  await openAs(page, OLD_USER, '/program?id=b1')
+  const user = structuredClone(OLD_USER)
+  const { songs } = user[LIBRARY].state
+  songs[2] = { ...songs[2], transpose_steps: 2 } as (typeof songs)[number]
+  await openAs(page, user, '/program?id=b1')
   const bar = page.getByRole('combobox', { name: /Tonalitate/ })
   await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
-  await expect(bar.first()).toHaveValue('A')
+  await expect(bar.first()).toHaveValue('B')
+  // Pressing it again changes nothing
+  await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
+  await page.waitForTimeout(300)
+  await expect(bar.first()).toHaveValue('B')
   await page.getByRole('button', { name: 'Oceans', exact: true }).click()
   // The old row said E, but its chords were always drawn in D
   await expect(bar.first()).toHaveValue('D')
+})
+
+test('a transposed board keeps its chords and its key when its songs were in no library', async ({ page }) => {
+  const layer = (id: string, type: string, y: number, content: object) => ({
+    id,
+    song_id: 'b2',
+    type,
+    content: { fontSize: 24, fill: '#111111', ...content },
+    x: 420,
+    y,
+    rotation: 0,
+    z_index: 1,
+    is_locked: false,
+    placementId: 'p1',
+  })
+  const user = structuredClone(OLD_USER) as Record<string, unknown>
+  ;(user[LIBRARY] as (typeof OLD_USER)[typeof LIBRARY]).state.boards.push({ id: 'b2', name: 'Tabla veche' })
+  user['setlist-canvas-v3'] = {
+    state: {
+      layers: [
+        layer('p1-title', 'TEXT', 260, { text: '01  Doar pe tablă' }),
+        layer('p1-c1', 'CHORD', 320, { chord: 'Bb' }),
+        layer('p1-c2', 'CHORD', 380, { chord: 'Gm', display_format: 'nashville' }),
+      ],
+      boardKey: 'Bb',
+      boardTranspose: 2,
+      boardDisplayFormat: 'letters',
+    },
+    version: 3,
+  }
+  await openAs(page, user, '/program?id=b2')
+  await expect(page.locator('canvas').first()).toBeVisible()
+  await expect.poll(() => textOnBoard(page, 'Doar pe tablă')).not.toBeNull()
+  await page.waitForTimeout(300)
+  const texts = await page.evaluate(() =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (window as any).Konva.stages[0].find('Text').map((n: any) => n.text())
+  )
+  expect(texts).toEqual(expect.arrayContaining(['C', '6m']))
+  await expect(page.getByRole('combobox', { name: /Tonalitate/ }).first()).toHaveValue('Bb')
 })
 
 test('a row that was in no library gets a song of its own, and the others keep their keys', async ({ page }) => {
@@ -391,4 +438,49 @@ test('a program made from a Planning Center plan has its songs in order', async 
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Din plan')
   await expect(row(page, 'Cântec din plan')).toHaveAttribute('aria-current', 'true')
   expect(await savedRows(page, 'Din plan')).toEqual(['Cântec din plan  0', 'Oceans D 2'])
+})
+
+test('a song brought from the Planning Center catalog is called new only when it is', async ({ page }) => {
+  const plan = { id: 'pl1', serviceTypeId: 'st1', serviceTypeName: 'Duminică', title: 'Serviciu', dates: '3 ianuarie 2027' }
+  await page.route('**/api/pco*', (route) => {
+    const url = new URL(route.request().url())
+    const id = url.searchParams.get('songId')
+    const answers: Record<string, object> = {
+      status: { configured: true, source: 'server' },
+      plans: { serviceTypes: [], plans: [plan] },
+      'plan-details': { items: [], teams: [], planNotes: [] },
+      songs: { totalCount: 2, songs: [{ id: '7', title: 'Oceans' }, { id: '8', title: 'Cântec din catalog' }] },
+      'song-lyrics': { title: id === '7' ? 'Oceans' : 'Cântec din catalog', best: { id: 'a1', chordChart: '[C]Vers' } },
+    }
+    return route.fulfill({ json: answers[url.searchParams.get('action')!] })
+  })
+  await openAs(page, OLD_USER, '/program?id=b1')
+  await page.getByRole('button', { name: 'Din PCO' }).click()
+  await page.getByRole('button', { name: /^Catalog PCO/ }).click()
+  const take = page.getByRole('button', { name: 'Extrage în Bibliotecă' })
+  await take.nth(0).click()
+  await expect(page.getByText('Piesa „Oceans” era deja în SetlistMaster')).toBeVisible()
+  await expect(page.getByText('a fost adăugată')).toHaveCount(0)
+  await take.nth(1).click()
+  await expect(page.getByText(/„Cântec din catalog”.* a fost adăugată/)).toBeVisible()
+  expect(Object.keys(await songKeys(page))).toHaveLength(4)
+})
+
+test('a minor key asked for a major song stays written on its row', async ({ page }) => {
+  await openAs(page, OLD_USER, '/program?id=b1')
+  await page.getByRole('button', { name: 'Manual' }).click()
+  await page.getByLabel('Titlu piesă').fill('Mărețul')
+  await page.getByRole('button', { name: /Din bibliotecă/ }).click()
+  await page.getByLabel('Tonalitate', { exact: true }).selectOption('Dm')
+  await page.getByRole('button', { name: 'Adaugă', exact: true }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('setlist-programs-v1')!)
+            .state.programs.find((p: { id: string }) => p.id === 'b1')
+            .items.at(-1)
+      )
+    )
+    .toMatchObject({ songId: 's2', transpose: 0, keyHint: 'Dm' })
 })

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
+import { useLibraryStore } from '@/store/useLibraryStore'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
 import { createProgramFromPlan, songOfPlanItem } from '@/data/songRows'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
@@ -225,6 +226,7 @@ export function PlanningCenterDashboard({
     try {
       const data = await fetchPcoSongLyrics(song.id)
       const best = data.best
+      const before = useLibraryStore.getState().songs
       const added = songOfPlanItem({
         title: data.title || song.title,
         songId: song.id,
@@ -242,7 +244,9 @@ export function PlanningCenterDashboard({
         setSmartChordsOpen(true)
       } else {
         setImportedBanner(
-          `Piesa „${data.title || song.title}” (cu versuri extrase din PCO) a fost adăugată în SetlistMaster!`
+          before.some((s) => s.id === added.id)
+            ? `Piesa „${added.title}” era deja în SetlistMaster. Am păstrat-o pe cea existentă.`
+            : `Piesa „${added.title}” (cu versuri extrase din PCO) a fost adăugată în SetlistMaster!`
         )
       }
     } catch (err: any) {

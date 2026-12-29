@@ -73,10 +73,11 @@ export function DawTransportDock({
 
   // The click starts from the tempo, meter and key of the song being worked on
   // A row can have its own key and tempo for this program
+  // A song whose key is unknown leaves the board's key, which its chords are read in
   const { rows, song, currentRow } = useBoardProgram()
   const songKey =
     currentRow?.key ||
-    (song ? transposeKeyName(song.original_key || 'C', song.transpose_steps || 0) : null)
+    (song?.original_key ? transposeKeyName(song.original_key, song.transpose_steps || 0) : null)
   const songTempo = currentRow?.bpm || song?.tempo
   const songMeter = currentRow?.meter || song?.time_signature
   useEffect(() => {
