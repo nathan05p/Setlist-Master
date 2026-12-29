@@ -1,3 +1,4 @@
+import type { LeftOut } from '@/data/backup'
 import type { MoreSection } from '@/features/shell/routes'
 import { counted } from '@/lib/romanian'
 
@@ -34,9 +35,21 @@ export const settingsTexts = {
   copy: 'Copia datelor',
   onDevice: (programCount: number, songCount: number) =>
     `Pe acest dispozitiv: ${programs(programCount)} și ${counted(songCount, 'piesă', 'piese')}.`,
-  inside: 'Copia este un fișier cu programele, piesele, tablele, documentele, partiturile și setările tale.',
+  inside:
+    'Copia este un fișier cu programele, piesele, tablele, documentele, partiturile, notația acordurilor și clickurile salvate.',
   outside:
-    'Înregistrările audio nu intră în copie: pe tablă rămâne doar locul lor. Nu intră nici contul, profilul și cheile Planning Center.',
+    'Înregistrările audio nu intră în copie: pe tablă rămâne doar locul lor. Nu intră nici contul, profilul și cheile Planning Center, nici tema din Live și microfonul, care se aleg pe fiecare dispozitiv.',
+  download: 'Descarcă o copie',
+}
+
+const SPARE_PARTS: Record<LeftOut, string> = {
+  lists: 'așezarea listelor pe table',
+  prefs: 'notația acordurilor și afișarea din Live',
+  click: 'clickurile salvate',
+}
+
+/** Also on the screen shown when the data cannot be opened */
+export const restoreTexts = {
   download: 'Descarcă o copie',
   restore: 'Restaurează dintr-un fișier',
   file: 'Fișierul copiei',
@@ -44,16 +57,18 @@ export const settingsTexts = {
   tooLarge: 'Fișierul este prea mare ca să fie o copie SetlistMaster.',
   cannotOpen: 'Fișierul nu a putut fi deschis.',
 
-  replaceTitle: (here: number, inFile: number) => {
+  replaceTitle: (here: number | null, inFile: number) => {
     if (!inFile) return 'Înlocuiești datele de pe acest dispozitiv cu o copie fără programe?'
+    if (here === null) return `Înlocuiești datele de pe acest dispozitiv cu ${thePrograms(inFile)} din fișier?`
     if (!here) return `Aduci ${thePrograms(inFile)} din fișier?`
     return `Înlocuiești ${thePrograms(here)} de pe acest dispozitiv cu ${inFile === 1 ? 'cel' : `cele ${inFile}`} din fișier?`
   },
   replaceText:
-    'Se înlocuiesc și piesele, tablele, documentele, partiturile și setările. Nu se poate anula, așa că descarcă întâi o copie a datelor de acum. Înregistrările audio de aici rămân.',
+    'Se înlocuiesc și piesele, tablele, documentele, partiturile, notația acordurilor și clickurile salvate. Nu se poate anula, așa că descarcă întâi o copie a datelor de acum. Înregistrările audio de aici rămân.',
+  leftOut: (parts: LeftOut[]) =>
+    `Din copie nu se pot folosi, fiind deteriorate: ${parts.map((part) => SPARE_PARTS[part]).join(', ')}. Rămân cele de aici.`,
   cancel: 'Renunță',
   replace: 'Înlocuiește',
-  restored: 'Datele din copie sunt acum pe acest dispozitiv.',
 }
 
 export const documentsTexts = {

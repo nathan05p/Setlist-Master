@@ -10,6 +10,7 @@ import {
   OLD_ORDER_KEY,
   PREFS_KEY,
   PROGRAMS_KEY,
+  RESTORING_KEY,
 } from '@/lib/storageKeys'
 import { failOn, installMemoryStorage, snapshot, writtenKeys } from './memoryStorage'
 
@@ -90,6 +91,21 @@ const text = (state: unknown, version: unknown = 0) => JSON.stringify({ state, v
 const GOOD = {
   [PROGRAMS_KEY]: text({ programs: [program('p9')] }),
   [LIBRARY_KEY]: text({ songs: [song('s1'), song('s2')], customDraggables: {} }),
+}
+
+/** From now on the browser takes only so many characters, as when its space runs out. Returns the way back. */
+function limitRoom(room: number) {
+  const values = localStorage
+  const setItem = values.setItem
+  values.setItem = (key, value) => {
+    const others = Object.entries(snapshot()).filter(([k]) => k !== key)
+    const size = others.reduce((sum, [k, v]) => sum + k.length + v.length, key.length + value.length)
+    if (size > room) throw new DOMException('plin', 'QuotaExceededError')
+    setItem(key, value)
+  }
+  return () => {
+    values.setItem = setItem
+  }
 }
 
 let page: Awaited<ReturnType<typeof openPage>>
@@ -174,8 +190,10 @@ describe('restoring', () => {
     const old = { [OLD_LIBRARY_KEY]: text(OLD_DATA), [OLD_ORDER_KEY]: text({ byBoard: {} }) }
     const reading = page.readBackup(fileWith(old))
     expect(reading).toMatchObject({ ok: true, programs: 2, songs: 1 })
-    page.restoreBackup(dataOf(fileWith(old)))
-    expect(snapshot()).toEqual(old)
+    expect(page.restoreBackup(dataOf(fileWith(old)))).toEqual({ ok: true })
+    // Already migrated, so nothing is left to go wrong at the next start
+    expect(snapshot()).toMatchObject(old)
+    expect(snapshot()).toHaveProperty(PROGRAMS_KEY)
     page = await openPage()
     expect(page.bootData()).toEqual({ status: 'ready' })
     expect(page.useProgramStore.getState().programs.map((p) => p.title)).toEqual(['Joi', 'Vineri'])
@@ -207,17 +225,42 @@ describe('restoring', () => {
   })
 
   it('uses the room of what shrinks before it writes what grows', () => {
-    const room = 40_000
-    const setItem = localStorage.setItem.bind(localStorage)
-    save(CANVAS_KEY, { layers: [{ ...layer, content: 'x'.repeat(30_000) }] }, 3)
-    localStorage.setItem = (key, value) => {
-      const others = Object.entries(snapshot()).filter(([k]) => k !== key)
-      if (others.reduce((sum, [, v]) => sum + v.length, value.length) > room) throw new Error('plin')
-      setItem(key, value)
-    }
+    save(CANVAS_KEY, { layers: [{ ...layer, content: { text: 'x'.repeat(30_000) } }] }, 3)
+    limitRoom(40_000)
     const large = { ...GOOD, [LIBRARY_KEY]: text({ songs: [song('s1', { chart: 'x'.repeat(30_000) })] }) }
     expect(page.restoreBackup(dataOf(fileWith(large)))).toEqual({ ok: true })
     expect(snapshot()).toEqual(large)
+  })
+
+  it('refuses old data that fits only until it is migrated, and keeps the good data', async () => {
+    const songs = Array.from({ length: 10 }, (_, i) => ({ id: `v${i}`, title: `Veche ${i}`, lyrics: 'x'.repeat(3_000) }))
+    const data = dataOf(fileWith({ [OLD_LIBRARY_KEY]: text({ ...OLD_DATA, songs }) }))
+    const before = snapshot()
+    const makeRoom = limitRoom(50_000)
+    expect(page.restoreBackup(data)).toMatchObject({ ok: false, message: expect.stringContaining('au rămas la loc') })
+    expect(snapshot()).toEqual(before)
+    page = await openPage()
+    expect(page.bootData()).toEqual({ status: 'ready' })
+    makeRoom()
+    limitRoom(100_000)
+    expect(page.restoreBackup(data)).toEqual({ ok: true })
+    page = await openPage()
+    expect(page.bootData()).toEqual({ status: 'ready' })
+    expect(page.useLibraryStore.getState().songs).toHaveLength(10)
+  })
+
+  it.each([
+    [BOARD_WIDGET_KEY, text({}), 'lists'],
+    [PREFS_KEY, text({ format: { a: 1 } }), 'prefs'],
+    [CLICK_KEY, text({ config: {}, presets: [] }), 'click'],
+    [CLICK_KEY, '{rupt', 'click'],
+    [CLICK_KEY, 5, 'click'],
+  ])('leaves out %s when it is damaged, says so and keeps the one from here', (key, value, name) => {
+    const here = localStorage.getItem(key)
+    const reading = page.readBackup(fileWith({ ...GOOD, [key]: value }))
+    expect(reading).toMatchObject({ ok: true, leftOut: [name] })
+    expect(page.restoreBackup(dataOf(fileWith({ ...GOOD, [key]: value })))).toEqual({ ok: true })
+    expect(snapshot()).toEqual({ ...GOOD, [key]: here })
   })
 })
 
@@ -236,25 +279,79 @@ describe('until the page is loaded again', () => {
     expect(snapshot()).toEqual(GOOD)
   })
 
-  it('no other window does either, and it loads itself again', async () => {
+  /** Another window: its own copy of every module, told by the browser what this one writes */
+  async function openOther() {
     const reload = vi.fn()
-    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), location: { reload } })
-    const restoring = page
-    // The same storage, with its own copy of every module: another window
+    const listeners = new Set<(event: object) => void>()
+    vi.stubGlobal('window', {
+      addEventListener: (_: string, run: (event: object) => void) => listeners.add(run),
+      removeEventListener: (_: string, run: (event: object) => void) => listeners.delete(run),
+      location: { reload },
+    })
+    const { setItem, removeItem } = localStorage
+    const events: object[] = []
+    localStorage.setItem = (key, value) => {
+      setItem(key, value)
+      events.push({ key, newValue: value })
+    }
+    localStorage.removeItem = (key) => {
+      removeItem(key)
+      events.push({ key, newValue: null })
+    }
     page = await openPage()
     page.bootData()
     const stop = page.watchOtherWindows()
-    restoring.watchOtherWindows()
+    events.length = 0
+    return { reload, stop, tell: () => events.splice(0).forEach((e) => listeners.forEach((run) => run(e))) }
+  }
+
+  it('no other window does either, and it loads itself again', async () => {
+    const restoring = page
+    const { reload, stop, tell } = await openOther()
     restoring.restoreBackup(dataOf(fileWith(GOOD)))
-    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    tell()
+    expect(reload).toHaveBeenCalledTimes(1)
     editEverything()
     expect(snapshot()).toEqual(GOOD)
+    stop()
+  })
+
+  it('another window goes on as it was when the restore did not work', async () => {
+    const restoring = page
+    const { reload, stop, tell } = await openOther()
+    const isFull = vi.spyOn(localStorage, 'setItem').mockImplementationOnce(() => {
+      throw new DOMException('plin', 'QuotaExceededError')
+    })
+    page.useProgramStore.getState().updateProgram('p1', { title: 'Nu a încăput' })
+    isFull.mockRestore()
+    const data = dataOf(fileWith({ ...GOOD, [CANVAS_KEY]: text({ layers: [] }, 3) }))
+    failOn(CANVAS_KEY)
+    expect(restoring.restoreBackup(data).ok).toBe(false)
+    tell()
+    vi.useFakeTimers()
+    vi.advanceTimersByTime(60_000)
+    vi.useRealTimers()
+    expect(reload).not.toHaveBeenCalled()
+    expect(page.useProgramStore.getState().programs[0].title).toBe('Nu a încăput')
+    page.useProgramStore.getState().updateProgram('p1', { details: 'Seara' })
+    expect(localStorage.getItem(PROGRAMS_KEY)).toContain('Nu a încăput')
+    stop()
+  })
+
+  it('is told also when there is no room to write that a restore begins', async () => {
+    const restoring = page
+    const { reload, stop } = await openOther()
+    failOn(RESTORING_KEY)
+    restoring.restoreBackup(dataOf(fileWith(GOOD)))
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
     stop()
   })
 })
 
 describe('a file that cannot be used', () => {
   const withPrograms = (programs: unknown) => ({ ...GOOD, [PROGRAMS_KEY]: text({ programs }) })
+  const withSong = (more: object) => ({ ...GOOD, [LIBRARY_KEY]: text({ songs: [song('s1', more)] }) })
+  const withCanvas = (state: object) => ({ ...GOOD, [CANVAS_KEY]: text(state, 3) })
   const withItems = (...items: unknown[]) => withPrograms([program('p1', { items })])
 
   it.each([
@@ -280,7 +377,21 @@ describe('a file that cannot be used', () => {
     ['another version of the programs', fileWith({ ...GOOD, [PROGRAMS_KEY]: text({ programs: [] }, 7) }), 'deteriorată'],
     ['boards of another version', fileWith({ ...GOOD, [CANVAS_KEY]: text({ layers: [] }, 2) }), 'deteriorată'],
     ['documents that are not a list', fileWith({ ...GOOD, [HUB_KEY]: text({ documents: 1 }) }), 'deteriorată'],
-    ['a click without beats', fileWith({ ...GOOD, [CLICK_KEY]: text({ config: {}, presets: [] }) }), 'deteriorată'],
+    ['two programs with one id', fileWith(withPrograms([program('p1'), program('p1')])), 'deteriorată'],
+    ['two rows with one id', fileWith(withItems(program('a').items[0], program('a').items[0])), 'deteriorată'],
+    ['a source that is not one', fileWith(withPrograms([program('p1', { source: 5 })])), 'deteriorată'],
+    ['a key hint that is not text', fileWith(withItems({ ...program('a').items[0], keyHint: {} })), 'deteriorată'],
+    ['a song with a wrong arrangement', fileWith(withSong({ arrangement: 5 })), 'deteriorată'],
+    ['a song with wrong notes', fileWith(withSong({ notes: {} })), 'deteriorată'],
+    ['a song with a wrong meter', fileWith(withSong({ time_signature: {} })), 'deteriorată'],
+    ['a song with a wrong Planning Center link', fileWith(withSong({ pco: 'x' })), 'deteriorată'],
+    ['two songs with one id', fileWith({ ...GOOD, [LIBRARY_KEY]: text({ songs: [song('s1'), song('s1')] }) }), 'deteriorată'],
+    ['a chord panel that is not one', fileWith({ ...GOOD, [LIBRARY_KEY]: text({ songs: [], customDraggables: null }) }), 'deteriorată'],
+    ['a layer without content', fileWith(withCanvas({ layers: [{}] })), 'deteriorată'],
+    ['a layer with a text that is not one', fileWith(withCanvas({ layers: [{ ...layer, content: { text: 5 } }] })), 'deteriorată'],
+    ['a drawing without points', fileWith(withCanvas({ layers: [{ ...layer, type: 'DRAWING', content: { points: 'x' } }] })), 'deteriorată'],
+    ['a tool bar that is not one', fileWith(withCanvas({ layers: [], dockConfig: null })), 'deteriorată'],
+    ['a document that is not one', fileWith({ ...GOOD, [HUB_KEY]: text({ documents: [{ id: 'd1', title: {} }] }) }), 'deteriorată'],
     ['old data that cannot be read', fileWith({ [OLD_LIBRARY_KEY]: text({ songs: 'x' }) }), 'deteriorată'],
   ])('is refused with a message: %s', (_, file, message) => {
     const before = snapshot()
@@ -299,6 +410,8 @@ it('a dump of everything can also be restored, once it can be read', async () =>
   const { rawCopyKeys } = await import('./rawCopy')
   localStorage.setItem(PCO_KEY, '"secret"')
   localStorage.setItem('setlist-ceva-vechi', 'x')
+  localStorage.setItem('setlist-musician-profile-v2', '"secret"')
+  localStorage.setItem('setlist-alt-Token', '"secret"')
   const file = await page.createBackup(NOW, rawCopyKeys()).blob.text()
   expect(JSON.parse(file).data).toHaveProperty('setlist-ceva-vechi', 'x')
   expect(file).not.toContain('secret')
