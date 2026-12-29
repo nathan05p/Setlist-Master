@@ -8,12 +8,12 @@ import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStor
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useBoardProgram } from '@/hooks/use-board-program'
-import { createChordLabeler, getBoardSongs, type KeyRow, type LiveSong } from '@/lib/boardSongs'
+import { createChordLabeler, getBoardSongs, type LabelContext } from '@/lib/boardSongs'
+import { editChord } from '@/lib/boardChords'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
 import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
 import { BoardLayerNode, resolveAdaptiveColor } from './BoardLayerNode'
 import type { CanvasLayer } from '@/types/canvas'
-import type { Song } from '@/types/database'
 import {
   buildBoardSongDropLayers,
   buildStructuredSetlistLayers,
@@ -44,13 +44,7 @@ import {
 interface CanvasBoardProps {
   isDarkSurface?: boolean
   /** Shows these layers instead of the open board's own, without editing (Live mode, shared links) */
-  presentation?: {
-    layers: CanvasLayer[]
-    songs: Song[]
-    rows: KeyRow[]
-    /** The song on screen; chords outside any song follow it */
-    current?: LiveSong
-  }
+  presentation?: { layers: CanvasLayer[]; labels: LabelContext }
 }
 
 export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoardProps) {
@@ -59,6 +53,8 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
   const trRef = useRef<any>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
   const [editingLayerId, setEditingLayerId] = useState<string | null>(null)
+  // Half a chord cannot be moved to another key and back, so the typed text is kept as it is
+  const [chordDraft, setChordDraft] = useState<string | null>(null)
   const [isSpacePressed, setIsSpacePressed] = useState(false)
   const [isStageDragging, setIsStageDragging] = useState(false)
   const [isDragOver, setIsDragOver] = useState(false)
@@ -105,9 +101,6 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
     activeChordStamp,
     gridSnap,
     backgroundStyle,
-    boardKey,
-    boardTranspose,
-    boardDisplayFormat,
     placingLyrics,
     setPlacingLyrics,
     placingChords,
@@ -127,11 +120,9 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
   const activeBoardId = useWorkspaceStore(selectActiveBoardId)
   const mode = presentation ? 'LIVE' : 'EDIT'
   const librarySongs = useLibraryStore((state) => state.songs)
-  const songs = presentation?.songs ?? librarySongs
-  const { keyRows, currentRow } = useBoardProgram()
-  const rows = presentation?.rows ?? keyRows
-  const chosenSongId = presentation ? presentation.current?.songId : currentSongId
-  const chosenItemId = presentation ? presentation.current?.itemId : currentRow?.item.id
+  const { labelContext, addChords } = useBoardProgram()
+  const labels = presentation?.labels ?? labelContext
+  const songs = presentation?.labels.songs ?? librarySongs
 
   const layers = useMemo(
     () => presentation?.layers ?? allLayers.filter((l) => l.song_id === activeBoardId),
@@ -171,6 +162,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
     editSnapshotRef.current = editingLayerId
       ? useCanvasStore.getState().layers.filter((l) => l.song_id === activeBoardId)
       : null
+    setChordDraft(null)
   }, [editingLayerId, activeBoardId])
 
   // A selection only makes sense on the board it was made on; Delete must never reach another one
@@ -762,7 +754,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
           fontStyle: 'bold',
         },
       }))
-      addLayers(newChords)
+      addChords(newChords)
       setPlacingChords(null)
       return
     }
@@ -821,7 +813,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
 
     // Chord Stamp
     if (currentTool === 'chord-stamp') {
-      addLayer({
+      addChords([{
         id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
         song_id: activeBoardId,
         type: 'CHORD',
@@ -837,7 +829,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
           fontFamily: 'JetBrains Mono',
           fontStyle: 'bold',
         },
-      })
+      }])
     }
   }
 
@@ -983,17 +975,11 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
   }
 
   // Each chord follows the key and notation of the song it belongs to on the board
-  const labelOf = useMemo(
-    () =>
-      createChordLabeler(layers, {
-        songs,
-        rows,
-        activeSongId: chosenSongId ?? null,
-        activeItemId: chosenItemId,
-        board: { boardKey, boardTranspose, boardDisplayFormat },
-      }),
-    [layers, songs, rows, chosenSongId, chosenItemId, boardKey, boardTranspose, boardDisplayFormat]
-  )
+  const labelOf = useMemo(() => createChordLabeler(layers, labels), [layers, labels])
+
+  /** In letters, whatever notation the board shows, because that is what is typed */
+  const shownChord = (layer: CanvasLayer) =>
+    labelOf({ ...layer, content: { ...layer.content, display_format: 'letters' } })
 
   // Cursor style
   const getCursorStyle = () => {
@@ -1163,7 +1149,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
               is_locked: false,
             })
           } else {
-            addLayer({
+            addChords([{
               id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
               song_id: activeBoardId,
               type: 'CHORD',
@@ -1179,7 +1165,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
               rotation: 0,
               z_index: layers.length + 10,
               is_locked: false,
-            })
+            }])
           }
           setCurrentTool('pointer')
         }
@@ -1654,7 +1640,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
             height={editorRect.height}
             text={
               editingLayer.type === 'CHORD'
-                ? editingLayer.content.chord || ''
+                ? (chordDraft ?? shownChord(editingLayer))
                 : editingLayer.content.text || ''
             }
             fontSize={
@@ -1676,9 +1662,13 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
             isDarkCanvas={isDarkCanvas}
             onChange={(newText) => {
               if (editingLayer.type === 'CHORD') {
+                setChordDraft(newText)
+                const before = editSnapshotRef.current?.find((l) => l.id === editingLayer.id) ?? editingLayer
                 updateLayer(
                   editingLayer.id,
-                  { content: { ...editingLayer.content, chord: newText } },
+                  newText === shownChord(before)
+                    ? { content: before.content, songRef: before.songRef, programItemId: before.programItemId }
+                    : editChord(before, newText, layers, labels),
                   true
                 )
               } else {

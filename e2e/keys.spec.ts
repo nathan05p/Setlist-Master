@@ -188,3 +188,116 @@ test('Live asks for the key of a song that has none before moving it', async ({ 
   await expect.poll(() => steps(page, 'b1')).toEqual([3, 0])
   expect((await library(page))[0].original_key).toBe('F')
 })
+
+/** Where a chord is on screen; `null` when it is not on the board */
+const placeOf = (page: Page, chord: string) =>
+  page.evaluate((wanted) => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const stage = (window as any).Konva.stages[0]
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const node = stage.find('Text').findLast((n: any) => n.text() === wanted)
+    if (!node) return null
+    const box = node.getClientRect()
+    const frame = stage.container().getBoundingClientRect()
+    return { x: frame.x + box.x + box.width / 2, y: frame.y + box.y + box.height / 2 }
+  }, chord)
+const panel = (page: Page) => page.getByRole('button', { name: 'Panoul de aranjare și straturi' })
+
+test('a chord pressed or typed is the one that stays on the board', async ({ page }, info) => {
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
+  await page.getByRole('button', { name: 'Oceans', exact: true }).click()
+  await panel(page).click()
+  await page.getByLabel('Tonalitatea în program').selectOption('A')
+  await page.locator('button[draggable]', { hasText: /^A$/ }).first().click()
+  await expect.poll(() => chords(page)).toEqual(['A'])
+  // The section shows and writes the chords of the key above it
+  await page.getByRole('button', { name: /^Verse 1/ }).first().click()
+  await expect.poll(() => texts(page)).toContain('[Verse 1]\nA  E  D')
+  if (info.project.name === 'telefon') return // The list of songs is under the panel here
+
+  // The layer list says the same, and another chosen song changes nothing
+  await page.getByRole('button', { name: /^Straturi/ }).click()
+  await expect(page.getByText('Acord A', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Tonalitatea piesei alese' })).toHaveValue('A')
+  await page.getByRole('combobox', { name: 'Tonalitatea piesei alese' }).selectOption('C')
+  await expect.poll(() => chords(page)).toEqual(['A'])
+
+  // Clear of the list, so that it can be pressed
+  await change(page, 'setlist-canvas-v3', `state.layers.forEach((l, i) => { l.x = 700; l.y = 300 + i * 90 })`, '/program?id=b1&view=tabla')
+  await expect.poll(() => chords(page)).toEqual(['A'])
+  const at = (await placeOf(page, 'A'))!
+  await page.mouse.dblclick(at.x, at.y)
+  const editor = page.getByLabel('Textul elementului')
+  await expect(editor).toHaveValue('A')
+  await editor.fill('')
+  await editor.pressSequentially('Bbm')
+  await expect(editor).toHaveValue('Bbm')
+  await editor.press('Enter')
+  await expect(editor).toHaveCount(0)
+  await expect.poll(() => chords(page)).toEqual(['Bbm'])
+  await page.getByRole('button', { name: 'Oceans', exact: true }).click()
+  await expect.poll(() => chords(page)).toEqual(['Bbm'])
+})
+
+test('the chord stamp leaves the chord that was chosen', async ({ page }, info) => {
+  test.skip(info.project.name === 'telefon', 'The stamp is beyond the edge of the bar')
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
+  await page.getByRole('button', { name: 'Oceans', exact: true }).click()
+  await page.getByRole('button', { name: /^Ștampilă Acord/ }).click()
+  await page.locator('button:not([draggable])', { hasText: /^F#m$/ }).click()
+  await page.locator('canvas').first().click({ position: { x: 800, y: 300 } })
+  await expect.poll(() => chords(page)).toEqual(['F#m'])
+  await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
+  await expect.poll(() => chords(page)).toEqual(['F#m'])
+})
+
+test('a song without a key is offered whole keys, also after a minor song', async ({ page }) => {
+  await openKeyless(page, '/acasa')
+  await change(page, 'setlist-library-v3', `state.songs[2].original_key = 'Am'`, '/program?id=b1&view=tabla')
+  const bar = page.getByRole('combobox', { name: 'Tonalitatea piesei alese' })
+  await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
+  await expect(bar).toHaveValue('Am')
+  await page.getByRole('button', { name: 'Oceans', exact: true }).click()
+  await expect(bar).toHaveValue('')
+  await expect(bar.locator('option')).toHaveCount(25)
+  await bar.selectOption({ label: 'G' })
+  await expect(bar).toHaveValue('G')
+  expect((await library(page))[0].original_key).toBe('F')
+})
+
+test('a song placed from the chord studio is told about a changed chart too', async ({ page }, info) => {
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
+  await page.getByRole('button', { name: 'Oceans', exact: true }).click()
+  if (info.project.name === 'telefon') {
+    await page.getByRole('button', { name: 'Mai multe unelte' }).click()
+    await page.getByRole('menuitem', { name: /Smart Acorduri/ }).click()
+  } else await page.getByRole('button', { name: 'Acorduri', exact: true }).click()
+  await page.getByRole('button', { name: 'Pune pe Tabla Smart' }).click()
+  await expect.poll(() => chords(page)).toEqual(['D', 'A', 'G'])
+  await expect(page.getByText('«Oceans» s-a schimbat.')).toHaveCount(0)
+  await change(page, 'setlist-library-v3', `state.songs[0].chart = '[G]Vers nou'`, '/program?id=b1&view=tabla')
+  await expect(page.getByText('«Oceans» s-a schimbat.')).toBeVisible()
+})
+
+test('a chord outside any song keeps one key in a shared link', async ({ page }, info) => {
+  await openTwoKeys(page)
+  await change(
+    page,
+    'setlist-canvas-v3',
+    `state.layers.push({ ...state.layers.find((l) => l.type === 'CHORD'), id: 'loose', content: { chord: 'Gm' },
+       x: 1500, y: 100, placementId: undefined, songRef: undefined, programItemId: undefined, groupId: undefined })`,
+    '/program?id=b1&view=tabla'
+  )
+  await expect.poll(() => chords(page)).toHaveLength(5)
+  const heard = (await chords(page)).at(-1)
+  if (info.project.name === 'telefon') await page.getByRole('button', { name: 'Mai multe unelte' }).click()
+  await page.getByRole(info.project.name === 'telefon' ? 'menuitem' : 'button', { name: 'Partajează' }).click()
+  const url = await page.getByLabel(/^Link/).inputValue()
+  await page.goto('about:blank')
+  await page.goto(url)
+  await expect.poll(() => chords(page)).toEqual(['D', 'A', 'E', 'B', heard])
+  await page.keyboard.press('ArrowRight')
+  await expect(page.getByText('2/2')).toBeVisible()
+  expect(await chords(page)).toEqual(['D', 'A', 'E', 'B', heard])
+})

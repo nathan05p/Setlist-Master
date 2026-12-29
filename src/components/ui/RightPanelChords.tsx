@@ -5,7 +5,7 @@ import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStor
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { chooseKey, transposeTo } from '@/data/songKey'
-import { KEY_CHOICES, keysFrom } from '@/domain/key'
+import { chordLabel, KEY_CHOICES, keysFrom } from '@/domain/key'
 import { useBoardProgram } from '@/hooks/use-board-program'
 import { AskKeyDialog, type AskKey } from '@/components/canvas/AskKeyDialog'
 import { chartSections } from '@/domain/chart'
@@ -144,7 +144,8 @@ const PRESET_EXAMPLES = [
 function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
   const [text, setText] = useState('')
   const [isOpen, setIsOpen] = useState(false)
-  const { addLayers, stagePosition, stageScale, setPlacingChords, setCurrentTool } = useCanvasStore()
+  const { stagePosition, stageScale, setPlacingChords, setCurrentTool } = useCanvasStore()
+  const { addChords } = useBoardProgram()
 
   const parseList = () => text.split(/[\s,]+/).filter((c) => c.trim().length > 0)
 
@@ -162,7 +163,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
     const startX = -stagePosition.x / stageScale + 140
     const startY = -stagePosition.y / stageScale + 140
     const groupId = Math.random().toString(36).substring(2, 9)
-    addLayers(
+    addChords(
       chords.map((chord, index) => ({
         id: `${Date.now()}-${index}`,
         song_id: activeBoardId,
@@ -284,7 +285,7 @@ export function RightPanelChords() {
   } = useCanvasStore()
 
   const activeBoardId = useWorkspaceStore(selectActiveBoardId)
-  const { song: currentSong, currentRow, keyTarget } = useBoardProgram()
+  const { song: currentSong, currentRow, keyTarget, addChords } = useBoardProgram()
   const [askKey, setAskKey] = useState<AskKey | null>(null)
 
   const display_format = currentSong?.display_format || boardDisplayFormat || 'letters'
@@ -345,7 +346,7 @@ export function RightPanelChords() {
     const cy = -stagePosition.y / stageScale + 180 + jitterY
 
     if (kind === 'chord') {
-      addLayer({
+      addChords([{
         id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
         song_id: activeBoardId,
         type: 'CHORD',
@@ -361,7 +362,7 @@ export function RightPanelChords() {
         rotation: 0,
         z_index: layers.length + 10,
         is_locked: false,
-      })
+      }])
     } else {
       addLayer({
         id: `${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
@@ -530,7 +531,9 @@ export function RightPanelChords() {
         >
           <div className="flex flex-col gap-1.5">
             {sections.map((sec, i) => {
-              const progression = sec.chords.join('  ')
+              const progression = sec.chords
+                .map((chord) => chordLabel(chord, originalKey, steps, display_format))
+                .join('  ')
               const payload = `[${sec.name}]${progression ? `\n${progression}` : ''}`
               return (
                 <button

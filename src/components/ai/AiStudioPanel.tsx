@@ -83,9 +83,9 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const galleryInputRef = useRef<HTMLInputElement>(null)
 
   const { currentSongId, setCurrentSongId } = useWorkspaceStore()
-  const { program, rows, currentRow } = useBoardProgram()
+  const { program, rows, currentRow, addChords } = useBoardProgram()
   const { songs } = useLibraryStore()
-  const { addLayers, addLayer, stagePosition, stageScale, layers, setCurrentTool, boardKey } =
+  const { addLayer, stagePosition, stageScale, layers, setCurrentTool, boardKey } =
     useCanvasStore()
 
   const activeSong = songs.find((s) => s.id === currentSongId)
@@ -258,7 +258,7 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
     const startX = -stagePosition.x / stageScale + 160
     const startY = -stagePosition.y / stageScale + 140
     const groupId = Math.random().toString(36).substring(2, 9)
-    addLayers(
+    addChords(
       chords.map((chord, idx) => ({
         id: `${Date.now()}-ai-ch-${idx}`,
         song_id: activeBoardId,

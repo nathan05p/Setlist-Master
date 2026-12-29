@@ -1,8 +1,10 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
+import { useBoardProgram } from '@/hooks/use-board-program'
+import { createChordLabeler } from '@/lib/boardSongs'
 import { cn } from '@/lib/utils'
 import { RightPanelChords } from './RightPanelChords'
 import {
@@ -40,6 +42,16 @@ export function FormatSidebar() {
 
   const [activeTab, setActiveTab] = useState<'organize' | 'straturi'>('organize')
 
+  const { labelContext } = useBoardProgram()
+  const isListShown = isRightPanelOpen && activeTab === 'straturi'
+  const labelOf = useMemo(
+    () =>
+      isListShown
+        ? createChordLabeler(allLayers.filter((l) => l.song_id === activeBoardId), labelContext)
+        : null,
+    [isListShown, allLayers, activeBoardId, labelContext]
+  )
+
   if (mode === 'LIVE') return null
 
   const boardLayers = allLayers.filter((l) => l.song_id === activeBoardId)
@@ -50,13 +62,13 @@ export function FormatSidebar() {
         return {
           icon: <Type className="w-3.5 h-3.5" />,
           badge: 'bg-[#E6E8E5] text-[#3F473E]',
-          label: (layer.content?.text || 'Text').split('\n')[0].slice(0, 28),
+          label: (labelOf?.(layer) || 'Text').split('\n')[0].slice(0, 28),
         }
       case 'CHORD':
         return {
           icon: <Music className="w-3.5 h-3.5" />,
           badge: 'bg-[#EFF1F4] text-[#354659]',
-          label: `Acord ${layer.content?.chord || ''}`,
+          label: `Acord ${labelOf?.(layer) ?? ''}`,
         }
       case 'NOTE':
         return {

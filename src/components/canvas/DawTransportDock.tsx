@@ -10,7 +10,7 @@ import { auditionChordText, soundEngine } from '@/lib/audio/soundEngine'
 import { parseChord, transposeKeyName } from '@/lib/chordEngine'
 import { useBoardProgram } from '@/hooks/use-board-program'
 import { chooseKey } from '@/data/songKey'
-import { KEY_CHOICES } from '@/domain/key'
+import { KEY_CHOICES, keysFrom } from '@/domain/key'
 import type { ClickConfig } from '@/lib/click/beatPlan'
 import { applySongClick, isClickRunning } from '@/lib/click/songClick'
 import { cn } from '@/lib/utils'
@@ -76,10 +76,18 @@ export function DawTransportDock({
   const isKeyUnknown = !!song && !songKey
   const roots = pitchMode === 'minor' ? MINOR_ROOTS : MAJOR_ROOTS
   const root = roots[parseChord((song ? songKey : boardKey) || 'G')?.rootIndex ?? 7]
+  // A song is offered whole keys, so that what is saved is what was read; major and minor alike
+  // while its key is unknown
+  const known = keysFrom(song?.original_key || '')
+  const songKeys = known.length ? known : KEY_CHOICES
+  const offered = !song ? roots : songKey && !songKeys.includes(songKey) ? [songKey, ...songKeys] : songKeys
   const songTempo = currentRow?.bpm || song?.tempo
   const songMeter = currentRow?.meter || song?.time_signature
   useEffect(() => {
-    if (!songKey) return
+    if (!songKey) {
+      setPitchMode('major')
+      return
+    }
     setBoardMusicSettings({ boardKey: songKey })
     setPitchMode(/m$/.test(songKey) ? 'minor' : 'major')
   }, [song?.id, songKey, setBoardMusicSettings])
@@ -199,11 +207,9 @@ export function DawTransportDock({
   }
 
   /** The key of a song is changed in the program; without a song, only the reference pitch */
-  const handleRootChange = (newRoot: string) => {
-    const isMinor = songKey ? /m$/.test(songKey) : pitchMode === 'minor'
-    const key = `${newRoot}${isMinor ? 'm' : ''}`
-    if (keyTarget) chooseKey(keyTarget, key)
-    else setBoardMusicSettings({ boardKey: key })
+  const handleKeyChange = (chosen: string) => {
+    if (keyTarget) chooseKey(keyTarget, chosen)
+    else setBoardMusicSettings({ boardKey: `${chosen}${pitchMode === 'minor' ? 'm' : ''}` })
   }
 
   const handlePitchModeCycle = () => {
@@ -402,8 +408,8 @@ export function DawTransportDock({
         <div className="flex items-center gap-1">
           <select
             aria-label={song ? 'Tonalitatea piesei alese' : 'Tonalitate de referință'}
-            value={isKeyUnknown ? '' : root}
-            onChange={(e) => handleRootChange(e.target.value)}
+            value={song ? (songKey ?? '') : root}
+            onChange={(e) => handleKeyChange(e.target.value)}
             title={
               isKeyUnknown
                 ? 'Piesa nu are încă o tonalitate. Alege-o aici.'
@@ -423,7 +429,7 @@ export function DawTransportDock({
                 Alege tonalitatea
               </option>
             )}
-            {roots.map((r) => (
+            {offered.map((r) => (
               <option key={r} value={r} className="text-[#1A1A18]">
                 {r}
               </option>

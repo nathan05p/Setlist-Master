@@ -15,7 +15,6 @@ import {
 import { Button } from '@/components/ui/button'
 import { BoardLayerNode } from '@/components/canvas/BoardLayerNode'
 import { useBoardProgram } from '@/hooks/use-board-program'
-import { useCanvasStore } from '@/store/useCanvasStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { createBoardPdf, type PdfOptions } from '@/lib/boardPdf'
 import { createChordLabeler, type LiveProgram } from '@/lib/boardSongs'
@@ -57,8 +56,7 @@ export default function ExportPdfDialog({
   onOpenPcoDashboard,
   onOpenChordPro,
 }: ExportPdfDialogProps) {
-  const { title, songs, song, keyRows, currentRow, buildProgram } = useBoardProgram()
-  const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore()
+  const { title, songs, labelContext, buildProgram } = useBoardProgram()
   const currentPlanId = usePcoStore((s) => s.currentPlanId)
 
   const [options, setOptions] = useState<PdfOptions>({
@@ -89,16 +87,8 @@ export default function ExportPdfDialog({
   }
 
   const labelOf = useMemo(
-    () =>
-      printing &&
-      createChordLabeler(printing.layers, {
-        songs,
-        rows: keyRows,
-        activeSongId: song?.id ?? null,
-        activeItemId: currentRow?.item.id,
-        board: { boardKey, boardTranspose, boardDisplayFormat },
-      }),
-    [printing, songs, keyRows, song?.id, currentRow?.item.id, boardKey, boardTranspose, boardDisplayFormat]
+    () => printing && createChordLabeler(printing.layers, labelContext),
+    [printing, labelContext]
   )
 
   // Runs once the off-screen copy of the board below has been drawn

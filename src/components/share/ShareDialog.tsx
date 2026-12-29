@@ -29,8 +29,8 @@ type State =
   | { status: 'ready'; code: string; url: string; isReachable: boolean; songCount: number; hasAudio: boolean }
 
 export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
-  const { title, details, songs, song, keyRows, buildProgram } = useBoardProgram()
-  const boardFormat = useCanvasStore((s) => s.boardDisplayFormat)
+  const { title, details, songs, song, currentRow, keyRows, buildProgram } = useBoardProgram()
+  const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore()
   const [state, setState] = useState<State>({ status: 'loading' })
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -52,7 +52,12 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
       program,
       rows: keyRows,
       songs,
-      format: song?.display_format || boardFormat,
+      // As they read here now, with the chosen song
+      loose: {
+        key: song?.original_key || boardKey || 'C',
+        steps: currentRow?.item.transpose ?? (song ? song.transpose_steps : boardTranspose) ?? 0,
+      },
+      format: song?.display_format || boardDisplayFormat,
     })
       .then((code) => {
         if (cancelled) return

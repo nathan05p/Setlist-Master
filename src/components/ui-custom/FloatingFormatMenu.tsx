@@ -40,7 +40,7 @@ export function FloatingFormatMenu({ onRequestEdit }: FloatingFormatMenuProps) {
     backgroundStyle,
   } = useCanvasStore()
 
-  const { songs, song, keyRows, currentRow } = useBoardProgram()
+  const { labelContext } = useBoardProgram()
 
   if (selectedLayerIds.length === 0) return null
 
@@ -66,17 +66,7 @@ export function FloatingFormatMenu({ onRequestEdit }: FloatingFormatMenuProps) {
 
   const handleAuditionSelectedChord = async () => {
     if (primary.type !== 'CHORD' || !primary.content?.chord) return
-    const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore.getState()
-    const label = createChordLabeler(
-      layers.filter((l) => l.song_id === primary.song_id),
-      {
-        songs,
-        rows: keyRows,
-        activeSongId: song?.id ?? null,
-        activeItemId: currentRow?.item.id,
-        board: { boardKey, boardTranspose, boardDisplayFormat },
-      }
-    )
+    const label = createChordLabeler(layers.filter((l) => l.song_id === primary.song_id), labelContext)
     // The sound engine reads letters, whatever notation the board shows
     const chordToPlay = label({ ...primary, content: { ...primary.content, display_format: 'letters' } })
     await auditionChordText(chordToPlay, 4)

@@ -312,6 +312,12 @@ export const useCanvasStore = create<CanvasState>()(
         set((state) => {
           const originals = state.layers.filter((l) => ids.includes(l.id))
           if (originals.length === 0) return state
+          // A copied song is a drawing of its own; a copied chord still belongs to the same row
+          const copiedRows = new Set(
+            originals
+              .filter((l) => l.type === 'TEXT' && (l.content?.fontSize || 0) >= 20)
+              .map((l) => l.programItemId)
+          )
           const clones = originals.map((l, idx) => ({
             ...l,
             id: `${Date.now()}-${Math.random().toString(36).substring(2, 7)}-${idx}`,
@@ -319,7 +325,8 @@ export const useCanvasStore = create<CanvasState>()(
             y: l.y + 28,
             groupId: undefined,
             placementId: undefined,
-            programItemId: undefined,
+            programItemId:
+              l.type === 'CHORD' && !copiedRows.has(l.programItemId) ? l.programItemId : undefined,
             chartStamp: undefined,
             z_index: state.layers.length + idx + 1,
           }))

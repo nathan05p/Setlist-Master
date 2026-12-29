@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { chartSections, chartStamp, composeChart } from '@/domain/chart'
 import { buildPcoChordProFromSong } from './pcoChordPro'
 import { chordPillWidth } from './boardGeometry'
-import { buildBoardSongDropLayers, buildStructuredSetlistLayers, parseToSmartLines, serializeToChordPro } from './smartChords'
+import {
+  buildBoardSongDropLayers,
+  buildCanvasLayersFromSmartLines,
+  buildStructuredSetlistLayers,
+  parseToSmartLines,
+  placementTags,
+  serializeToChordPro,
+} from './smartChords'
 
 const place = (chordChart: string) =>
   buildBoardSongDropLayers({ title: 'Oceans', songKey: 'D', chordChart }, 'p')
@@ -115,6 +122,29 @@ describe('every chord written in a chart is placed', () => {
     const chart = serializeToChordPro(parseToSmartLines('| [G] | [D] | x2\n[G]-[D]-[Em]\n[G]Doam[D]ne'))
     expect(written(chart)).toEqual(['G', 'D', 'G', 'D', 'Em', 'G', 'D'])
     expect(chart).toMatch(/x2/)
+    expect(chart.split('\n').at(-1)).toBe('[G]Doam[D]ne')
+  })
+
+  it.each([
+    ['[G]Doam[D]ne', 'Doamne'],
+    ['Doam[G][D]ne, vin', 'Doamne, vin'],
+    ['[G]A[D]le[Em]lu[C]ia Tie', 'Aleluia Tie'],
+    ['Stai [G]lângă-[D]mine', 'Stai lângă-mine'],
+    ['Doamne — [G]vin', 'Doamne — vin'],
+    ['— [G]Doamne —', '— Doamne —'],
+    ['Tine[D] [G]vin', 'Tine     vin'],
+  ])('leaves the words of %s whole, on the board and in the saved chart', (chart, words) => {
+    expect(place(chart).find((l) => /-lyr-/.test(l.id))!.content.text).toBe(words)
+    const saved = serializeToChordPro(parseToSmartLines(chart))
+    expect(chordsOf(place(saved))).toEqual(chordsOf(place(chart)))
+    expect(saved.replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim()).toBe(words.replace(/\s+/g, ' '))
+    expect(serializeToChordPro(parseToSmartLines(saved))).toBe(saved)
+  })
+
+  it('stays whole when a chord between two halves of a word is taken away', () => {
+    const [line] = parseToSmartLines('Doam[G][D]ne')
+    const tokens = line.tokens.filter((t) => !t.isGap)
+    expect(serializeToChordPro([{ ...line, tokens }])).toBe('Doam[D]ne')
   })
 
   it('leaves the word „Amin” a word', () => {
@@ -124,6 +154,16 @@ describe('every chord written in a chart is placed', () => {
 })
 
 describe('the layers of a placed song', () => {
+  it('from the chord studio are tied like any other', () => {
+    const lines = parseToSmartLines('[D]Ape')
+    const tags = placementTags({ chart: '[D]Ape', songRef: 's1', itemId: 'r1' })
+    const layers = buildCanvasLayersFromSmartLines(lines, 'p', 'Oceans', 'D', 66, 0, 0, 1, tags)
+    for (const l of layers) {
+      expect(l).toMatchObject({ songRef: 's1', programItemId: 'r1', chartStamp: chartStamp('[D]Ape') })
+      expect(l.placementId).toBe(tags.placementId)
+    }
+  })
+
   it('know their row and the chart they were made from', () => {
     const input = { title: 'Oceans', songKey: 'D', chordChart: '[D]Ape', librarySongId: 's1', itemId: 'r1' }
     const one = buildBoardSongDropLayers(input, 'p')

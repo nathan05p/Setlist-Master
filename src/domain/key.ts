@@ -1,4 +1,5 @@
-import { formatChord, parseChord, transposeKeyName } from '@/lib/chordEngine'
+import { formatChord, parseChord, transposeKeyName, type ChordObj } from '@/lib/chordEngine'
+import { looksLikeChord } from './chart'
 import type { DisplayFormat } from './model'
 
 /** The same interval as the shortest move, from -5 to 6 semitones */
@@ -14,12 +15,29 @@ export function semitonesBetween(from: string, to: string): number | null {
   return normalizeSteps(b.rootIndex - a.rootIndex)
 }
 
+// What can follow the note in chords the token check does not know, such as "Cm(maj7)" or "G7alt"
+const QUALITY_RE =
+  /^(?:maj|min|m|dim|aug|sus|add|dom|alt|omit|no(?=\d)|o(?=\d|$)|[bx](?=\d)|[^\p{L}])*$/iu
+
+/** The chord written in `text`; null for anything else, also for words such as "Coda" or "Fade" */
+export function chordOf(text: string): ChordObj | null {
+  const parsed = parseChord(text)
+  const [first] = text.trim().split(/\s+/)
+  if (!parsed || looksLikeChord(first) || !/^\p{L}{2,}[\d.!:]*$/u.test(first)) return parsed
+  return QUALITY_RE.test(first.replace(/^[A-G][#b]?/i, '')) ? parsed : null
+}
+
 /** A chord of a song in `key`, moved by `steps`; anything that is not a chord stays as written */
 export function chordLabel(chord: string, key: string, steps: number, format: DisplayFormat): string {
-  const parsed = parseChord(chord)
+  const parsed = chordOf(chord)
   if (!parsed) return chord
+  const isKeyKnown = !!parseChord(key)
   // Without a key there are no degrees to number
-  const shown: DisplayFormat = format === 'nashville' && !parseChord(key) ? 'letters' : format
+  const shown: DisplayFormat = format === 'nashville' && !isKeyKnown ? 'letters' : format
+  // Nor a reason to write Bb as A#
+  if (!isKeyKnown && steps === 0) {
+    return shown === 'letters' ? chord : formatChord(parsed, 0, /[A-G]b/.test(chord) ? 'F' : 'C', shown)
+  }
   return formatChord(parsed, steps, shown === 'nashville' ? key : transposeKeyName(key, steps), shown)
 }
 

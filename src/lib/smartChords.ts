@@ -8,6 +8,10 @@ export interface ChordToken {
   id: string
   word: string
   chord?: string
+  /** No word was written here: the "—" only holds the chord */
+  isGap?: boolean
+  /** Continues the word before it, as "ne" does in "Doam[D]ne" */
+  isJoined?: boolean
 }
 
 export interface SmartLine {
@@ -155,22 +159,28 @@ export function getKeyPalette(keyInput: string): KeyPalette {
 function parseLyricLineToTokens(rawLine: string): ChordToken[] {
   const tokens: ChordToken[] = []
   let pendingChord: string | undefined
-  // A chord without a word of its own stands above a "—"
+  let isInWord = false
   const flush = () => {
-    if (pendingChord) tokens.push({ id: uid(), word: '—', chord: pendingChord })
+    if (pendingChord) tokens.push({ id: uid(), word: '—', chord: pendingChord, isGap: true })
     pendingChord = undefined
   }
 
-  for (const [part, tag] of rawLine.matchAll(/\[([^\]]*)\]|[^\s[]+|\[/g)) {
+  for (const [part, tag] of rawLine.matchAll(/\[([^\]]*)\]|[^\s[]+|\[|\s+/g)) {
+    if (!part.trim()) {
+      isInWord = false
+      continue
+    }
     if (tag !== undefined) {
       flush()
       pendingChord = tag.trim() || undefined
       continue
     }
     // Bars and dashes stand between chords, not under them
-    if (isRowMark(part)) flush()
-    tokens.push({ id: uid(), word: part === '—' ? '–' : part, chord: pendingChord })
+    const isMark = isRowMark(part)
+    if (isMark) flush()
+    tokens.push({ id: uid(), word: part, chord: pendingChord, ...(isInWord && !isMark && { isJoined: true }) })
     pendingChord = undefined
+    isInWord = !isMark
   }
   flush()
 
@@ -270,6 +280,10 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
   return result
 }
 
+/** Whether the word before token `i` goes on in it, or after the chords standing there */
+const isInsideWord = (tokens: ChordToken[], i: number) =>
+  !!tokens.slice(i).find((t) => !t.isGap)?.isJoined
+
 /**
  * Serializes interactive SmartLines into 100% valid Planning Center ChordPro text.
  */
@@ -294,13 +308,12 @@ export function serializeToChordPro(
       continue
     }
 
-    const chunks = line.tokens.map((t) => {
-      if (t.word === '—') {
-        return t.chord ? `[${t.chord}]` : ''
-      }
-      return t.chord ? `[${t.chord}]${t.word}` : t.word
+    let text = ''
+    line.tokens.forEach((t, i) => {
+      const chunk = `${t.chord ? `[${t.chord}]` : ''}${t.isGap ? '' : t.word}`
+      if (chunk) text += `${text && !isInsideWord(line.tokens, i) ? ' ' : ''}${chunk}`
     })
-    out.push(chunks.filter(Boolean).join(' '))
+    out.push(text)
   }
   return out.join('\n').trim()
 }
@@ -459,7 +472,7 @@ export function syncSectionChordsToMatching(
 /** Chords without words, possibly with bars and repeat marks between them */
 const isRowOfChords = (line: SmartLine) =>
   line.tokens.some((t) => t.chord) &&
-  line.tokens.every((t) => t.word === '—' || (!t.chord && isRowMark(t.word)))
+  line.tokens.every((t) => t.isGap || (!t.chord && isRowMark(t.word)))
 
 const CHORD_FONT_SIZE = 16
 
@@ -475,7 +488,8 @@ export function buildCanvasLayersFromSmartLines(
   bpm?: number | null,
   startX = 120,
   startY = 95,
-  startZ = 10
+  startZ = 10,
+  tags: Partial<PlacementTags> = {}
 ): CanvasLayer[] {
   const created: CanvasLayer[] = []
   let curY = startY
@@ -565,9 +579,14 @@ export function buildCanvasLayersFromSmartLines(
     let charCursor = 0
     // Where the next chord may start without covering the one before it
     let freeX = startX
-    const plainWords: string[] = []
+    let plainText = ''
     for (const [i, tok] of line.tokens.entries()) {
-      const displayWord = tok.word === '—' ? '   ' : tok.word
+      const isInside = isInsideWord(line.tokens, i)
+      const displayWord = !tok.isGap ? tok.word : isInside ? '' : '   '
+      if (i > 0 && !isInside) {
+        charCursor += 1
+        plainText += ' '
+      }
       if (tok.chord) {
         const x = isChordRow ? freeX : Math.max(freeX, startX + Math.round(charCursor * approxCharPx))
         created.push({
@@ -605,11 +624,11 @@ export function buildCanvasLayersFromSmartLines(
         })
         freeX += tok.word.length * 9 + 20
       }
-      if (!isChordRow) plainWords.push(displayWord)
-      charCursor += displayWord.length + 1
+      plainText += displayWord
+      charCursor += displayWord.length
     }
 
-    const plainLineText = plainWords.join(' ').trim()
+    const plainLineText = isChordRow ? '' : plainText.trim()
     if (plainLineText) {
       created.push({
         id: `${gid}-lyr-${uid()}`,
@@ -633,8 +652,18 @@ export function buildCanvasLayersFromSmartLines(
     curY += 34
   }
 
-  return created
+  return created.map((layer) => ({ ...layer, ...tags }))
 }
+
+type PlacementTags = Pick<CanvasLayer, 'placementId' | 'chartStamp' | 'songRef' | 'programItemId'>
+
+/** What the layers of a placed song know: which song, which row, and the chart they were made from */
+export const placementTags = (of: { chart: string; songRef?: string; itemId?: string }): PlacementTags => ({
+  placementId: `song-${Date.now()}-${uid()}`,
+  chartStamp: chartStamp(of.chart),
+  ...(of.songRef ? { songRef: of.songRef } : {}),
+  ...(of.itemId ? { programItemId: of.itemId } : {}),
+})
 
 export interface SongBoardDropInput {
   title: string
@@ -812,12 +841,11 @@ export function buildBoardSongDropLayers(
   startY = 95,
   startZ = 10
 ): CanvasLayer[] {
-  const tags = {
-    placementId: `song-${Date.now()}-${uid()}`,
-    chartStamp: chartStamp(song.chordChart ?? ''),
-    ...(song.librarySongId ? { songRef: song.librarySongId } : {}),
-    ...(song.itemId ? { programItemId: song.itemId } : {}),
-  }
+  const tags = placementTags({
+    chart: song.chordChart ?? '',
+    songRef: song.librarySongId,
+    itemId: song.itemId,
+  })
   return buildSongLayers(song, boardId, startX, startY, startZ).map((layer) => ({ ...layer, ...tags }))
 }
 

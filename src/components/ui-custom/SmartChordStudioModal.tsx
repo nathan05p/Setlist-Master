@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
+import { useBoardProgram } from '@/hooks/use-board-program'
 import {
   SmartLine,
   SmartSectionGroup,
@@ -15,6 +16,7 @@ import {
   getKeyPalette,
   groupSmartSections,
   parseToSmartLines,
+  placementTags,
   serializeToChordPro,
   syncSectionChordsToMatching,
 } from '@/lib/smartChords'
@@ -71,6 +73,7 @@ export function SmartChordStudioModal({
 
   const activeSong = songs.find((s) => s.id === currentSongId) || null
   const activeBoardId = useWorkspaceStore(selectActiveBoardId)
+  const { currentRow } = useBoardProgram()
 
   const [viewMode, setViewMode] = useState<'visual' | 'text' | 'chordpro'>('visual')
   const [songTitle, setSongTitle] = useState('')
@@ -265,6 +268,7 @@ export function SmartChordStudioModal({
                 {
                   id: Math.random().toString(36).substring(2, 10),
                   word: '—',
+                  isGap: true,
                   chord: activeStamp,
                 },
               ],
@@ -279,7 +283,7 @@ export function SmartChordStudioModal({
       prev.map((l, li) => {
         if (li !== lineIdx) return l
         const tok = l.tokens[tokIdx]
-        if (tok?.word === '—') {
+        if (tok?.isGap) {
           return { ...l, tokens: l.tokens.filter((_, ti) => ti !== tokIdx) }
         }
         return {
@@ -317,7 +321,7 @@ export function SmartChordStudioModal({
       prev.map((l, li) => {
         let tokens = l.tokens.map((t) => ({ ...t }))
         if (li === srcL && tokens[srcT]) {
-          if (tokens[srcT].word === '—') {
+          if (tokens[srcT].isGap) {
             tokens = tokens.filter((_, ti) => ti !== srcT)
           } else {
             tokens[srcT].chord = undefined
@@ -365,7 +369,7 @@ export function SmartChordStudioModal({
           ? {
               ...l,
               tokens: l.tokens
-                .filter((t) => t.word !== '—')
+                .filter((t) => !t.isGap)
                 .map((t) => ({ ...t, chord: undefined })),
             }
           : l
@@ -478,12 +482,8 @@ export function SmartChordStudioModal({
       return
     }
     // Also save to song if active
-    if (activeSong) {
-      updateSong(activeSong.id, {
-        original_key: songKey,
-        chart: serializeToChordPro(effectiveLines, normalizePco),
-      })
-    }
+    const chart = serializeToChordPro(effectiveLines, normalizePco)
+    if (activeSong) updateSong(activeSong.id, { original_key: songKey, chart })
 
     const existing = useCanvasStore
       .getState()
@@ -500,7 +500,8 @@ export function SmartChordStudioModal({
       !isNaN(parsedBpm) ? parsedBpm : null,
       startX,
       startY,
-      existing.length + 1
+      existing.length + 1,
+      activeSong ? placementTags({ chart, songRef: activeSong.id, itemId: currentRow?.item.id }) : undefined
     )
 
     addLayers(created)

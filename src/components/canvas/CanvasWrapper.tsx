@@ -95,6 +95,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
     song: currentSong,
     title: boardTitle,
     buildProgram,
+    addChords,
   } = useBoardProgram()
   const setActiveItem = useBoardSetlistStore((s) => s.setActiveItem)
   const boardLayers = layers.filter((l) => l.song_id === activeBoardId)
@@ -190,7 +191,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   const handleQuickAddChordRow = () => {
     const sample = ['G', 'D/F#', 'Em7', 'Cadd9']
     const gid = Math.random().toString(36).substring(2, 8)
-    addLayers(
+    addChords(
       sample.map((ch, i) => ({
         id: `${Date.now()}-ch-${i}`,
         song_id: activeBoardId,

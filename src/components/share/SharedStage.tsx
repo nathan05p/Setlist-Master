@@ -112,6 +112,7 @@ export function SharedStage() {
       program={shared.program}
       songs={shared.songs}
       rows={shared.rows}
+      loose={shared.loose}
       transpose={(song) => rowOfLive(song, shared.rows)?.steps ?? 0}
       onTranspose={(song, delta) =>
         updateShared(({ rows }) => {
@@ -121,9 +122,12 @@ export function SharedStage() {
           }
         })
       }
-      format={shared.songs[0]?.display_format || shared.format}
+      format={shared.format}
       onFormatChange={(display_format) =>
-        updateShared(({ songs }) => ({ songs: songs.map((s) => ({ ...s, display_format })) }))
+        updateShared(({ songs }) => ({
+          format: display_format,
+          songs: songs.map((s) => ({ ...s, display_format })),
+        }))
       }
       onExit={openApp}
       exitLabel="Deschide aplicația"

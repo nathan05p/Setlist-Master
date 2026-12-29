@@ -161,6 +161,33 @@ describe('createChordLabeler', () => {
     expect(read({ rows })).toBe('F')
   })
 
+  it('keeps a song whose title was deleted in the key of its row, whatever is chosen', () => {
+    const second = place('s1', 'r2', { x: 2000 }).filter((l) => !l.id.endsWith('-title'))
+    const layers = [...place('s1', 'r1'), ...second]
+    const rows = [key('r1', 's1', 0), key('r2', 's1', 2), key('r3', 's2', 0)]
+    for (const [activeSongId, activeItemId] of [['s1', 'r1'], ['s1', 'r2'], ['s2', 'r3'], [null, null]]) {
+      const label = labeler(layers, { rows, activeSongId, activeItemId })
+      expect(second.filter((l) => l.type === 'CHORD').map(label)).toEqual(['E', 'B'])
+    }
+    // Also where there is no program: the song itself is known
+    const alone = second.map((l) => ({ ...l, programItemId: undefined }))
+    const songs = [{ ...placedSongs[0], transpose_steps: 2 }, placedSongs[1]]
+    expect(alone.filter((l) => l.type === 'CHORD').map(labeler(alone, { songs, activeSongId: 's2' }))).toEqual(['E', 'B'])
+  })
+
+  it('does not let a deleted title hand its chords to an old title nearby, or its row to that title', () => {
+    const old = strip(place('s2', 'r3')).map((l) => ({ ...l, placementId: undefined, songRef: undefined }))
+    const rest = place('s1', 'r2', { x: 60, y: 40 }).filter((l) => !l.id.endsWith('-title'))
+    const label = labeler([...old, ...rest], { rows: [key('r2', 's1', 2), key('r3', 's2', 0)] })
+    expect(rest.filter((l) => l.type === 'CHORD').map(label)).toEqual(['E', 'B'])
+    expect(old.filter((l) => l.type === 'CHORD').map(label)).toEqual(['F', 'Bb'])
+  })
+
+  it('never moves a word written where a chord could be', () => {
+    const layers = [chord('c1', 'Coda')]
+    expect(labeler(layers, { rows: [key('r1', 's1', 2)], activeSongId: 's1' })(layers[0])).toBe('Coda')
+  })
+
   it('writes in the title the key that is heard, and leaves old titles as they were', () => {
     const layers = place('s1', 'r1')
     const rows = [key('r1', 's1', 2)]

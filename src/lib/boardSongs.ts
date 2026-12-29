@@ -2,7 +2,8 @@ import { pairDrawnSongs } from '@/domain/pairing'
 import { normalizeTitle, type ProgramSong } from '@/domain/program'
 import type { CanvasLayer } from '@/types/canvas'
 import type { Song } from '@/types/database'
-import { formatChord, parseChord, transposeKeyName } from '@/lib/chordEngine'
+import { chordOf } from '@/domain/key'
+import { formatChord, transposeKeyName } from '@/lib/chordEngine'
 import { getLayersBounds, type Bounds } from '@/lib/boardGeometry'
 import {
   buildStructuredSetlistLayers,
@@ -41,6 +42,7 @@ export function getBoardSongs(
 ): BoardSong[] {
   // Backwards, so that the first song wins: arrangements made by the migration come after it
   const byTitle = new Map([...songs].reverse().map((s) => [normalizeTitle(s.title), s]))
+  const titleOf = new Map(songs.map((s) => [s.id, normalizeTitle(s.title)]))
   const isTitle = (l: CanvasLayer) => {
     if (l.type !== 'TEXT' || !l.content?.text) return false
     if (/-title$/.test(l.id)) return true
@@ -65,6 +67,12 @@ export function getBoardSongs(
   }
 
   const titles = loose.filter(isTitle)
+  const isOfSong = (l: CanvasLayer, title: CanvasLayer) =>
+    titleOf.get(l.songRef ?? '') === normalizeTitle(parseTitleLayer(title.content.text))
+  // A layer that knows its row does not go to the title of another one
+  const mayOwn = (title: CanvasLayer, l: CanvasLayer) =>
+    !l.programItemId ||
+    (title.programItemId ? title.programItemId === l.programItemId : !l.songRef || isOfSong(l, title))
   const byLooseTitle = new Map(titles.map((t) => [t.id, [t]]))
   for (const layer of loose) {
     if (titles.includes(layer) || (layer.type !== 'TEXT' && layer.type !== 'CHORD')) continue
@@ -73,7 +81,7 @@ export function getBoardSongs(
     for (const t of titles) {
       const dx = layer.x - t.x
       const dy = layer.y - t.y
-      if (dx < -40 || dx > 900 || dy < -12) continue
+      if (dx < -40 || dx > 900 || dy < -12 || !mayOwn(t, layer)) continue
       const distance = Math.max(0, dx) + dy * 0.6
       if (distance < best) {
         best = distance
@@ -86,12 +94,16 @@ export function getBoardSongs(
   return [...placed, ...byLooseTitle].map(([key, members]) => {
     const heading = members.find(isTitle)
     const title = heading ? parseTitleLayer(heading.content.text) : 'Piesă'
-    const songRef = members.find((l) => l.songRef)?.songRef
+    // A chord added next to an old drawing says nothing about the drawing itself
+    const own = members.filter(
+      (l) => placed.has(key) || l === heading || l.placementId || (!l.programItemId && isOfSong(l, heading!))
+    )
+    const songRef = own.find((l) => l.songRef)?.songRef
     return {
       key,
       title,
       songId: songs.some((s) => s.id === songRef) ? songRef : byTitle.get(normalizeTitle(title))?.id,
-      programItemId: members.find((l) => l.programItemId)?.programItemId,
+      programItemId: own.find((l) => l.programItemId)?.programItemId,
       layerIds: new Set(members.map((l) => l.id)),
       headingId: heading?.id,
       bounds: getLayersBounds(members)!,
@@ -267,32 +279,40 @@ export interface LabelContext {
   board: { boardKey: string; boardTranspose: number; boardDisplayFormat: DisplayFormat }
 }
 
-/**
- * Returns a function giving the text of each chord in the key of its own program row, and of each
- * song title with the key that is heard.
- */
-export function createChordLabeler(
+/** How the chord of a layer is read */
+export interface Reading {
+  /** The key it is written in */
+  key: string
+  steps: number
+  format: DisplayFormat
+  song?: Song
+  /** It belongs to no song, so it follows whichever is chosen */
+  isLoose: boolean
+}
+
+/** Returns a function telling which song and row a layer belongs to, and so how it is read. */
+export function createReader(
   layers: CanvasLayer[],
   { songs, rows, activeSongId, activeItemId, board }: LabelContext
-): (layer: CanvasLayer) => string {
+): (layer: CanvasLayer) => Reading {
   // Backwards, so that the first song wins: old shared links can hold the same song twice
   const byId = new Map([...songs].reverse().map((s) => [s.id, s]))
   const onBoard = getBoardSongs(layers, songs)
   const rowOf = rowsOfDrawings(onBoard, rows)
   const firstRowOf = (songId: string) => rows.find((r) => r.songId === songId)
 
-  interface Reading {
+  interface Source {
     /** The song it was drawn from: its chords are written in the key of this one */
     song?: Song
     row?: KeyRow
   }
-  const drawn = new Map<string, Reading>()
+  const drawn = new Map<string, Source>()
   for (const placed of onBoard) {
     const row = rowOf.get(placed.key)
     const song = byId.get(placed.songId ?? row?.songId ?? '')
     if (song || row) placed.layerIds.forEach((id) => drawn.set(id, { song, row }))
   }
-  const loose = (songId: string | null, itemId?: string | null): Reading | undefined => {
+  const ofSong = (songId?: string | null, itemId?: string | null): Source | undefined => {
     const song = byId.get(songId ?? '')
     if (!song) return undefined
     return {
@@ -300,11 +320,46 @@ export function createChordLabeler(
       row: rows.find((r) => r.itemId === itemId && r.songId === song.id) ?? firstRowOf(song.id),
     }
   }
-  const active = loose(activeSongId, activeItemId) ?? {}
+  const active = ofSong(activeSongId, activeItemId) ?? {}
+
+  /** The layer's own tie counts when it is in no drawing, or beside the drawing of another row */
+  const sourceOf = (layer: CanvasLayer): Source | undefined => {
+    const inDrawing = drawn.get(layer.id)
+    const row = rows.find((r) => r.itemId === layer.programItemId)
+    if (row && inDrawing?.row !== row) return { song: byId.get(layer.songRef ?? '') ?? byId.get(row.songId), row }
+    return inDrawing ?? ofSong(layer.songRef) ?? ofSong(layer.song_id)
+  }
 
   return (layer) => {
-    const { song, row } = drawn.get(layer.id) ?? loose(layer.song_id) ?? active
-    const steps = row?.steps ?? (song ? song.transpose_steps || 0 : board.boardTranspose || 0)
+    const source = sourceOf(layer)
+    const { song, row } = source ?? active
+    return {
+      key: song?.original_key || board.boardKey || 'C',
+      steps: row?.steps ?? (song ? song.transpose_steps || 0 : board.boardTranspose || 0),
+      format:
+        layer.content.display_format ||
+        (row && byId.get(row.songId)?.display_format) ||
+        song?.display_format ||
+        board.boardDisplayFormat ||
+        'letters',
+      song,
+      isLoose: !source,
+    }
+  }
+}
+
+/**
+ * Returns a function giving the text of each chord in the key of its own program row, and of each
+ * song title with the key that is heard.
+ */
+export function createChordLabeler(
+  layers: CanvasLayer[],
+  context: LabelContext
+): (layer: CanvasLayer) => string {
+  const read = createReader(layers, context)
+
+  return (layer) => {
+    const { key, steps, format, song } = read(layer)
 
     if (layer.type !== 'CHORD') {
       const { text = '', songKey } = layer.content
@@ -315,21 +370,11 @@ export function createChordLabeler(
       return at === -1 ? text : `${text.slice(0, at)}(${heard})${text.slice(at + songKey.length + 2)}`
     }
 
-    const chord: string = layer.content.chord || ''
-    const parsed = parseChord(chord)
+    const { chord = '', shownAs, shownIn } = layer.content
+    const heardKey = transposeKeyName(key, steps)
+    if (shownAs && (!shownIn || (format === 'letters' && shownIn === heardKey))) return shownAs
+    const parsed = chordOf(chord)
     if (!parsed) return chord
-    const key = song?.original_key || board.boardKey || 'C'
-    const format: DisplayFormat =
-      layer.content.display_format ||
-      (row && byId.get(row.songId)?.display_format) ||
-      song?.display_format ||
-      board.boardDisplayFormat ||
-      'letters'
-    return formatChord(
-      parsed,
-      steps,
-      format === 'nashville' ? key : transposeKeyName(key, steps),
-      format
-    )
+    return formatChord(parsed, steps, format === 'nashville' ? key : heardKey, format)
   }
 }

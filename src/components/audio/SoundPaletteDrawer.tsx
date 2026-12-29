@@ -24,6 +24,7 @@ import {
 } from '@/lib/audio/musicTheory'
 import { soundEngine, INSTRUMENT_PRESETS, InstrumentPreset } from '@/lib/audio/soundEngine'
 import { PianoKeyboard } from './PianoKeyboard'
+import { useBoardProgram } from '@/hooks/use-board-program'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 
@@ -55,7 +56,8 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
   const [activeNotes, setActiveNotes] = useState<string[]>([])
   const [statusText, setStatusText] = useState('Pregătit — alege o notă, gamă sau acord')
 
-  const { addLayer, stagePosition, stageScale, layers, setCurrentTool } = useCanvasStore()
+  const { addChords } = useBoardProgram()
+  const { stagePosition, stageScale, layers, setCurrentTool } = useCanvasStore()
   const activeBoardId = useWorkspaceStore(selectActiveBoardId)
 
   const selectionResolved = useMemo(
@@ -131,7 +133,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
     if (!label) return
     const cx = -stagePosition.x / stageScale + 200
     const cy = -stagePosition.y / stageScale + 180
-    addLayer({
+    addChords([{
       id: `${Date.now()}-sp-chord`,
       song_id: activeBoardId,
       type: 'CHORD',
@@ -147,7 +149,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
       rotation: 0,
       z_index: layers.length + 10,
       is_locked: false,
-    })
+    }])
     setCurrentTool('pointer')
   }
 

@@ -25,6 +25,19 @@ describe('chordLabel', () => {
     expect(chordLabel('G', 'F', 3, 'letters')).toBe('Bb')
     expect(chordLabel('G', '', 2, 'nashville')).toBe('A')
   })
+  it('returns a chord as written while the key is unknown and nothing is moved', () => {
+    for (const chord of ['Bb', 'A#', 'Eb/Bb', 'Db7']) expect(chordLabel(chord, '', 0, 'letters')).toBe(chord)
+    expect(chordLabel('Bb', '', 0, 'solfege')).toBe('Sib')
+    expect(chordLabel('A#', '', 0, 'solfege')).toBe('La#')
+  })
+  it.each(['Coda', 'Fade', 'Break', 'End', 'Bis', 'Coda 2x', 'Dom'])('never moves the word %s', (word) => {
+    expect(chordLabel(word, 'D', 2, 'letters')).toBe(word)
+    expect(chordLabel(word, 'D', 2, 'nashville')).toBe(word)
+  })
+  it.each([
+    ['Csus', 'Dsus'], ['Am7b5', 'Bm7b5'], ['Cm(maj7)', 'Dm(maj7)'], ['C°', 'D°'], ['Co7', 'Do7'],
+    ['E7sus4', 'F#7sus4'], ['Gmadd9', 'Amadd9'], ['G7alt', 'A7alt'], ['Cmaj7#11', 'Dmaj7#11'], ['Am', 'Bm'],
+  ])('still moves the chord %s', (chord, moved) => expect(chordLabel(chord, 'D', 2, 'letters')).toBe(moved))
 })
 
 describe('the keys offered', () => {

@@ -1,5 +1,7 @@
 import type { CanvasLayer, LayerType } from '@/types/canvas'
 import type { Song } from '@/types/database'
+import { chordAs } from '@/lib/boardChords'
+import { chordLabel } from '@/domain/key'
 import { getBoardSongs, rowOfLive, type KeyRow, type LiveProgram, type LiveSong } from '@/lib/boardSongs'
 
 type DisplayFormat = 'letters' | 'nashville' | 'solfege'
@@ -11,6 +13,8 @@ export interface SharedProgram {
   /** The key of each song, as in the program it came from */
   rows: KeyRow[]
   songs: Song[]
+  /** How chords outside any song read; it does not change with the song on screen */
+  loose: { key: string; steps: number }
   format: DisplayFormat
 }
 
@@ -20,6 +24,9 @@ interface Payload {
   t: string
   d?: string
   f: DisplayFormat
+  /** Key and steps of the chords outside any song; missing in old links */
+  lk?: string
+  ls?: number
   songs: {
     t: string
     id?: string
@@ -42,6 +49,8 @@ interface Payload {
     s?: string
     /** The song in `songs` it belongs to; missing in links made before songs had a key per row */
     i?: number
+    /** 1 for a chord added to that song by hand, which is written in its `k` */
+    own?: 1
     /** 1 when this text is the heading of a song */
     head?: 1
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -51,7 +60,7 @@ interface Payload {
 
 const round = Math.round
 
-function toPayload({ title, details, program, rows, songs, format }: SharedProgram): Payload {
+function toPayload({ title, details, program, rows, songs, loose, format }: SharedProgram): Payload {
   const placements = new Map<string, number>()
   const songOf = new Map<string, number>()
   const headings = new Set<string | undefined>()
@@ -60,11 +69,34 @@ function toPayload({ title, details, program, rows, songs, format }: SharedProgr
     if (at !== -1) drawn.layerIds.forEach((id) => songOf.set(id, at))
     headings.add(drawn.headingId)
   }
+
+  // Chords that belong to a row or a song without being in its drawing
+  const added = new Set<string>()
+  const contents = new Map<string, unknown>()
+  for (const l of program.layers) {
+    if (l.type !== 'CHORD') continue
+    const inDrawing = songOf.get(l.id)
+    const row = program.songs.findIndex((s) => !!s.itemId && s.itemId === l.programItemId)
+    if (inDrawing !== undefined && (row === -1 || program.songs[inDrawing].itemId === l.programItemId)) continue
+    const at = row !== -1 ? row : program.songs.findIndex((s) => !!l.songRef && s.songId === l.songRef)
+    if (at !== -1) {
+      songOf.set(l.id, at)
+      added.add(l.id)
+      continue
+    }
+    // Its song is not in the link, so it is written like the other chords outside any song
+    const song = songs.find((s) => s.id === l.songRef)
+    if (!song) continue
+    const heard = chordLabel(l.content.chord || '', song.original_key || loose.key, song.transpose_steps || 0, 'letters')
+    contents.set(l.id, { ...l.content, ...chordAs(heard, loose) })
+  }
   return {
     v: 1,
     t: title,
     d: details || undefined,
     f: format,
+    lk: loose.key,
+    ls: loose.steps || undefined,
     songs: program.songs.map((s) => {
       const drawnFrom = songs.find((x) => x.id === s.songId)
       const writtenIn = drawnFrom?.original_key
@@ -95,8 +127,9 @@ function toPayload({ title, details, program, rows, songs, format }: SharedProgr
           p: group ? placements.get(group) : undefined,
           s: l.songRef,
           i: songOf.get(l.id),
+          own: added.has(l.id) ? 1 : undefined,
           head: headings.has(l.id) || /-title$/.test(l.id) ? 1 : undefined,
-          c: l.type === 'DRAWING' ? { ...l.content, points: l.content.points.map(round) } : l.content,
+          c: l.type === 'DRAWING' ? { ...l.content, points: l.content.points.map(round) } : (contents.get(l.id) ?? l.content),
         }
       }),
   }
@@ -108,6 +141,7 @@ function fromPayload(p: Payload): SharedProgram {
   const isTied = p.layers.some((l) => l.i !== undefined)
   const songIdOf = (i: number) => (!isTied && p.songs[i].id) || `shared-song-${i}`
   const rowIdOf = (i: number) => `row-${i}`
+  const ownSongIdOf = (i: number) => `${songIdOf(i)}-own`
   const layers: CanvasLayer[] = p.layers.map((l, i) => ({
     id: `shared-${i}${l.head ? '-title' : ''}`,
     song_id: 'shared',
@@ -122,7 +156,11 @@ function fromPayload(p: Payload): SharedProgram {
     is_locked: true,
     ...(l.i === undefined
       ? { placementId: l.p === undefined ? undefined : `p${l.p}`, songRef: l.s }
-      : { placementId: `s${l.i}`, songRef: songIdOf(l.i), programItemId: rowIdOf(l.i) }),
+      : {
+          placementId: l.own ? undefined : `s${l.i}`,
+          songRef: l.own && p.songs[l.i].ck ? ownSongIdOf(l.i) : songIdOf(l.i),
+          programItemId: rowIdOf(l.i),
+        }),
   }))
   const songs: LiveSong[] = p.songs.map((s, i) => ({
     key: String(i),
@@ -134,6 +172,21 @@ function fromPayload(p: Payload): SharedProgram {
     meter: s.m,
     bounds: { x: s.box[0], y: s.box[1], width: s.box[2], height: s.box[3] },
   }))
+  const sharedSong = (s: LiveSong, id: string, key: string): Song => ({
+    id,
+    user_id: 'shared',
+    title: s.title,
+    original_key: key,
+    tempo: s.bpm ?? null,
+    time_signature: s.meter ?? null,
+    chart: '',
+    notes: '',
+    has_track: false,
+    track_url: null,
+    created_at: '',
+    updated_at: '',
+    display_format: p.f,
+  })
   return {
     title: p.t,
     details: p.d || '',
@@ -145,21 +198,12 @@ function fromPayload(p: Payload): SharedProgram {
       title: s.title,
       steps: p.songs[i].tr || 0,
     })),
-    songs: songs.map((s, i) => ({
-      id: s.songId!,
-      user_id: 'shared',
-      title: s.title,
-      original_key: p.songs[i].ck || s.songKey || 'C',
-      tempo: s.bpm ?? null,
-      time_signature: s.meter ?? null,
-      chart: '',
-      notes: '',
-      has_track: false,
-      track_url: null,
-      created_at: '',
-      updated_at: '',
-      display_format: p.f,
-    })),
+    // The song a row plays comes after the one it was drawn from, where the two differ
+    songs: [
+      ...songs.map((s, i) => sharedSong(s, s.songId!, p.songs[i].ck || s.songKey || 'C')),
+      ...songs.flatMap((s, i) => (p.songs[i].ck ? [sharedSong(s, ownSongIdOf(i), s.songKey || 'C')] : [])),
+    ],
+    loose: { key: p.lk || p.songs[0]?.k || 'C', steps: p.ls ?? 0 },
   }
 }
 

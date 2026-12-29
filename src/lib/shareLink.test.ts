@@ -5,7 +5,7 @@ import { songsForProgram } from '@/domain/program'
 import type { Song } from '@/types/database'
 import { buildLiveProgram, createChordLabeler, keyRowsOf } from './boardSongs'
 import { decodeShared, encodeShared, type SharedProgram } from './shareLink'
-import { board, place, rowsOf, songs, strip } from './testData'
+import { board, chord, place, rowsOf, songs, strip } from './testData'
 
 /** Made by `encodeShared` of commit 4f6d90f: Oceans in D moved by 2, Har in F, and a note */
 const LINK_V1 =
@@ -16,11 +16,17 @@ const share = (rows: ReturnType<typeof rowsOf>, layers: Parameters<typeof buildL
   details: '10:00',
   program: buildLiveProgram('p', layers, rows, library),
   rows: keyRowsOf(rows),
+  loose: { key: 'D', steps: 2 },
   songs: library,
   format: 'letters',
 })
-const labels = ({ program, songs, rows }: SharedProgram, look: Partial<typeof board> = {}) => {
-  const label = createChordLabeler(program.layers, { songs, rows, activeSongId: null, board: { ...board, ...look } })
+const labels = ({ program, songs, rows, loose }: SharedProgram, look: Partial<typeof board> = {}) => {
+  const label = createChordLabeler(program.layers, {
+    songs,
+    rows,
+    activeSongId: null,
+    board: { ...board, boardKey: loose.key, boardTranspose: loose.steps, ...look },
+  })
   return program.layers.filter((l) => l.type === 'CHORD').map(label)
 }
 
@@ -52,6 +58,40 @@ describe('shared link', () => {
     expect(labels(back)).toEqual(['E', 'B/D#', 'F', 'Bb'])
     expect(back.rows.map((r) => r.steps)).toEqual([2, 0])
     expect(back).toMatchObject({ title: 'Duminică', details: '10:00', format: 'letters' })
+  })
+
+  it('reads chords outside any song in one key of the link, and the tied ones with their row', async () => {
+    const own = (id: string, name: string, tie: object) => ({ ...chord(id, name), ...tie })
+    const untitled = place('s1', 'r2', { x: 2000 }).filter((l) => !l.id.endsWith('-title'))
+    const layers = [
+      ...place('s1', 'r1'),
+      ...untitled,
+      own('c1', 'G', {}),
+      own('c2', 'G', { songRef: 's1', programItemId: 'r2' }),
+      own('c3', 'F', { songRef: 's2' }),
+    ]
+    const library = [songs[0], { ...songs[1], transpose_steps: 3 }]
+    const shared = share(twoKeys, layers, library)
+    const back = await decodeShared(await encodeShared(shared))
+    expect(back.loose).toEqual({ key: 'D', steps: 2 })
+    expect(labels(back).slice(0, 7)).toEqual(['D', 'A', 'E', 'B', 'A', 'A', 'Ab'])
+    expect(labels(back)).toEqual(labels(shared))
+  })
+
+  it('gives an old link a fixed key for such chords, whoever opens it', async () => {
+    expect((await decodeShared(LINK_V1)).loose).toEqual({ key: 'D', steps: 0 })
+  })
+
+  it('numbers a chord added to a row with its own arrangement as the program does', async () => {
+    const library = [...songs, song('n1', { title: 'Oceans', original_key: 'G' })]
+    const rows = songsForProgram(program('p', { items: [row('r1', 'n1')] }), library)
+    const added = { ...chord('c1', 'G'), songRef: 'n1', programItemId: 'r1' }
+    const shared = share(rows, [...place('s1', 'r1'), added], library)
+    const back = await decodeShared(await encodeShared(shared))
+    back.songs.forEach((s) => delete s.display_format)
+    const numbers = { boardDisplayFormat: 'nashville' as never }
+    expect(labels(shared, numbers).at(-1)).toBe('1')
+    expect(labels(back, numbers)).toEqual(labels(shared, numbers))
   })
 
   it('numbers the chords as the program does, also in the old drawing of an arrangement', async () => {

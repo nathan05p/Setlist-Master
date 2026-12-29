@@ -5,7 +5,15 @@ import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { buildLiveProgram, keyRowsOf, toLayoutItem, type LiveProgram } from '@/lib/boardSongs'
+import {
+  buildLiveProgram,
+  keyRowsOf,
+  toLayoutItem,
+  type LabelContext,
+  type LiveProgram,
+} from '@/lib/boardSongs'
+import { writeHeardChords } from '@/lib/boardChords'
+import type { CanvasLayer } from '@/types/canvas'
 
 /**
  * The open program and its rows, as the board, Live mode, sharing and PDF export see them.
@@ -43,6 +51,29 @@ export function useBoardProgram() {
     [songId, program?.id, itemId]
   )
 
+  const boardKey = useCanvasStore((s) => s.boardKey)
+  const boardTranspose = useCanvasStore((s) => s.boardTranspose)
+  const boardDisplayFormat = useCanvasStore((s) => s.boardDisplayFormat)
+  const labelContext = useMemo(
+    (): LabelContext => ({
+      songs,
+      rows: keyRows,
+      activeSongId: songId ?? null,
+      activeItemId: itemId,
+      board: { boardKey, boardTranspose, boardDisplayFormat },
+    }),
+    [songs, keyRows, songId, itemId, boardKey, boardTranspose, boardDisplayFormat]
+  )
+
+  /** Adds chords that read on the board as they were pressed, tied to the chosen song and row */
+  const addChords = useCallback(
+    (chords: CanvasLayer[]) => {
+      const { layers, addLayers } = useCanvasStore.getState()
+      addLayers(writeHeardChords(chords, layers.filter((l) => l.song_id === boardId), labelContext))
+    },
+    [boardId, labelContext]
+  )
+
   const buildProgram = useCallback(
     (): LiveProgram =>
       buildLiveProgram(
@@ -62,6 +93,8 @@ export function useBoardProgram() {
     layoutItems,
     currentRow,
     keyTarget,
+    labelContext,
+    addChords,
     song,
     songs,
     title: program?.title || song?.title || 'SetlistMaster',

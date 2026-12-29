@@ -73,6 +73,8 @@ test('after Live, Back goes where the board was opened from', async ({ page }) =
   await page.getByRole('button', { name: /Duminică, 3 aug/ }).first().click()
   await page.getByRole('link', { name: 'Live' }).click()
   await expect(page).toHaveURL('/program?id=sl1&view=live')
+  // The address changes a moment before Live is there to hear the key
+  await expect(page.getByRole('button', { name: 'Ieși din Live' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('link', { name: 'Live' })).toBeVisible()
   await expect(page).toHaveURL('/program?id=sl1&view=tabla')

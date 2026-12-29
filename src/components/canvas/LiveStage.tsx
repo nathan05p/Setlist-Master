@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import {
   ChevronLeft,
@@ -19,7 +19,7 @@ import { useCanvasStore } from '@/store/useCanvasStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useWakeLock } from '@/hooks/use-wake-lock'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
-import type { KeyRow, LiveProgram, LiveSong } from '@/lib/boardSongs'
+import type { KeyRow, LabelContext, LiveProgram, LiveSong } from '@/lib/boardSongs'
 import { transposeKeyName } from '@/lib/chordEngine'
 import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
 import type { Song } from '@/types/database'
@@ -42,6 +42,8 @@ interface LiveStageProps {
   songs: Song[]
   /** The key each row of the program is in */
   rows: KeyRow[]
+  /** How chords outside any song read; without it they follow the song on screen */
+  loose?: { key: string; steps: number }
   /** The program row to open first, or else the library song */
   initialItemId?: string | null
   initialSongId?: string | null
@@ -63,6 +65,7 @@ export function LiveStage({
   program,
   songs,
   rows,
+  loose,
   initialItemId,
   initialSongId,
   transpose,
@@ -102,6 +105,20 @@ export function LiveStage({
   const next = program.songs[safeIndex + 1]
   const isDark = liveTheme === 'dark'
   const isEmpty = program.layers.length === 0
+
+  const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore()
+  const presentation = useMemo(() => {
+    const labels: LabelContext = {
+      songs,
+      rows,
+      activeSongId: (!loose && current?.songId) || null,
+      activeItemId: loose ? null : current?.itemId,
+      board: loose
+        ? { boardKey: loose.key, boardTranspose: loose.steps, boardDisplayFormat: format }
+        : { boardKey, boardTranspose, boardDisplayFormat },
+    }
+    return { layers: program.layers, labels }
+  }, [program.layers, songs, rows, loose, current, format, boardKey, boardTranspose, boardDisplayFormat])
 
   useWakeLock(true)
 
@@ -258,7 +275,7 @@ export function LiveStage({
       <div className="absolute inset-0 z-10">
         <CanvasBoard
           isDarkSurface={isDark}
-          presentation={{ layers: program.layers, songs, rows, current }}
+          presentation={presentation}
         />
       </div>
       {children}

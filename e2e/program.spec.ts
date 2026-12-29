@@ -127,7 +127,7 @@ test('the transport bar shows the key of the chosen row', async ({ page }) => {
   await expect(bar.first()).toHaveValue('D')
 })
 
-test('a transposed board keeps its chords and its key when its songs were in no library', async ({ page }) => {
+test('a transposed board keeps its chords when its songs were in no library, and the bar asks for their key', async ({ page }) => {
   const layer = (id: string, type: string, y: number, content: object) => ({
     id,
     song_id: 'b2',
