@@ -1,4 +1,5 @@
 import { downloadRawCopy } from '@/data/rawCopy'
+import { RestoreCopy } from '@/features/more/RestoreCopy'
 import { shellTexts as t } from './texts'
 
 const BUTTON = 'h-11 rounded-full px-6 text-[14px] font-bold transition-colors'
@@ -15,7 +16,7 @@ export function DataFailure({ message }: { message: string }) {
           {message} {t.failedHint}
         </p>
       </div>
-      <div className="mt-6 flex flex-wrap justify-center gap-3">
+      <div className="mt-6 flex max-w-[65ch] flex-col items-center justify-center gap-3 sm:flex-row sm:flex-wrap">
         <button
           type="button"
           onClick={downloadRawCopy}
@@ -23,6 +24,7 @@ export function DataFailure({ message }: { message: string }) {
         >
           {t.download}
         </button>
+        <RestoreCopy programCount={null} onDownload={downloadRawCopy} />
         <button
           type="button"
           onClick={() => window.location.reload()}

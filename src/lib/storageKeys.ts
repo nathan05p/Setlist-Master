@@ -13,6 +13,8 @@ export const CLICK_KEY = 'setlist-click-store-v1'
 export const STUDIO_DRAFTS_KEY = 'setlist-studio-drafts-v1'
 /** In sessionStorage, for each program: where Live is, for a reload during the service */
 export const LIVE_PLACE_KEY = 'setlist-live-place-v1'
+/** Written while a copy is being restored, to tell the other windows; removed at the end */
+export const RESTORING_KEY = 'setlist-restoring'
 /** In sessionStorage: a copy was restored just before this page loaded */
 export const RESTORED_KEY = 'setlist-just-restored'
 

@@ -1,26 +1,13 @@
-import { sameChart } from '@/domain/chartMerge'
-import { migrateToPrograms } from '@/domain/migration'
-import type { LibrarySong, Program, ProgramItem } from '@/domain/model'
-import { normalizeTitle } from '@/domain/program'
-import { isRaw, pauseSaving, type SavedValue } from '@/lib/safeStorage'
-import { BOARD_WIDGET_KEY, CANVAS_KEY, LIBRARY_KEY, PROGRAMS_KEY } from '@/lib/storageKeys'
+import { pauseSaving } from '@/lib/safeStorage'
+import { LIBRARY_KEY, PROGRAMS_KEY } from '@/lib/storageKeys'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
-import { LEGACY_SAMPLES } from './legacySamples'
-import {
-  listIn,
-  readBoardWidgets,
-  readCanvas,
-  readCustomDraggables,
-  readOldData,
-  readSaved,
-  tieDrawingsToRows,
-  UnreadableDataError,
-} from './oldData'
+import { migrationOf, type Writes } from './migrateOldData'
+import { listIn, readCanvas, readSaved, UnreadableDataError } from './oldData'
 import { onRestoreElsewhere } from './restoreSignal'
 import { usePrefsStore } from './usePrefsStore'
-import { DATA_VERSION, isSavedPrograms, newId, useProgramStore } from './useProgramStore'
+import { DATA_VERSION, isSavedPrograms, useProgramStore } from './useProgramStore'
 
 export type BootResult = { status: 'ready' } | { status: 'failed'; message: string }
 
@@ -32,10 +19,7 @@ const SONGS = 'piesele'
 
 const STORES = [useProgramStore, usePrefsStore, useLibraryStore, useBoardSetlistStore, useCanvasStore]
 
-const saved = (state: unknown) => JSON.stringify({ state, version: DATA_VERSION })
 const isMigrated = () => localStorage.getItem(PROGRAMS_KEY) !== null
-
-type Writes = [key: string, value: string][]
 
 /** Blank space, which JSON ignores: two windows saving the same data can still tell whose it is */
 const ownMark = () => Array.from({ length: 16 }, () => ' \t\n\r'[Math.floor(Math.random() * 4)]).join('')
@@ -73,51 +57,6 @@ function writeAll(writes: Writes): void {
   }
 }
 
-/**
- * Without an old library to copy from, the songs already under the new key may be the only ones.
- * They stay, and the migrated programs use them where they are the same songs.
- */
-function addToLibrary(present: SavedValue, programs: Program[], songs: LibrarySong[]) {
-  const kept = listIn(present.state, 'songs', SONGS).filter(isRaw) as Partial<LibrarySong>[]
-  const ids = new Set(kept.map((s) => s.id))
-  const twinOf = (song: LibrarySong) =>
-    kept.find(
-      (k) =>
-        normalizeTitle(String(k.title)) === normalizeTitle(song.title) &&
-        sameChart(String(k.chart ?? ''), song.chart)
-    )?.id
-  const twins = new Map(songs.map((s) => [s.id, ids.has(s.id) ? s.id : twinOf(s)]))
-  const useKept = (item: ProgramItem) =>
-    item.kind === 'song' ? { ...item, songId: twins.get(item.songId) ?? item.songId } : item
-  return {
-    library: { ...present.state, songs: [...kept, ...songs.filter((s) => !twins.get(s.id))] },
-    programs: programs.map((p) => ({ ...p, items: p.items.map(useKept) })),
-  }
-}
-
-function migrateOldData(): void {
-  const old = readOldData()
-  const { programs, songs, placements } = migrateToPrograms(old, {
-    now: new Date().toISOString(),
-    newId,
-    samples: LEGACY_SAMPLES,
-  })
-  const present = old.library ? null : readSaved(LIBRARY_KEY, SONGS)
-  const next = present
-    ? addToLibrary(present, programs, songs)
-    : { library: { songs, customDraggables: readCustomDraggables() }, programs }
-  const boards = tieDrawingsToRows(placements)
-
-  const writes: Writes = [
-    [LIBRARY_KEY, saved(next.library)],
-    [BOARD_WIDGET_KEY, saved({ byBoard: readBoardWidgets() })],
-  ]
-  if (boards) writes.push([CANVAS_KEY, boards])
-  // Last: from here on the migration counts as finished
-  writes.push([PROGRAMS_KEY, saved({ programs: next.programs })])
-  writeAll(writes)
-}
-
 /** Missing or damaged data would otherwise look like an app without programs, songs or drawings */
 function checkNewData(): void {
   const programs = readSaved(PROGRAMS_KEY, PROGRAMS)
@@ -132,7 +71,7 @@ function checkNewData(): void {
 /** Run at every start, before any screen; moves the old data over the first time. */
 export function bootData(): BootResult {
   try {
-    if (!isMigrated()) migrateOldData()
+    if (!isMigrated()) writeAll(migrationOf())
     checkNewData()
   } catch (error) {
     console.error('Datele nu au putut fi pregătite', error)
@@ -145,17 +84,26 @@ export function bootData(): BootResult {
 
 /** Keeps this window up to date with what another one saves. Returns the way to stop. */
 export function watchOtherWindows(): () => void {
+  // While all the data is being replaced elsewhere, what this window has stays as it is
+  let isReplaced = false
+  let giveUpWaiting: ReturnType<typeof setTimeout> | undefined
   const onStorage = ({ key }: StorageEvent) => {
+    if (isReplaced) return
     void STORES.find((s) => s.persist.getOptions().name === key)?.persist.rehydrate()
   }
   window.addEventListener('storage', onStorage)
-  const stop = onRestoreElsewhere(() => {
-    pauseSaving(true)
-    // By then the other window has written everything
-    setTimeout(() => window.location.reload(), 300)
+  const reload = () => window.location.reload()
+  const stop = onRestoreElsewhere((step) => {
+    clearTimeout(giveUpWaiting)
+    if (step === 'ended') return reload()
+    isReplaced = step === 'begun'
+    pauseSaving(isReplaced)
+    // The other window may have been closed before it could say how it went
+    if (isReplaced) giveUpWaiting = setTimeout(reload, 5000)
   })
   return () => {
     window.removeEventListener('storage', onStorage)
+    clearTimeout(giveUpWaiting)
     stop()
   }
 }

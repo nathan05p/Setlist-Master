@@ -47,7 +47,7 @@ test('a deleted program comes back from the copy, with its notes', async ({ page
   await page.goto('/acasa')
   await page.getByRole('button', { name: 'Șterge Duminică, 3 ianuarie' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Șterge' }).click()
-  await expect(page.getByRole('link', { name: 'Duminică, 3 ianuarie' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Duminică, 3 ianuarie' })).toHaveCount(0)
 
   await page.goto(SETTINGS)
   await choose(page, copy.text)
@@ -63,6 +63,46 @@ test('a deleted program comes back from the copy, with its notes', async ({ page
   await page.goto('/program?id=p1&view=fir')
   await expect(page.getByText('Încet la început').first()).toBeVisible()
   expect((await stored(page))['setlist-master-pco-storage']).toContain('cheie-de-test')
+})
+
+test('the screen for data that cannot be opened is no dead end', async ({ page }) => {
+  await openAs(page, { 'setlist-library-storage-v2': '{rupt' }, '/acasa')
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Datele tale nu au fost modificate')
+  await choose(page, '{"app":"altceva"}')
+  await expect(page.getByText('Fișierul nu este o copie făcută cu SetlistMaster.')).toBeInViewport({ ratio: 1 })
+  const data = Object.fromEntries(
+    Object.entries(PROGRAMS).map(([key, value]) => [key, JSON.stringify(value)])
+  )
+  await choose(page, JSON.stringify({ app: 'setlistmaster', version: 1, exportedAt: '', data }))
+  await expect(question(page)).toContainText(
+    'Înlocuiești datele de pe acest dispozitiv cu cele 4 programe din fișier?'
+  )
+  const rescued = await download(page, () =>
+    question(page).getByRole('button', { name: 'Descarcă o copie' }).click()
+  )
+  expect(JSON.parse(rescued.text).data['setlist-library-storage-v2']).toBe('{rupt')
+  await question(page).getByRole('button', { name: 'Înlocuiește' }).click()
+  await expect(page.getByText('Datele din copie sunt acum pe acest dispozitiv.')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Duminică, 3 ianuarie' })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Duminică, 3 ianuarie' })).toBeVisible()
+})
+
+test('old data without room for the migration is refused, and the programs stay', async ({ page }) => {
+  await openAs(page, PROGRAMS, SETTINGS)
+  await expect(restoreButton(page)).toBeVisible()
+  const before = await stored(page)
+  const songs = Array.from({ length: 600 }, (_, i) => ({ id: `v${i}`, title: `Veche ${i}`, lyrics: 'x'.repeat(5000) }))
+  const old = JSON.stringify({ state: { songs, folders: [], boards: [{ id: 'b1', name: 'Joi' }] }, version: 0 })
+  await choose(
+    page,
+    JSON.stringify({ app: 'setlistmaster', version: 1, exportedAt: '', data: { 'setlist-library-storage-v2': old } })
+  )
+  await question(page).getByRole('button', { name: 'Înlocuiește' }).click()
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Datele de dinainte au rămas la loc')
+  expect(await stored(page)).toEqual(before)
+  await page.goto('/acasa')
+  await expect(page.getByRole('heading', { name: 'Duminică, 3 ianuarie' })).toBeVisible()
 })
 
 test('a wrong file is refused and nothing changes', async ({ page }) => {

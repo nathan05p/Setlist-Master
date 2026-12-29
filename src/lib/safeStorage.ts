@@ -29,10 +29,16 @@ const failing = new Map<string, StorageFailure>()
 /** What did not fit, so that a copy can still have it */
 const unsaved = new Map<string, unknown>()
 let isPaused = false
+/** What the stores wanted to save meanwhile */
+const waiting = new Map<string, () => void>()
 
 /** Keeps every store from writing to this browser while its data is being replaced */
-export const pauseSaving = (paused: boolean): void => {
+export function pauseSaving(paused: boolean): void {
   isPaused = paused
+  if (paused) return
+  const saves = [...waiting.values()]
+  waiting.clear()
+  saves.forEach((save) => save())
 }
 
 /** The value this window has for the key but could not save; null when all of it is saved */
@@ -79,11 +85,12 @@ export function createSafeStorage<S>({
   let lastKnown: S | undefined
   let canWrite = !readFirst
 
-  return {
+  const storage: PersistStorage<S> = {
     getItem: (name) => {
       lastKnown = undefined
       canWrite = !readFirst
       unsaved.delete(name)
+      waiting.delete(name)
       try {
         const raw = area().getItem(name)
         const value: unknown = raw === null ? null : JSON.parse(raw)
@@ -96,7 +103,10 @@ export function createSafeStorage<S>({
       }
     },
     setItem: (name, value) => {
-      if (isPaused && area() === localStorage) return
+      if (isPaused && area() === localStorage) {
+        waiting.set(name, () => storage.setItem(name, value))
+        return
+      }
       if (!canWrite) {
         report(name, 'refused')
         return
@@ -122,4 +132,5 @@ export function createSafeStorage<S>({
       }
     },
   }
+  return storage
 }
