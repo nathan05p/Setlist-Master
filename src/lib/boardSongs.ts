@@ -2,8 +2,8 @@ import { pairDrawnSongs } from '@/domain/pairing'
 import { normalizeTitle, type ProgramSong } from '@/domain/program'
 import type { CanvasLayer } from '@/types/canvas'
 import type { Song } from '@/types/database'
-import { chordOf } from '@/domain/key'
-import { formatChord, transposeKeyName } from '@/lib/chordEngine'
+import { chordLabel, heardIn } from '@/domain/key'
+import { parseChord, transposeKeyName } from '@/lib/chordEngine'
 import { getLayersBounds, type Bounds } from '@/lib/boardGeometry'
 import {
   buildStructuredSetlistLayers,
@@ -281,7 +281,7 @@ export interface LabelContext {
 
 /** How the chord of a layer is read */
 export interface Reading {
-  /** The key it is written in */
+  /** The key it is written in; empty when its song has none */
   key: string
   steps: number
   format: DisplayFormat
@@ -334,7 +334,7 @@ export function createReader(
     const source = sourceOf(layer)
     const { song, row } = source ?? active
     return {
-      key: song?.original_key || board.boardKey || 'C',
+      key: (song ? song.original_key : board.boardKey) || '',
       steps: row?.steps ?? (song ? song.transpose_steps || 0 : board.boardTranspose || 0),
       format:
         layer.content.display_format ||
@@ -371,10 +371,11 @@ export function createChordLabeler(
     }
 
     const { chord = '', shownAs, shownIn } = layer.content
-    const heardKey = transposeKeyName(key, steps)
-    if (shownAs && (!shownIn || (format === 'letters' && shownIn === heardKey))) return shownAs
-    const parsed = chordOf(chord)
-    if (!parsed) return chord
-    return formatChord(parsed, steps, format === 'nashville' ? key : heardKey, format)
+    if (shownAs && !shownIn) return shownAs
+    if (shownAs && shownIn === heardIn(key, steps)) {
+      if (format === 'letters') return shownAs
+      if (!parseChord(key)) return chordLabel(shownAs, key, 0, format)
+    }
+    return chordLabel(chord, key, steps, format)
   }
 }

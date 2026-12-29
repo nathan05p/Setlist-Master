@@ -243,6 +243,9 @@ describe('first start of an existing user', () => {
     nashville: ['p3-ch: b7', 'p2-ch: 1', 'p1-ch: D', 'p4-ch: b7', 'loose1: 2m/4', 'p5-ch: b7', 'loose2: b5', 'loose3: b5', 'p6-ch: D', 'loose4: G'],
     solfege: ['p3-ch: Mi', 'p2-ch: Fa', 'p1-ch: D', 'p4-ch: Mi', 'loose1: Sol#m/Si', 'p5-ch: Mi', 'loose2: Do', 'loose3: b5', 'p6-ch: D', 'loose4: G'],
   }
+  // The one difference: songs without a key were numbered from the last key of the board, and now
+  // read in letters
+  const KEYLESS_IN_NUMBERS: Record<string, string> = { 'p3-ch': 'E', 'p5-ch': 'E', loose2: 'C', loose3: 'C' }
 
   it.each(['letters', 'nashville', 'solfege'] as const)('shows every chord as before, in %s', async (boardDisplayFormat) => {
     seedOldUser()
@@ -292,7 +295,12 @@ describe('first start of an existing user', () => {
       })
       return onBoard.filter((l) => l.type === 'CHORD').map((l) => `${l.id}: ${label(l)}`)
     })
-    expect(labels).toEqual(READ_BEFORE[boardDisplayFormat])
+    const expected = READ_BEFORE[boardDisplayFormat].map((read) => {
+      const [id] = read.split(': ')
+      const isInNumbers = boardDisplayFormat === 'nashville' || id === 'loose3'
+      return isInNumbers && KEYLESS_IN_NUMBERS[id] ? `${id}: ${KEYLESS_IN_NUMBERS[id]}` : read
+    })
+    expect(labels).toEqual(expected)
   })
 
   it('does not rewrite boards that have no songs on them', async () => {

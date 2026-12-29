@@ -1,8 +1,7 @@
 import type { CanvasLayer, LayerType } from '@/types/canvas'
 import type { Song } from '@/types/database'
 import { chordAs } from '@/lib/boardChords'
-import { chordLabel } from '@/domain/key'
-import { getBoardSongs, rowOfLive, type KeyRow, type LiveProgram, type LiveSong } from '@/lib/boardSongs'
+import { createChordLabeler, getBoardSongs, rowOfLive, type KeyRow, type LiveProgram, type LiveSong } from '@/lib/boardSongs'
 
 type DisplayFormat = 'letters' | 'nashville' | 'solfege'
 
@@ -31,7 +30,7 @@ interface Payload {
     t: string
     id?: string
     k?: string | null
-    /** The key its chords are written in, when it is not `k`: the drawing of another arrangement */
+    /** The key its chords are written in, empty for none, when it is not `k`: the drawing of another arrangement */
     ck?: string
     b?: number | null
     m?: string | null
@@ -73,6 +72,12 @@ function toPayload({ title, details, program, rows, songs, loose, format }: Shar
   // Chords that belong to a row or a song without being in its drawing
   const added = new Set<string>()
   const contents = new Map<string, unknown>()
+  const labelOf = createChordLabeler(program.layers, {
+    songs,
+    rows,
+    activeSongId: null,
+    board: { boardKey: loose.key, boardTranspose: loose.steps, boardDisplayFormat: 'letters' },
+  })
   for (const l of program.layers) {
     if (l.type !== 'CHORD') continue
     const inDrawing = songOf.get(l.id)
@@ -85,9 +90,8 @@ function toPayload({ title, details, program, rows, songs, loose, format }: Shar
       continue
     }
     // Its song is not in the link, so it is written like the other chords outside any song
-    const song = songs.find((s) => s.id === l.songRef)
-    if (!song) continue
-    const heard = chordLabel(l.content.chord || '', song.original_key || loose.key, song.transpose_steps || 0, 'letters')
+    if (!songs.some((s) => s.id === l.songRef)) continue
+    const heard = labelOf({ ...l, content: { ...l.content, display_format: 'letters' } })
     contents.set(l.id, { ...l.content, ...chordAs(heard, loose) })
   }
   return {
@@ -99,12 +103,11 @@ function toPayload({ title, details, program, rows, songs, loose, format }: Shar
     ls: loose.steps || undefined,
     songs: program.songs.map((s) => {
       const drawnFrom = songs.find((x) => x.id === s.songId)
-      const writtenIn = drawnFrom?.original_key
       return {
         t: s.title,
         id: s.songId,
         k: s.songKey,
-        ck: writtenIn && writtenIn !== s.songKey ? writtenIn : undefined,
+        ck: drawnFrom && drawnFrom.original_key !== (s.songKey ?? '') ? drawnFrom.original_key : undefined,
         b: s.bpm,
         m: s.meter,
         tr: (rowOfLive(s, rows)?.steps ?? drawnFrom?.transpose_steps) || undefined,
@@ -158,7 +161,7 @@ function fromPayload(p: Payload): SharedProgram {
       ? { placementId: l.p === undefined ? undefined : `p${l.p}`, songRef: l.s }
       : {
           placementId: l.own ? undefined : `s${l.i}`,
-          songRef: l.own && p.songs[l.i].ck ? ownSongIdOf(l.i) : songIdOf(l.i),
+          songRef: l.own && p.songs[l.i].ck !== undefined ? ownSongIdOf(l.i) : songIdOf(l.i),
           programItemId: rowIdOf(l.i),
         }),
   }))
@@ -200,10 +203,10 @@ function fromPayload(p: Payload): SharedProgram {
     })),
     // The song a row plays comes after the one it was drawn from, where the two differ
     songs: [
-      ...songs.map((s, i) => sharedSong(s, s.songId!, p.songs[i].ck || s.songKey || 'C')),
-      ...songs.flatMap((s, i) => (p.songs[i].ck ? [sharedSong(s, ownSongIdOf(i), s.songKey || 'C')] : [])),
+      ...songs.map((s, i) => sharedSong(s, s.songId!, p.songs[i].ck ?? s.songKey ?? '')),
+      ...songs.flatMap((s, i) => (p.songs[i].ck !== undefined ? [sharedSong(s, ownSongIdOf(i), s.songKey ?? '')] : [])),
     ],
-    loose: { key: p.lk || p.songs[0]?.k || 'C', steps: p.ls ?? 0 },
+    loose: { key: p.lk ?? (p.songs.length ? (p.songs[0].k ?? '') : 'C'), steps: p.ls ?? 0 },
   }
 }
 

@@ -1,5 +1,4 @@
 import { formatChord, parseChord, transposeKeyName, type ChordObj } from '@/lib/chordEngine'
-import { looksLikeChord } from './chart'
 import type { DisplayFormat } from './model'
 
 /** The same interval as the shortest move, from -5 to 6 semitones */
@@ -15,31 +14,56 @@ export function semitonesBetween(from: string, to: string): number | null {
   return normalizeSteps(b.rootIndex - a.rootIndex)
 }
 
-// What can follow the note in chords the token check does not know, such as "Cm(maj7)" or "G7alt"
-const QUALITY_RE =
-  /^(?:maj|min|m|dim|aug|sus|add|dom|alt|omit|no(?=\d)|o(?=\d|$)|[bx](?=\d)|[^\p{L}])*$/iu
+// Directions written among chords, which start with the letter of a note. Anything else after a note
+// counts as a chord, because there are more ways to write one than a list can hold.
+const WORDS = new Set(
+  `acapella acappella accel accelerando accent accents acoustic ad adlib again all alt alternate amen
+  backing ballad band bar bars bass beat beats big bis both brass break breakdown breath bridge build buildup
+  call capo cello chant choir chord chords chorus clap claps clean click coda count crash cresc crescendo cue cut
+  da dal dc ds decrescendo descant diamond diamonds diminuendo direct dom double down drone drop drum drums duet dynamics
+  each easy echo electric end ending everybody everyone extra
+  fade fast faster female fermata fill fills final finale fine finish first forte free freely full
+  gently girls groove group guitar guitars
+  acord acorduri acustic alamuri apoi armonie armonii atentie baieti barbati bas batai baterie
+  chitara chitare chitari clape cor coral corul crestere deschis din doar dublu dupa ecou egal
+  fara femei fete fin finala finalul flaut gata grup grupul
+  add aug dim`.split(/\s+/)
+)
+const PHRASE_RE = /^(?:a cap+ella|a tempo|d\. ?[cs]\b)/
+
+function isWord(text: string): boolean {
+  const plain = text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+  return PHRASE_RE.test(plain) || WORDS.has(plain.match(/^[a-z]+/)?.[0] ?? '')
+}
 
 /** The chord written in `text`; null for anything else, also for words such as "Coda" or "Fade" */
-export function chordOf(text: string): ChordObj | null {
-  const parsed = parseChord(text)
-  const [first] = text.trim().split(/\s+/)
-  if (!parsed || looksLikeChord(first) || !/^\p{L}{2,}[\d.!:]*$/u.test(first)) return parsed
-  return QUALITY_RE.test(first.replace(/^[A-G][#b]?/i, '')) ? parsed : null
+export const chordOf = (text: string): ChordObj | null => (isWord(text) ? null : parseChord(text))
+
+/** Without a key, a flat stays a flat and a sharp a sharp; a plain note goes with the other one, or sharp */
+function spelledByItself(chord: ChordObj, steps: number, format: 'letters' | 'solfege'): string {
+  const root = chord.originalString.match(/^.([#b]?)/)![1]
+  const bass = chord.bassIndex === null ? '' : chord.originalString.match(/([#b]?)$/)![1]
+  const write = (note: Partial<ChordObj>, sign: string) =>
+    formatChord({ ...chord, bassIndex: null, ...note }, steps, sign === 'b' ? 'F' : 'C', format)
+  const top = write({}, root || bass)
+  return chord.bassIndex === null ? top : `${top}/${write({ rootIndex: chord.bassIndex, quality: '' }, bass || root)}`
 }
 
 /** A chord of a song in `key`, moved by `steps`; anything that is not a chord stays as written */
 export function chordLabel(chord: string, key: string, steps: number, format: DisplayFormat): string {
   const parsed = chordOf(chord)
   if (!parsed) return chord
-  const isKeyKnown = !!parseChord(key)
-  // Without a key there are no degrees to number
-  const shown: DisplayFormat = format === 'nashville' && !isKeyKnown ? 'letters' : format
-  // Nor a reason to write Bb as A#
-  if (!isKeyKnown && steps === 0) {
-    return shown === 'letters' ? chord : formatChord(parsed, 0, /[A-G]b/.test(chord) ? 'F' : 'C', shown)
+  if (parseChord(key)) {
+    return formatChord(parsed, steps, format === 'nashville' ? key : transposeKeyName(key, steps), format)
   }
-  return formatChord(parsed, steps, shown === 'nashville' ? key : transposeKeyName(key, steps), shown)
+  // Without a key there are no degrees to number
+  if (format === 'solfege') return spelledByItself(parsed, steps, format)
+  return steps === 0 ? chord : spelledByItself(parsed, steps, 'letters')
 }
+
+/** Names what a chord is heard in: the key, or only the steps where there is no key */
+export const heardIn = (key: string, steps: number): string =>
+  parseChord(key) ? transposeKeyName(key, steps) : String(normalizeSteps(steps))
 
 const HALF_STEPS = Array.from({ length: 12 }, (_, i) => i)
 

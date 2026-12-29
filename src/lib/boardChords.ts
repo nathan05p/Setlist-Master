@@ -1,6 +1,6 @@
-import { chordOf } from '@/domain/key'
+import { chordLabel, chordOf, heardIn } from '@/domain/key'
 import type { CanvasLayer } from '@/types/canvas'
-import { formatChord, transposeKeyName } from './chordEngine'
+import { formatChord, parseChord } from './chordEngine'
 import { createReader, type LabelContext, type Reading } from './boardSongs'
 
 export interface ChordText {
@@ -8,7 +8,7 @@ export interface ChordText {
   chord: string
   /** What to show when the chord alone would be spelled another way, such as Db for C# */
   shownAs?: string
-  /** The key that spelling is for; without it, the text is never read as a chord */
+  /** The key that spelling is for, see `heardIn`; without it, the text is never read as a chord */
   shownIn?: string
 }
 
@@ -19,11 +19,10 @@ export function chordAs(text: string, { key, steps }: Pick<Reading, 'key' | 'ste
   const parsed = isDegree ? null : chordOf(text)
   if (!parsed) return { chord: text, shownAs: isDegree ? text : undefined, shownIn: undefined }
 
-  const chord = steps ? formatChord(parsed, -steps, key) : text
-  const heardKey = transposeKeyName(key, steps)
-  const read = formatChord(parsed, 0, heardKey)
-  const isSame = read.toLowerCase() === text.trim().toLowerCase()
-  return { chord, shownAs: isSame ? undefined : text.trim(), shownIn: isSame ? undefined : heardKey }
+  const written = parseChord(key) ? formatChord(parsed, -steps, key) : chordLabel(text, key, -steps, 'letters')
+  const chord = steps ? written : text
+  const isSame = chordLabel(chord, key, steps, 'letters').toLowerCase() === text.trim().toLowerCase()
+  return { chord, shownAs: isSame ? undefined : text.trim(), shownIn: isSame ? undefined : heardIn(key, steps) }
 }
 
 /** Ties a layer to the chosen song and row, so that choosing another one does not change it */

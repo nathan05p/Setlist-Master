@@ -54,7 +54,7 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
       songs,
       // As they read here now, with the chosen song
       loose: {
-        key: song?.original_key || boardKey || 'C',
+        key: song ? song.original_key : boardKey,
         steps: currentRow?.item.transpose ?? (song ? song.transpose_steps : boardTranspose) ?? 0,
       },
       format: song?.display_format || boardDisplayFormat,

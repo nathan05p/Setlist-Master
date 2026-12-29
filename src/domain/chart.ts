@@ -20,7 +20,7 @@ export interface OldSection {
 const ROW_MARK_RE = /^(?:[|:]+|[-–—·/%]|x\d+|\d+x|n\.?c\.?)$/i
 
 // Also accepts "C(add9)", which the chord token pattern alone does not
-export const looksLikeChord = (token: string) => isChordToken(token.replace(/\([^)]*\)/g, ''))
+const looksLikeChord = (token: string) => isChordToken(token.replace(/\([^)]*\)/g, ''))
 
 /** Bars, repeats and dashes written between chords */
 export const isRowMark = (token: string) => ROW_MARK_RE.test(unwrap(token))

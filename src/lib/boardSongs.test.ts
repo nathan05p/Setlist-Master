@@ -207,3 +207,35 @@ describe('a song drawn twice for one row', () => {
     expect(new Set(live.songs.map((s) => s.key)).size).toBe(3)
   })
 })
+
+describe('a song without a key', () => {
+  const keyless = [{ ...placedSongs[0], original_key: '' }, placedSongs[1]]
+  const drawn = place('s1', 'r1')
+    .filter((l) => l.type === 'CHORD')
+    .slice(0, 1)
+    .flatMap((l) => ['Bb', 'A#', 'Eb/Bb', 'F#', 'C'].map((name, i) => ({ ...l, id: `k${i}`, content: { ...l.content, chord: name } })))
+  const read = (steps: number, boardKey: string, boardDisplayFormat: 'letters' | 'nashville' | 'solfege' = 'letters', layers = drawn) =>
+    layers.map(
+      createChordLabeler(layers, {
+        songs: keyless,
+        rows: [key('r1', 's1', steps), key('r2', 's2', 0)],
+        activeSongId: 's1',
+        activeItemId: 'r1',
+        board: { boardKey, boardTranspose: 0, boardDisplayFormat },
+      })
+    )
+
+  it('shows its chords as written, whatever song was chosen before', () => {
+    for (const boardKey of ['G', 'F', 'Bb', '']) {
+      expect(read(0, boardKey)).toEqual(['Bb', 'A#', 'Eb/Bb', 'F#', 'C'])
+      expect(read(5, boardKey)).toEqual(['Eb', 'D#', 'Ab/Eb', 'B', 'F'])
+      expect(read(0, boardKey, 'nashville')).toEqual(['Bb', 'A#', 'Eb/Bb', 'F#', 'C'])
+      expect(read(0, boardKey, 'solfege')).toEqual(['Sib', 'La#', 'Mib/Sib', 'Fa#', 'Do'])
+    }
+  })
+
+  it('gives the same reading to a chord that follows it', () => {
+    const loose = ['Bb', 'A#'].map((name, i) => chord(`l${i}`, name))
+    for (const boardKey of ['G', 'F']) expect(read(0, boardKey, 'letters', loose)).toEqual(['Bb', 'A#'])
+  })
+})

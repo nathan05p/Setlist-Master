@@ -301,3 +301,39 @@ test('a chord outside any song keeps one key in a shared link', async ({ page },
   await expect(page.getByText('2/2')).toBeVisible()
   expect(await chords(page)).toEqual(['D', 'A', 'E', 'B', heard])
 })
+
+test('a song without a key keeps its flats and sharps on the board, in Live and in a link', async ({ page }, info) => {
+  await openTwoKeys(page)
+  await change(
+    page,
+    'setlist-library-v3',
+    `state.songs[0].original_key = ''
+     state.songs[0].chart = '[Verse 1]\\n[Bb]Pașii mei pe [A#]mal se duc'`,
+    '/acasa'
+  )
+  await change(
+    page,
+    'setlist-canvas-v3',
+    `const written = ['Bb', 'A#', 'Ab', 'Emi7']
+     state.layers.filter((l) => l.type === 'CHORD').forEach((l, i) => { l.content.chord = written[i] })
+     state.boardKey = 'A'`,
+    '/program?id=b1&view=tabla'
+  )
+  const written = async () => (await texts(page)).filter((t) => /^[A-G][#b]?(mi7)?$/.test(t))
+  const wanted = ['Bb', 'A#', 'Bb', 'F#mi7']
+  await expect.poll(written).toEqual(wanted)
+
+  await page.getByRole('button', { name: 'Oceans', exact: true }).first().click()
+  await page.getByRole('button', { name: 'Panoul de aranjare și straturi' }).click()
+  await expect(page.getByRole('button', { name: /^Verse 1/ }).first()).toContainText(/Bb\s+A#/)
+
+  await page.goto('/program?id=b1&view=live')
+  await expect.poll(written).toEqual(wanted)
+  await page.goto('/program?id=b1&view=tabla')
+  if (info.project.name === 'telefon') await page.getByRole('button', { name: 'Mai multe unelte' }).click()
+  await page.getByRole(info.project.name === 'telefon' ? 'menuitem' : 'button', { name: 'Partajează' }).click()
+  const url = await page.getByLabel(/^Link/).inputValue()
+  await page.goto('about:blank')
+  await page.goto(url)
+  await expect.poll(written).toEqual(wanted)
+})

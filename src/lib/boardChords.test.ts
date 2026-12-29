@@ -27,6 +27,21 @@ describe('a chord added to the board', () => {
     expect(added.map(createChordLabeler(added, ctx))).toEqual(pressed)
   })
 
+  it.each([0, 2, -5])('keeps its spelling in a song without a key moved by %i, whatever key the board had', (steps) => {
+    const keyless = [{ ...songs[0], original_key: '' }, songs[1]]
+    const names = ['Bb', 'A#', 'Db', 'C#', 'Gb/Bb', 'F#/A#', 'Emi7', 'Eb/F#']
+    const ctx = (boardKey: string, over: Partial<LabelContext> = {}) =>
+      context('s1', 'r1', { songs: keyless, rows: [key('r1', 's1', steps), rows[2]], board: { ...board, boardKey }, ...over })
+    const added = press(names, [], ctx('G'))
+    for (const boardKey of ['G', 'F', 'E'])
+      expect(added.map(createChordLabeler(added, ctx(boardKey)))).toEqual(names)
+    const inSolfege = { board: { ...board, boardDisplayFormat: 'solfege' as const } }
+    expect(added.slice(0, 4).map(createChordLabeler(added, ctx('G', inSolfege)))).toEqual(['Sib', 'La#', 'Reb', 'Do#'])
+    // Moved further, each still follows its own spelling and not the text that was pressed
+    const further = { rows: [key('r1', 's1', steps + 5)] }
+    expect(added.slice(0, 2).map(createChordLabeler(added, ctx('G', further))).map((c) => c[0])).toEqual(['E', 'D'])
+  })
+
   it('stays with its row when another song is chosen, and moves with the key of its row', () => {
     const onBoard = [...place('s1', 'r1'), ...place('s2', 'r3', { x: 1500 })]
     const added = press(['A', 'E'], onBoard, context('s1', 'r2'))

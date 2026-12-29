@@ -82,6 +82,36 @@ describe('shared link', () => {
     expect((await decodeShared(LINK_V1)).loose).toEqual({ key: 'D', steps: 0 })
   })
 
+  it('keeps the spelling of songs without a key, and of chords outside them', async () => {
+    const flat = (l: ReturnType<typeof chord>, name: string) => ({ ...l, content: { ...l.content, chord: name } })
+    const library = [{ ...songs[0], original_key: '' }, songs[1], song('s3', { title: 'Alta', original_key: '' })]
+    const rows = songsForProgram(program('p', { items: [row('r1', 's1'), row('r2', 's1', { transpose: 5 })] }), library)
+    const inFlats = [...place('s1', 'r1'), ...place('s1', 'r2', { x: 2000 })].map((l) => (l.type === 'CHORD' ? flat(l, 'Bb') : l))
+    const layers = [
+      ...inFlats,
+      chord('c1', 'Bb'),
+      { ...chord('c2', 'Bb'), songRef: 's3' },
+      { ...chord('c3', 'A#', 5000, { shownAs: 'Eb', shownIn: '5' }), songRef: 's1', programItemId: 'r2' },
+    ]
+    const shared = { ...share(rows, layers, library), loose: { key: '', steps: 0 } }
+    const back = await decodeShared(await encodeShared(shared))
+    expect(back.loose).toEqual({ key: '', steps: 0 })
+    for (const boardDisplayFormat of ['letters', 'nashville'] as never[]) {
+      back.songs.forEach((s) => delete s.display_format)
+      expect(labels(back, { boardDisplayFormat })).toEqual(['Bb', 'Bb', 'Eb', 'Eb', 'Bb', 'Bb', 'Eb'])
+      expect(labels(back, { boardDisplayFormat })).toEqual(labels(shared, { boardDisplayFormat }))
+    }
+  })
+
+  it('does not lend the key of an arrangement to the old drawing of a song without one', async () => {
+    const library = [{ ...songs[0], original_key: '' }, songs[1], song('n1', { title: 'Oceans', original_key: 'G' })]
+    const rows = songsForProgram(program('p', { items: [row('r1', 'n1')] }), library)
+    const drawn = place('s1', 'r1').map((l) => (l.type === 'CHORD' ? { ...l, content: { ...l.content, chord: 'Bb' } } : l))
+    const shared = share(rows, drawn, library)
+    expect(labels(shared)).toEqual(['Bb', 'Bb'])
+    expect(labels(await decodeShared(await encodeShared(shared)))).toEqual(['Bb', 'Bb'])
+  })
+
   it('numbers a chord added to a row with its own arrangement as the program does', async () => {
     const library = [...songs, song('n1', { title: 'Oceans', original_key: 'G' })]
     const rows = songsForProgram(program('p', { items: [row('r1', 'n1')] }), library)

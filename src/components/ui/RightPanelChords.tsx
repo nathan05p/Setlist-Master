@@ -532,7 +532,7 @@ export function RightPanelChords() {
           <div className="flex flex-col gap-1.5">
             {sections.map((sec, i) => {
               const progression = sec.chords
-                .map((chord) => chordLabel(chord, originalKey, steps, display_format))
+                .map((chord) => chordLabel(chord, knownKey, steps, display_format))
                 .join('  ')
               const payload = `[${sec.name}]${progression ? `\n${progression}` : ''}`
               return (

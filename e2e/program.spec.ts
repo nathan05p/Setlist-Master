@@ -163,7 +163,8 @@ test('a transposed board keeps its chords when its songs were in no library, and
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (window as any).Konva.stages[0].find('Text').map((n: any) => n.text())
   )
-  expect(texts).toEqual(expect.arrayContaining(['C', '6m']))
+  // The second chord asks for numbers, but without a key it can only be shown in letters
+  expect(texts).toEqual(expect.arrayContaining(['C', 'Am']))
   // Nobody knows the key of the song itself, so the bar asks for it
   await expect(page.getByRole('combobox', { name: /Tonalitate/ }).first()).toHaveValue('')
 })
