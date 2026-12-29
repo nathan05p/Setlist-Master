@@ -124,7 +124,7 @@ export function LiveView({ program, onExit }: LiveViewProps) {
       data-testid="live"
       data-theme={theme}
       style={variables}
-      className="relative flex h-full select-none flex-col overflow-hidden bg-[var(--stage)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-[var(--ink)] [--chart-size:calc(20px*var(--live-scale))] [color-scheme:light] data-[theme=dark]:[color-scheme:dark] md:[--chart-size:calc(28px*var(--live-scale))] short:[--chart-size:calc(22px*var(--live-scale))] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-[-2px] [&_:focus-visible]:outline-[var(--chart-chord)]"
+      className="relative flex h-full select-none flex-col overflow-hidden bg-[var(--stage)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-[var(--ink)] [word-spacing:0.08em] [--chart-size:calc(20px*var(--live-scale))] [color-scheme:light] data-[theme=dark]:[color-scheme:dark] md:[--chart-size:calc(28px*var(--live-scale))] md:short:[--chart-size:calc(22px*var(--live-scale))] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-[-2px] [&_:focus-visible]:outline-[var(--chart-chord)]"
     >
       <main className="relative min-h-0 flex-1" {...handlers}>
         {steps.map(
@@ -163,7 +163,7 @@ export function LiveView({ program, onExit }: LiveViewProps) {
         type="button"
         aria-label={t.leave}
         onClick={onExit}
-        className="absolute right-[max(8px,env(safe-area-inset-right))] top-[calc(4px+env(safe-area-inset-top))] z-10 flex h-12 w-12 items-center justify-center rounded-xl transition-colors hover:bg-[var(--hover)] md:right-[calc(20px+env(safe-area-inset-right))] md:top-[calc(14px+env(safe-area-inset-top))] short:top-[calc(6px+env(safe-area-inset-top))]"
+        className="absolute right-[max(8px,env(safe-area-inset-right))] top-[calc(4px+env(safe-area-inset-top))] z-10 flex h-12 w-12 items-center justify-center rounded-xl transition-colors hover:bg-[var(--hover)] md:right-[calc(20px+env(safe-area-inset-right))] md:top-[calc(14px+env(safe-area-inset-top))] md:short:top-[calc(6px+env(safe-area-inset-top))]"
       >
         <X aria-hidden="true" className="h-6 w-6" />
       </button>

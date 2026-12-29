@@ -53,7 +53,7 @@ export const LiveStep = memo(function LiveStep({ programId, step, songCount, isC
         {step.kind === 'song' ? <SongPart row={step.row} /> : <MomentPart note={step.item.note} next={step.next} />}
       </div>
       {step.after && (
-        <p className="shrink-0 border-t border-[var(--line)] px-4 py-2.5 text-[17px] font-semibold leading-snug [overflow-wrap:anywhere] md:px-7 md:text-[21px] short:py-1.5 short:text-[17px]">
+        <p className="shrink-0 border-t border-[var(--line)] px-4 py-2.5 text-[17px] font-semibold leading-snug [overflow-wrap:anywhere] md:px-7 md:text-[21px] md:short:py-1.5 md:short:text-[17px]">
           {t.after(step.after)}
         </p>
       )}
@@ -61,15 +61,15 @@ export const LiveStep = memo(function LiveStep({ programId, step, songCount, isC
   )
 })
 
-const FACT = 'whitespace-nowrap text-[18px] font-bold tabular-nums md:text-[24px] short:text-[20px]'
+const FACT = 'whitespace-nowrap text-[18px] font-bold tabular-nums md:text-[24px] md:short:text-[20px]'
 const STEP_KEY =
   'hidden h-12 w-12 items-center justify-center rounded-xl text-[var(--ink)] transition-colors hover:bg-[var(--hover)] md:flex'
 
 /** On a phone the title has a row of its own; the way out stands in the corner, over the room left for it */
 function Head({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-[var(--line)] py-2.5 pl-4 [touch-action:var(--touch)] md:min-h-[76px] md:flex-nowrap md:gap-x-5 md:py-3 md:pl-7 md:pr-[84px] short:min-h-[60px] short:py-1.5">
-      <h1 className="order-1 min-w-0 basis-full pr-[60px] text-[22px] font-extrabold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:order-2 md:flex-1 md:basis-0 md:pr-0 md:text-[32px] short:text-[24px]">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-[var(--line)] py-2.5 pl-4 [touch-action:var(--touch)] md:min-h-[76px] md:flex-nowrap md:gap-x-5 md:py-3 md:pl-7 md:pr-[84px] md:short:min-h-[60px] md:short:py-1.5">
+      <h1 className="order-1 min-w-0 basis-full pr-[60px] text-[22px] font-extrabold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:order-2 md:flex-1 md:basis-0 md:pr-0 md:text-[32px] md:short:text-[24px]">
         {title}
       </h1>
       {children}
@@ -101,7 +101,7 @@ function SongHead({ programId, row: { item, song, key, bpm }, order, songCount }
         {key ? (
           <span
             data-testid="live-key"
-            className="text-center text-[24px] font-extrabold leading-none text-[var(--chart-chord)] md:min-w-[2.2em] md:text-[34px] short:text-[28px]"
+            className="text-center text-[24px] font-extrabold leading-none text-[var(--chart-chord)] md:min-w-[2.2em] md:text-[34px] md:short:text-[28px]"
           >
             {key}
           </span>

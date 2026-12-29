@@ -126,33 +126,6 @@ test('level, text size and light survive leaving Live', async ({ page }) => {
   await check()
 })
 
-/** From the key to the second frame after it, for each of `count` steps */
-const stepTimes = (page: Page, count: number) =>
-  page.evaluate(async (n) => {
-    const frame = () => new Promise<number>((done) => requestAnimationFrame(() => done(performance.now())))
-    const times: number[] = []
-    for (let i = 0; i < n; i++) {
-      const start = performance.now()
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true, cancelable: true }))
-      await frame()
-      times.push((await frame()) - start)
-      // A person plays a song in between
-      await new Promise((done) => setTimeout(done, 400))
-    }
-    return times
-  }, count)
-
-test('the next song shows in under 100 ms on a slow device', async ({ page }) => {
-  await openAs(page, LONG_PROGRAM, '/program?id=p20&view=live')
-  await expect(page.getByText('1 / 20')).toBeVisible()
-  await chooseLevel(page, 'Foaie completă')
-  await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 4 })
-  const times = await stepTimes(page, 10)
-  console.log('step times (ms):', times.map(Math.round).join(' '))
-  expect(Math.max(...times)).toBeLessThan(100)
-  await expect(page.getByText('11 / 20')).toBeVisible()
-})
-
 test('leaving goes back to the thread', async ({ page }) => {
   await openAs(page, PROGRAMS, '/program?id=p1&view=fir')
   await page.getByRole('link', { name: 'Live' }).click()

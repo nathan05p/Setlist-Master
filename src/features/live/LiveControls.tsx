@@ -110,7 +110,7 @@ export function LiveControls({
           id={panelId}
           role="group"
           aria-label={t.settings}
-          className="absolute bottom-full right-2 mb-2 max-h-[calc(100dvh-84px-env(safe-area-inset-bottom))] w-[calc(100%-16px)] max-w-[400px] space-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line)] bg-[var(--raised)] p-4 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)] md:right-[80px]"
+          className="absolute bottom-full grid right-2 mb-3.5 max-h-[calc(100dvh-84px-env(safe-area-inset-bottom))] w-[calc(100%-16px)] max-w-[400px] gap-x-6 gap-y-3 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line)] bg-[var(--raised)] p-4 shadow-[0_18px_40px_-12px_rgba(0,0,0,0.45)] md:right-[80px] md:short:max-w-[640px] md:short:grid-cols-2"
         >
           <Setting label={t.level} className="md:hidden">
             <LevelChoice isWide />
@@ -167,7 +167,7 @@ function Settings() {
         role="switch"
         aria-checked={clickSound}
         onClick={() => set({ clickSound: !clickSound })}
-        className="-mx-2 flex min-h-[48px] w-[calc(100%+16px)] items-center justify-between gap-4 rounded-xl px-2 text-left text-[15px] font-semibold transition-colors hover:bg-[var(--hover)]"
+        className="-mx-2 flex min-h-[48px] w-[calc(100%+16px)] self-end items-center justify-between gap-4 rounded-xl px-2 text-left text-[15px] font-semibold transition-colors hover:bg-[var(--hover)]"
       >
         {t.clickSound}
         <span
@@ -215,7 +215,7 @@ function Choice<T extends string | number>({ label, options, value, onPick, isWi
           onClick={() => onPick(option.id)}
           className={cn(
             'min-h-[44px] min-w-[44px] whitespace-nowrap rounded-lg px-3 text-[15px] font-bold leading-tight transition-colors',
-            isWide && 'flex-1 px-1.5',
+            isWide && 'flex-auto px-1.5',
             value === option.id ? 'bg-[var(--chosen)] text-[var(--on-chosen)]' : 'hover:bg-[var(--hover)]'
           )}
         >
