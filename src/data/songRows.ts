@@ -2,16 +2,27 @@ import { sameChart } from '@/domain/chartMerge'
 import { bringSong, type PlanItem } from '@/domain/importPlan'
 import { semitonesBetween } from '@/domain/key'
 import type { SongItem } from '@/domain/model'
-import { lastTransposeOf, normalizeTitle } from '@/domain/program'
+import { lastTransposeOf, normalizeTitle, programsUsing } from '@/domain/program'
 import type { ExtractedSongMeta } from '@/lib/ai/imageUtils'
 import { newSong, useLibraryStore } from '@/store/useLibraryStore'
 import type { Song } from '@/types/database'
+import { isExampleSong } from './exampleSongs'
 import { giveKey } from './songKey'
 import { newId, useProgramStore } from './useProgramStore'
 
 /** The transposition the song was last used with */
 export const lastStepsOf = (song: Song): number =>
   lastTransposeOf(useProgramStore.getState().programs, song.id) ?? song.transpose_steps ?? 0
+
+/** How a song of a plan is looked for among the ones here */
+export const planSearch = () => {
+  const { programs } = useProgramStore.getState()
+  return {
+    isExample: isExampleSong,
+    lastUsed: (song: Song) =>
+      programsUsing(programs, song.id).reduce((last, p) => (p.updatedAt > last ? p.updatedAt : last), ''),
+  }
+}
 
 /** A row that is not in a program yet. It starts in the key the song was last used in. */
 export function newSongRow(song: Song): SongItem {
@@ -48,7 +59,11 @@ const songById = (id: string) => useLibraryStore.getState().songs.find((s) => s.
 /** The library song of an item from Planning Center, added to the library if it is not there */
 export function songOfPlanItem(item: Omit<PlanItem, 'id' | 'itemType'>): Song {
   const { songs } = useLibraryStore.getState()
-  const brought = bringSong({ id: '', itemType: 'song', ...item }, songs, { now: new Date().toISOString(), newId })
+  const brought = bringSong({ id: '', itemType: 'song', ...item }, songs, {
+    now: new Date().toISOString(),
+    newId,
+    ...planSearch(),
+  })
   if (brought.songs !== songs) useLibraryStore.setState({ songs: brought.songs })
   return brought.song
 }

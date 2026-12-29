@@ -1,17 +1,23 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { showToast } from '@/components/ui/feedback'
 import {
   addNewFromPlan,
   chartsNotBrought,
   dismissFailed,
+  dismissNotes,
   dismissOffer,
+  keepKey,
+  keyQuestions,
   offeredBy,
+  planNotes,
   retryCharts,
   usePlanNews,
 } from '@/data/bringPlan'
+import { useProgramStore } from '@/data/useProgramStore'
 import type { Program } from '@/domain/model'
+import { announceLast } from '@/features/program/programActions'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { planningCenterTexts as t } from './texts'
 
@@ -26,35 +32,55 @@ const focusRow = (itemId?: string) =>
     document.querySelector<HTMLElement>(`${row} [data-open-row]`)?.focus()
   })
 
-/** What the plan of this program has and the program does not: new items, or chords that did not load. */
+/** What bringing the plan of this program has found, and what the user has to decide about it. */
 export function PlanNews({ program }: { program: Program }) {
   const news = usePlanNews((s) => s.byProgram[program.id])
   const songs = useLibraryStore((s) => s.songs)
   const [isRetrying, setIsRetrying] = useState(false)
+  const retryRef = useRef<HTMLButtonElement>(null)
+  // The screen is made again for another program, so this also tells that the user has gone to one
+  const isHere = useRef(false)
+  useEffect(() => {
+    isHere.current = true
+    return () => {
+      isHere.current = false
+    }
+  }, [])
   if (!news) return null
 
   const offered = offeredBy(program, news)
   const songCount = offered.filter((i) => i.itemType === 'song').length
   const noChart = chartsNotBrought(program, songs, news)
-  if (!offered.length && !noChart.length) return null
+  // One at a time: each needs its own answer
+  const question = keyQuestions(program, songs, news)[0]
+  const notes = planNotes(program, songs, news)
+  if (!offered.length && !noChart.length && !question && !notes) return null
 
   const add = () => {
     const rows = addNewFromPlan(program.id)
     if (!rows.length) return
-    showToast(t.added(offered.map((i) => i.title)))
+    announceLast(program.id)
     focusRow(rows[0].id)
   }
   const retry = async () => {
     if (isRetrying) return
     setIsRetrying(true)
     const filled = await retryCharts(program.id)
+    if (filled.length) showToast(t.chordsBrought(filled.map((s) => s.title)))
+    if (!isHere.current) return
     setIsRetrying(false)
     const isStillFailing = !!usePlanNews.getState().byProgram[program.id]?.failed.length
-    if (isStillFailing) showToast(t.stillNoChords, { tone: 'error' })
-    else {
-      showToast(filled.length ? t.chordsBrought(filled.map((s) => s.title)) : t.noChordsThere)
-      focusRow()
+    if (!filled.length) {
+      if (isStillFailing) showToast(t.stillNoChords, { tone: 'error' })
+      else showToast(t.noChordsThere)
     }
+    // Whoever has gone on to something else, such as writing a note, is left there
+    const at = document.activeElement
+    if (!isStillFailing && (!at || at === document.body || at === retryRef.current)) focusRow()
+  }
+  const correct = () => {
+    if (useProgramStore.getState().correctKey(program.id, question.songId, question.to)) announceLast(program.id)
+    focusRow()
   }
 
   return (
@@ -78,13 +104,53 @@ export function PlanNews({ program }: { program: Program }) {
       )}
       {noChart.length > 0 && (
         <Message text={t.noChords(noChart.map((s) => s.title))}>
-          <button type="button" aria-disabled={isRetrying} onClick={() => void retry()} className={MAIN}>
+          <button ref={retryRef} type="button" aria-disabled={isRetrying} onClick={() => void retry()} className={MAIN}>
             {isRetrying ? t.bringingChords : t.retry}
           </button>
           <button
             type="button"
             onClick={() => {
               dismissFailed(program.id)
+              focusRow()
+            }}
+            className={QUIET}
+          >
+            {t.close}
+          </button>
+        </Message>
+      )}
+      {question && (
+        <Message text={t.wrongKey(question.title, question.from, question.to)}>
+          <button type="button" onClick={correct} className={MAIN}>
+            {t.correctKey(question.to)}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              keepKey(program.id, question.songId)
+              focusRow()
+            }}
+            className={QUIET}
+          >
+            {t.keepKey}
+          </button>
+        </Message>
+      )}
+      {notes && (
+        <Message
+          text={[
+            notes.keys.length && t.otherKeys(notes.keys),
+            notes.arrangements.length && t.otherArrangement(notes.arrangements),
+            notes.leftOut.length && t.leftOut(notes.leftOut),
+            notes.assumed.length && t.assumedKeys(notes.assumed),
+          ]
+            .filter(Boolean)
+            .join(' ')}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              dismissNotes(program.id)
               focusRow()
             }}
             className={QUIET}

@@ -75,7 +75,8 @@ interface PcoState {
   error: string | null
 
   setCredentials: (appId: string, appSecret: string) => void
-  clearCredentials: () => void
+  /** The server's own keys are used again; what was brought stays */
+  dropKeys: () => void
   setServerStatus: (connected: boolean, orgName?: string | null) => void
 
   setPlansData: (serviceTypes: PcoServiceType[], plans: PcoPlan[]) => void
@@ -109,17 +110,7 @@ export const usePcoStore = create<PcoState>()(
       error: null,
 
       setCredentials: (appId, appSecret) => set({ appId, appSecret, error: null }),
-      clearCredentials: () =>
-        set({
-          appId: null,
-          appSecret: null,
-          plans: [],
-          serviceTypes: [],
-          currentPlanId: null,
-          currentPlanItems: [],
-          currentPlanTeams: [],
-          currentPlanNotes: [],
-        }),
+      dropKeys: () => set({ appId: null, appSecret: null, error: null }),
       setServerStatus: (serverConnected, orgName = null) =>
         set({ serverConnected, orgName }),
 

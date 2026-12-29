@@ -188,7 +188,7 @@ test('what is not wanted stays out, and nothing new is said to be so', async ({ 
     await openPicker(page)
     await picker(page).getByRole('button', { name: /^Botez/ }).click()
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Botez')
-    if (round === 'second') await expect(page.getByText('planul nu are nimic nou')).toBeVisible()
+    if (round === 'second') await expect(page.getByText('Planul nu are piese sau momente noi.')).toBeVisible()
     if (round === 'third') break
     if (round === 'second') {
       await page.getByRole('button', { name: 'Opțiuni pentru Predică' }).click()

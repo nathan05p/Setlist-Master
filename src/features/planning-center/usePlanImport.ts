@@ -25,6 +25,8 @@ export function usePlanImport() {
   const [status, setStatus] = useState<Status>('loading')
   const [plans, setPlans] = useState<ListedPlan[]>([])
   const [error, setError] = useState<string | null>(null)
+  /** The keys saved here were refused, and the server has its own */
+  const [hasServerKeys, setHasServerKeys] = useState(false)
   /** The plan being brought; it stays so until the page of its program is shown */
   const [opening, setOpening] = useState<string | null>(null)
   // Whatever was started before the last stop no longer counts
@@ -35,6 +37,7 @@ export function usePlanImport() {
     run.current += 1
     isOpening.current = false
     setOpening(null)
+    setError(null)
   }, [])
   useEffect(() => stop, [stop])
 
@@ -50,7 +53,10 @@ export function usePlanImport() {
     try {
       const answer = await checkPcoStatus()
       if (answer.source === 'disabled') return settle('disabled')
-      if (!answer.configured) return settle('connect', answer.error ?? null)
+      if (!answer.configured) {
+        if (id === run.current) setHasServerKeys(!!answer.hasServerKeys)
+        return settle('connect', answer.error ?? null)
+      }
       const found = await fetchPcoPlans()
       if (id === run.current) setPlans(found.plans.map(planInfo))
       settle('ready')
@@ -70,9 +76,10 @@ export function usePlanImport() {
       try {
         const brought = await bringPlan(plan, () => id !== run.current)
         if (!brought) return null
-        const { programId, isNew, newCount, filled } = brought
+        const { programId, isNew, newCount, filled, failedCount } = brought
         if (filled.length) showToast(t.chordsBrought(filled.map((s) => s.title)))
-        else if (!isNew && !newCount) showToast(t.nothingNew)
+        // What could not be asked for is named on the page of the program
+        else if (!isNew && !newCount && !failedCount) showToast(t.nothingNew)
         router.push(programHref(programId, 'fir'))
         return { programId, newCount }
       } catch (e) {
@@ -87,5 +94,5 @@ export function usePlanImport() {
     [router]
   )
 
-  return { status, plans, error, opening, load, open, stop }
+  return { status, plans, error, hasServerKeys, opening, load, open, stop }
 }

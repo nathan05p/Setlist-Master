@@ -1,4 +1,4 @@
-import { chartOfItem, withChart } from '@/domain/importPlan'
+import { chartFor, chartOfItem, withChart } from '@/domain/importPlan'
 import { fetchPcoSongLyrics } from '@/lib/pcoApi'
 import { useLibraryStore } from '@/store/useLibraryStore'
 
@@ -14,8 +14,7 @@ export async function fetchMissingChart(songId: string, pcoSongId: string): Prom
     // Something may have been written while the answer was on its way
     const song = songById(songId)
     if (song) {
-      const own = arrangements?.find((a) => a.id === song.pco?.arrangementId)
-      const from = own && chartOfItem(own) ? own : best
+      const from = chartFor({ arrangements, best }, song.pco?.arrangementId)
       const filled = from ? withChart(song, chartOfItem(from), from.chordChartKey) : song
       if (filled !== song) {
         useLibraryStore.getState().updateSong(songId, { chart: filled.chart, original_key: filled.original_key })

@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
 import { songOfPlanItem } from '@/data/songRows'
+import { chartFor } from '@/domain/importPlan'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useClickStore } from '@/store/useClickStore'
 import { useProfileStore } from '@/store/useProfileStore'
@@ -75,7 +76,7 @@ export function PlanningCenterDashboard({
     serverConnected,
     orgName,
     setCredentials,
-    clearCredentials,
+    dropKeys,
     setServerStatus,
     plans,
     setPlansData,
@@ -92,6 +93,7 @@ export function PlanningCenterDashboard({
   } = usePcoStore()
 
   const planImport = usePlanImport()
+  const { stop: stopImport } = planImport
   const { setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
     useWorkspaceStore()
   const { updateConfig, setNumerator } = useClickStore()
@@ -113,10 +115,14 @@ export function PlanningCenterDashboard({
   const [isChordUploadOpen, setIsChordUploadOpen] = useState(false)
   const [uploadTargetItem, setUploadTargetItem] = useState<PcoItem | null>(null)
 
-  const [access, setAccess] = useState<'checking' | 'open' | 'disabled' | 'failed'>('checking')
+  /** 'connect' = the server has no keys, or Planning Center refused them */
+  const [access, setAccess] = useState<'checking' | 'open' | 'connect' | 'disabled' | 'failed'>('checking')
+  /** The keys saved here were refused, and the server has its own */
+  const [hasServerKeys, setHasServerKeys] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // Until the server answers, whoever was connected before sees what was brought last time
   const isConnected =
-    access !== 'disabled' && (serverConnected || !!(appId && appSecret)) && !showCustomForm
+    !showCustomForm && (access === 'open' || (access === 'checking' && (serverConnected || !!(appId && appSecret))))
   const currentPlan = useMemo(
     () => plans.find((p) => p.id === currentPlanId) || null,
     [plans, currentPlanId]
@@ -144,12 +150,12 @@ export function PlanningCenterDashboard({
           setAccess('disabled')
           return
         }
-        setAccess('open')
+        setHasServerKeys(!!status.hasServerKeys)
+        setAccess(status.configured ? 'open' : 'connect')
         if (status.configured) {
           setServerStatus(status.source === 'server', status.orgName || null)
-          if (plans.length === 0) {
-            await loadPlans()
-          }
+          // The saved ones may have been moved or renamed since
+          await loadPlans()
         } else {
           setServerStatus(false, null)
           if (status.error) setError(status.error)
@@ -171,6 +177,8 @@ export function PlanningCenterDashboard({
 
   // Load details whenever the selected plan changes
   useEffect(() => {
+    // What was said about the plan chosen before
+    stopImport()
     if (!open || !isConnected || !currentPlan) return
     loadPlanDetails(currentPlan.serviceTypeId, currentPlan.id)
     setAiAnalysis(null)
@@ -191,7 +199,7 @@ export function PlanningCenterDashboard({
           setCatalogTotal(res.totalCount)
         }
       } catch (err: any) {
-        if (!cancelled) setError(err?.message || 'Eroare la încărcarea catalogului PCO.')
+        if (!cancelled) setError(messageOf(err))
       } finally {
         if (!cancelled) setIsLoadingCatalog(false)
       }
@@ -210,11 +218,11 @@ export function PlanningCenterDashboard({
 
     if (!extractedLyrics && item.songId) {
       try {
-        const res = await fetchPcoSongLyrics(item.songId)
-        extractedLyrics = res.best?.chordChart || res.best?.lyrics || ''
-        if (res.best?.chordChartKey) chartKey = res.best.chordChartKey
-        if (res.best?.bpm) resolvedBpm = res.best.bpm
-        if (res.best?.meter) resolvedMeter = res.best.meter
+        const from = chartFor(await fetchPcoSongLyrics(item.songId), item.arrangementId)
+        extractedLyrics = from?.chordChart || from?.lyrics || ''
+        if (from?.chordChartKey) chartKey = from.chordChartKey
+        if (from?.bpm) resolvedBpm = from.bpm
+        if (from?.meter) resolvedMeter = from.meter
       } catch {
         // fallback to empty
       }
@@ -277,13 +285,15 @@ export function PlanningCenterDashboard({
       const data = await fetchPcoPlans()
       setPlansData(data.serviceTypes, data.plans)
       if (data.plans.length > 0) {
-        const alreadyValid = data.plans.some((p) => p.id === currentPlanId)
+        // Another one may have been chosen while the list was on its way
+        const chosen = usePcoStore.getState().currentPlanId
+        const alreadyValid = data.plans.some((p) => p.id === chosen)
         if (!alreadyValid) {
           setCurrentPlan(data.plans[0].id)
         }
       }
     } catch (err: any) {
-      setError(err?.message || 'Eroare la încărcarea planurilor din Planning Center.')
+      setError(messageOf(err))
     } finally {
       setLoading(false)
     }
@@ -296,7 +306,7 @@ export function PlanningCenterDashboard({
       const data = await fetchPlanDetails(serviceTypeId, planId)
       setCurrentPlanData(data.items, data.teams, data.planNotes)
     } catch (err: any) {
-      setError(err?.message || 'Eroare la încărcarea detaliilor planului.')
+      setError(messageOf(err))
     } finally {
       setLoading(false)
     }
@@ -306,13 +316,16 @@ export function PlanningCenterDashboard({
     if (!tempId.trim() || !tempSecret.trim()) return
     setCredentials(tempId.trim(), tempSecret.trim())
     setShowCustomForm(false)
+    // Also for the same keys once more
+    setAttempt((n) => n + 1)
   }
 
-  const handleDisconnectCustom = () => {
-    clearCredentials()
+  const handleServerKeys = () => {
+    dropKeys()
     setTempId('')
     setTempSecret('')
-    setShowCustomForm(true)
+    setShowCustomForm(false)
+    setAttempt((n) => n + 1)
   }
 
   const close = () => {
@@ -486,17 +499,14 @@ export function PlanningCenterDashboard({
         </div>
 
         {/* ==================== AUTH FORM (if not connected or switching account) ==================== */}
-        {!isConnected && access !== 'open' ? (
+        {access === 'failed' || access === 'disabled' || (access === 'checking' && !isConnected && !showCustomForm) ? (
           <div role="status" className="flex flex-1 flex-col items-center justify-center bg-[#181714] p-6">
             <p className="max-w-[44ch] text-center text-[16px] leading-relaxed text-[#F1EFEA]">
-              {access === 'failed' ? error : t[access]}
+              {access === 'failed' ? error || t.checking : t[access]}
             </p>
             {access === 'failed' && (
               <Button
-                onClick={() => {
-                  setAccess('checking')
-                  setAttempt((n) => n + 1)
-                }}
+                onClick={() => setAttempt((n) => n + 1)}
                 className="mt-5 h-11 rounded-xl bg-[#354659] px-5 text-[14px] font-bold text-white hover:bg-[#40556D]"
               >
                 {t.retry}
@@ -547,16 +557,13 @@ export function PlanningCenterDashboard({
                 )}
 
                 <div className="flex gap-2 pt-1">
-                  {serverConnected && (
+                  {(serverConnected || hasServerKeys) && (
                     <Button
-                      onClick={() => {
-                        handleDisconnectCustom()
-                        setShowCustomForm(false)
-                      }}
+                      onClick={handleServerKeys}
                       variant="ghost"
-                      className="flex-1 h-10 rounded-xl bg-[#2B2924] text-[#E6E3DC] hover:bg-[#38352F] text-xs font-bold"
+                      className="flex-1 h-11 rounded-xl bg-[#2B2924] text-[#E6E3DC] hover:bg-[#38352F] text-xs font-bold"
                     >
-                      Folosește Cheia Serverului
+                      {t.serverKeys}
                     </Button>
                   )}
                   <Button
@@ -738,8 +745,10 @@ export function PlanningCenterDashboard({
                   <Button
                     size="sm"
                     onClick={() => void handleImport()}
-                    disabled={!currentPlan || !!planImport.opening}
-                    className="h-8 px-3.5 rounded-xl bg-[#354659] hover:bg-[#40556D] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                    disabled={!currentPlan}
+                    // Not `disabled`, which would lose the focus; a second press does nothing anyway
+                    aria-disabled={!!planImport.opening}
+                    className="h-11 px-3.5 rounded-xl bg-[#354659] hover:bg-[#40556D] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5 text-[#D9CCA8]" />
                     {planImport.opening ? t.opening : t.bring}

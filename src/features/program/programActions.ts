@@ -1,16 +1,15 @@
 import { isToastShown, dismissToast, showToast } from '@/components/ui/feedback'
-import { useProgramStore, type RowChange } from '@/data/useProgramStore'
+import { useProgramStore, type ProgramChange } from '@/data/useProgramStore'
 import type { ProgramItem } from '@/domain/model'
+import { planningCenterTexts } from '@/features/planning-center/texts'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { threadTexts as t } from './texts'
 
 const store = () => useProgramStore.getState()
 
-const titleOf = (item: ProgramItem) =>
-  item.kind === 'moment'
-    ? item.title
-    : (useLibraryStore.getState().songs.find((s) => s.id === item.songId)?.title ?? '')
+const songTitle = (songId: string) => useLibraryStore.getState().songs.find((s) => s.id === songId)?.title ?? ''
+const titleOf = (item: ProgramItem) => (item.kind === 'moment' ? item.title : songTitle(item.songId))
 
 /** Taking a row out leaves its drawings where they are, as on the board */
 const isDrawn = (programId: string, item: ProgramItem) =>
@@ -24,23 +23,34 @@ const isDrawn = (programId: string, item: ProgramItem) =>
     )
 
 /** The pressed button goes away with its message. On the board there is no such row. */
-const focusRow = (itemId: string) =>
-  requestAnimationFrame(() =>
-    document.querySelector<HTMLElement>(`[data-row="${CSS.escape(itemId)}"] [data-open-row]`)?.focus()
-  )
+const focusRow = (itemId?: string) =>
+  requestAnimationFrame(() => {
+    const row = itemId ? `[data-row="${CSS.escape(itemId)}"]` : '[data-row]'
+    document.querySelector<HTMLElement>(`${row} [data-open-row]`)?.focus()
+  })
+
+function textOf(programId: string, change: ProgramChange): string {
+  if (change.kind === 'add') return planningCenterTexts.added(change.rows.map((r) => titleOf(r.item)))
+  if (change.kind === 'key') return planningCenterTexts.keyCorrected(songTitle(change.songId), change.to)
+  const title = titleOf(change.item)
+  return change.kind === 'remove'
+    ? t.takenOut(title, isDrawn(programId, change.item))
+    : t.moved(title, change.to > change.from)
+}
+
+function textOfUndo(change: ProgramChange): string {
+  if (change.kind === 'add') return planningCenterTexts.addedBack(change.rows.map((r) => titleOf(r.item)))
+  if (change.kind === 'key') return planningCenterTexts.keyPutBack(songTitle(change.songId), change.from)
+  return t.putBack(titleOf(change.item))
+}
 
 /** Says what was done, with a way back for as long as there is one. */
-function announce(programId: string, change: RowChange) {
-  const title = titleOf(change.item)
-  const text =
-    change.kind === 'remove'
-      ? t.takenOut(title, isDrawn(programId, change.item))
-      : t.moved(title, change.to > change.from)
-  const toast = showToast(text, {
+function announce(programId: string, change: ProgramChange) {
+  const toast = showToast(textOf(programId, change), {
     action: {
       label: t.undo,
       onClick: () => {
-        if (store().undo(programId, change.id)) focusRow(change.item.id)
+        if (store().undo(programId, change.id)) focusRow('item' in change ? change.item.id : undefined)
         else showToast(t.cannotUndo, { tone: 'error' })
       },
     },
@@ -52,6 +62,12 @@ function announce(programId: string, change: RowChange) {
     if (isToastShown(toast)) dismissToast()
   }
   const stop = [useProgramStore.subscribe(check), useLibraryStore.subscribe(check)]
+}
+
+/** Says what was just done to the program elsewhere than in this file */
+export function announceLast(programId: string) {
+  const change = store().lastChange(programId)
+  if (change) announce(programId, change)
 }
 
 export function removeRow(programId: string, itemId: string) {
@@ -71,7 +87,7 @@ export function moveRow(programId: string, itemId: string, toItemId: string) {
 export function undoLast(programId: string) {
   for (let change; (change = store().lastChange(programId)); ) {
     if (store().undo(programId)) {
-      showToast(t.putBack(titleOf(change.item)))
+      showToast(textOfUndo(change))
       return
     }
   }

@@ -24,7 +24,7 @@ interface PlanPickerProps {
 
 /** The plans in Planning Center; choosing one leads to its program. */
 export function PlanPicker({ open, onOpenChange }: PlanPickerProps) {
-  const { status, plans, error, opening, load, open: openPlan, stop } = usePlanImport()
+  const { status, plans, error, hasServerKeys, opening, load, open: openPlan, stop } = usePlanImport()
   const titleRef = useRef<HTMLHeadingElement>(null)
 
   useEffect(() => {
@@ -82,6 +82,18 @@ export function PlanPicker({ open, onOpenChange }: PlanPickerProps) {
 
         {status === 'loading' && <Skeleton />}
         {status === 'connect' && <ConnectForm onConnect={again} />}
+        {status === 'connect' && hasServerKeys && (
+          <button
+            type="button"
+            onClick={() => {
+              usePcoStore.getState().dropKeys()
+              again()
+            }}
+            className={cn(QUIET_BUTTON, 'self-start')}
+          >
+            {t.serverKeys}
+          </button>
+        )}
         {(status === 'failed' || (status === 'connect' && error)) && (
           <button type="button" onClick={again} className={cn(QUIET_BUTTON, 'self-start')}>
             {t.retry}
