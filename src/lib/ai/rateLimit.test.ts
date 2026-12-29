@@ -23,6 +23,20 @@ it('counts each address by itself, and those without one together', async () => 
   ])
 })
 
+it.each([
+  ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2::/64'],
+  ['2001:0DB8:0001:0002::9', '2001:db8:1:2::/64'],
+  ['2001:db8::1', '2001:db8:0:0::/64'],
+  ['::1', '0:0:0:0::/64'],
+  ['2001:db8:1:2:3::', '2001:db8:1:2::/64'],
+  ['::ffff:1.2.3.4', '1.2.3.4'],
+  ['::ffff:102:304', '1.2.3.4'],
+])('counts the IPv6 address %s with its whole network', async (ip, key) => {
+  const l = limiter(true)
+  await checkAiLimit(l, ip, true)
+  expect(l.limit).toHaveBeenCalledWith({ key })
+})
+
 it('refuses when the limiter itself fails', async () => {
   const broken = { limit: async () => Promise.reject(new Error('x')) }
   expect(await checkAiLimit(broken, '1.2.3.4', true)).toBe('unavailable')

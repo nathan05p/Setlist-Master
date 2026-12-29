@@ -173,12 +173,32 @@ function findLimiter(): RateLimiter {
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status })
 const TOO_LONG = 'Mesajul este prea lung pentru asistent. Trimite-l pe bucăți.'
 
+/** The body as text; null as soon as it has more bytes than that. The announced length can be missing. */
+async function readUpTo(req: NextRequest, limit: number): Promise<string | null> {
+  const reader = req.body?.getReader()
+  if (!reader) return ''
+  const decoder = new TextDecoder()
+  let text = ''
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) return text + decoder.decode()
+    size += value.byteLength
+    if (size > limit) {
+      await reader.cancel()
+      return null
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
 export async function POST(req: NextRequest) {
-  const isProduction = process.env.NODE_ENV === 'production'
+  // Anything not known to be development counts as published, as in /api/pco
+  const isPublished = process.env.NODE_ENV !== 'development'
   const limit = await checkAiLimit(
-    isProduction ? findLimiter() : undefined,
+    isPublished ? findLimiter() : undefined,
     req.headers.get('cf-connecting-ip'),
-    isProduction
+    isPublished
   )
   if (limit === 'limited') return refuse('Prea multe cereri. Încearcă din nou peste un minut.', 429)
   if (limit === 'unavailable') return refuse('Asistentul AI nu este disponibil acum.', 503)
@@ -186,8 +206,8 @@ export async function POST(req: NextRequest) {
   if (Number(req.headers.get('content-length')) > MAX_AI_BODY) return refuse(TOO_LONG, 413)
   let body: unknown
   try {
-    const text = await req.text()
-    if (text.length > MAX_AI_BODY) return refuse(TOO_LONG, 413)
+    const text = await readUpTo(req, MAX_AI_BODY)
+    if (text === null) return refuse(TOO_LONG, 413)
     body = JSON.parse(text)
   } catch {
     body = null
@@ -354,6 +374,8 @@ export async function POST(req: NextRequest) {
 
     return refuse(lastError, lastStatus)
   } catch {
+    // Not the error itself: it may quote what the service wrote
+    console.error('[AI] Eroare neașteptată')
     return refuse('Asistentul AI nu a putut răspunde. Încearcă din nou.', 500)
   }
 }

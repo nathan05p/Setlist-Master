@@ -60,6 +60,52 @@ describe('in production', () => {
   })
 })
 
+it('is limited wherever it is not known to be development', async () => {
+  vi.stubEnv('NODE_ENV', '')
+  context.mockImplementationOnce(() => ({ env: {} }))
+  expect((await POST(ask(question()))).status).toBe(503)
+})
+
+it('stops reading a body without an announced length at the limit, counted in bytes', async () => {
+  let read = 0
+  const cancel = vi.fn()
+  // Two bytes for each letter, so that half as many letters are already too many
+  const piece = new TextEncoder().encode('ă'.repeat(500_000))
+  const body = new ReadableStream({
+    pull(controller) {
+      read += piece.length
+      controller.enqueue(piece)
+    },
+    cancel,
+  })
+  const request = new NextRequest('http://localhost/api/ai', { method: 'POST', body, duplex: 'half' } as never)
+  expect((await POST(request)).status).toBe(413)
+  expect(read).toBeLessThan(MAX_AI_BODY + 3 * piece.length)
+  expect(cancel).toHaveBeenCalled()
+  expect(fetch).not.toHaveBeenCalled()
+})
+
+it('reads letters that are split between two pieces', async () => {
+  const bytes = new TextEncoder().encode(JSON.stringify(question('Înălțat')))
+  const body = new ReadableStream({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(new Uint8Array([byte]))
+      controller.close()
+    },
+  })
+  const request = new NextRequest('http://localhost/api/ai', { method: 'POST', body, duplex: 'half' } as never)
+  expect((await POST(request)).status).toBe(200)
+  expect(sent().messages[1].content).toBe('Înălțat')
+})
+
+it('says nothing about the error when something unexpected fails', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => { throw new Error('corp-secret') } })))
+  const res = await POST(ask(question()))
+  expect(res.status).toBe(500)
+  expect(console.error).toHaveBeenCalledWith('[AI] Eroare neașteptată')
+  expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('corp-secret')
+})
+
 it('needs no limiter in development', async () => {
   vi.stubEnv('NODE_ENV', 'development')
   expect((await POST(ask(question()))).status).toBe(200)
