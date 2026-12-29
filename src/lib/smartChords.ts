@@ -155,7 +155,7 @@ export function getKeyPalette(keyInput: string): KeyPalette {
 }
 
 /**
- * Parses a single ChordPro lyric line (`[Bm]Eu nu mă [E]tem de niciun [F#m]rău`)
+ * Parses a single ChordPro lyric line (`A[G]mazing grace, how [C]sweet the [G]sound`)
  * into clickable word tokens with attached chords.
  */
 function parseLyricLineToTokens(rawLine: string): ChordToken[] {

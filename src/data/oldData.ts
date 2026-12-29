@@ -23,7 +23,7 @@ const ORDER = 'ordinea pieselor'
 const BOARDS = 'tablele'
 
 /** Where saved values are read from: this browser, or a copy that is only being looked at */
-type Source = Pick<Storage, 'getItem'>
+export type Source = Pick<Storage, 'getItem'>
 
 /** The value a store saved under this key; null only when there is none */
 export function readSaved(key: string, what: string, from: Source = localStorage): SavedValue | null {
@@ -132,15 +132,15 @@ export function readOldData(from?: Source): OldData {
 }
 
 /** The chords and cues the user added to the chord panel, which the old library key also held */
-export function readCustomDraggables(): Raw {
-  const saved = readSaved(OLD_LIBRARY_KEY, SONGS)?.state.customDraggables
+export function readCustomDraggables(from?: Source): Raw {
+  const saved = readSaved(OLD_LIBRARY_KEY, SONGS, from)?.state.customDraggables
   return isRaw(saved) ? saved : {}
 }
 
 /** Where each board keeps its song list and how it looks, without the songs */
-export const readBoardWidgets = (): Record<string, Raw> =>
+export const readBoardWidgets = (from?: Source): Record<string, Raw> =>
   Object.fromEntries(
-    readWidgets().map(([id, widget]) => {
+    readWidgets(from).map(([id, widget]) => {
       const rest = { ...widget }
       delete rest.items
       return [id, rest]
@@ -152,14 +152,15 @@ export const readBoardWidgets = (): Record<string, Raw> =>
  * Null when there is nothing to change.
  */
 export function tieDrawingsToRows(
-  placements: Record<string, Record<string, string>>
+  placements: Record<string, Record<string, string>>,
+  from?: Source
 ): string | null {
-  const canvas = readCanvas()
+  const canvas = readCanvas(from)
   if (!canvas) return null
   const { saved, layers } = canvas
 
   const rowOf = new Map<unknown, string>()
-  for (const [boardId, board] of drawnBoards(layers, readLibrary())) {
+  for (const [boardId, board] of drawnBoards(layers, readLibrary(from))) {
     for (const song of board.songs) {
       const itemId = placements[boardId]?.[song.key]
       if (!itemId) continue

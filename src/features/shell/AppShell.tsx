@@ -6,7 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { AuthModal } from '@/components/auth/AuthModal'
 import { FeedbackHost, showToast } from '@/components/ui/feedback'
 import { StudioTransitionOverlay } from '@/components/ui-custom/StudioTransitionOverlay'
-import { downloadBackup } from '@/data/backup'
+import { downloadBackup, wasJustRestored } from '@/data/backup'
 import { bootData, watchOtherWindows, type BootResult } from '@/data/boot'
 import { subscribeToStorage } from '@/lib/safeStorage'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -64,7 +64,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isReady = boot?.status === 'ready'
   useEffect(() => {
-    if (isReady) return watchOtherWindows()
+    if (!isReady) return
+    if (wasJustRestored()) showToast(t.restored)
+    return watchOtherWindows()
   }, [isReady])
 
   useEffect(() => {

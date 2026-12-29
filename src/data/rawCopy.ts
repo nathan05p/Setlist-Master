@@ -1,12 +1,13 @@
 import { AUTH_STORAGE_KEY } from '@/lib/storageKeys'
 import { downloadBackup } from './backup'
 
-/** The account and the Planning Center keys do not belong in a file that may be passed on */
-const PRIVATE_KEYS = [AUTH_STORAGE_KEY, 'setlist-master-pco-storage']
+/** The account, the profile and the Planning Center keys do not belong in a file that may be passed on */
+const PRIVATE_KEYS = [AUTH_STORAGE_KEY, 'setlist-master-pco-storage', 'setlist-musician-profile-v2']
+const isPrivate = (key: string) => PRIVATE_KEYS.includes(key) || /auth|token|secret/i.test(key)
 
 export const rawCopyKeys = (): string[] =>
   Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter(
-    (key) => key.startsWith('setlist-') && !PRIVATE_KEYS.includes(key)
+    (key) => key.startsWith('setlist-') && !isPrivate(key)
   )
 
 /**

@@ -1,7 +1,6 @@
-import { migrateToPrograms } from '@/domain/migration'
-import { daysUntil, toLocalDate } from '@/domain/program'
+import { toLocalDate } from '@/domain/program'
 import { downloadBlob } from '@/lib/fileName'
-import { isRaw, pauseSaving, unsavedText, type Raw, type SavedValue } from '@/lib/safeStorage'
+import { isRaw, pauseSaving, unsavedText, type Raw } from '@/lib/safeStorage'
 import {
   BOARD_WIDGET_KEY,
   CANVAS_KEY,
@@ -14,11 +13,11 @@ import {
   PROGRAMS_KEY,
   RESTORED_KEY,
 } from '@/lib/storageKeys'
-import { isSavedCanvas } from '@/store/useCanvasStore'
-import { LEGACY_SAMPLES } from './legacySamples'
-import { readOldData, readSaved } from './oldData'
+import { ACCEPTS } from './backupChecks'
+import { migrationOf } from './migrateOldData'
+import { readSaved } from './oldData'
 import { announceRestore } from './restoreSignal'
-import { DATA_VERSION, isSavedPrograms, newId } from './useProgramStore'
+import { DATA_VERSION } from './useProgramStore'
 
 /**
  * Everything a copy holds. A key that is not here never enters the file and is never written from
@@ -48,9 +47,9 @@ const REFUSED = {
   damaged: 'Copia este deteriorată: unele date din ea lipsesc sau nu pot fi citite. Alege altă copie.',
 }
 const NO_ROOM =
-  'Datele din copie nu au încăput: spațiul browserului este plin sau blocat. Datele de dinainte au rămas la loc.'
+  'Datele din copie nu încap: spațiul browserului este plin sau blocat. Datele de dinainte au rămas la loc. Păstrează fișierul și restaurează-l în alt browser sau aici, după ce faci loc.'
 const NOT_PUT_BACK =
-  'Datele din copie nu au încăput, iar o parte din cele de dinainte nu au putut fi puse la loc. Șterge datele altor site-uri din browser și restaurează din nou copia.'
+  'Datele din copie nu au încăput, iar o parte din cele de dinainte nu au putut fi puse la loc. Păstrează fișierul și restaurează-l în alt browser sau din nou aici, după ce faci loc.'
 
 /**
  * The values go in as they are written in the browser, so also those that cannot be read. What
@@ -74,82 +73,66 @@ export function downloadBackup(keys?: string[]): void {
   downloadBlob(blob, fileName)
 }
 
-const isText = (v: unknown) => typeof v === 'string'
-const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
-const isMissing = (v: unknown) => v === null || v === undefined
-const listOf = (v: unknown, accepts: (entry: Raw) => boolean) =>
-  Array.isArray(v) && v.every((entry) => isRaw(entry) && accepts(entry))
+/** Holds no program and no song, so one that is damaged is left out instead of refusing the copy */
+const SPARE = { [BOARD_WIDGET_KEY]: 'lists', [PREFS_KEY]: 'prefs', [CLICK_KEY]: 'click' } as const
+export type LeftOut = (typeof SPARE)[keyof typeof SPARE]
 
-const isRow = (row: Raw) =>
-  isText(row.id) &&
-  isText(row.note) &&
-  isText(row.transitionAfter) &&
-  (row.kind === 'song'
-    ? isText(row.songId) && isNumber(row.transpose) && (isMissing(row.bpm) || isNumber(row.bpm))
-    : row.kind === 'moment' && isText(row.title) && (isMissing(row.durationSec) || isNumber(row.durationSec)))
+type Texts = Record<string, string>
 
-const isProgram = (p: Raw) =>
-  [p.id, p.title, p.details, p.createdAt, p.updatedAt].every(isText) &&
-  (p.date === null || (isText(p.date) && isNumber(daysUntil(p.date as string, '2027-01-01')))) &&
-  listOf(p.items, isRow)
-
-const isSong = (s: Raw) =>
-  [s.id, s.title, s.original_key, s.chart].every(isText) && (isMissing(s.tempo) || isNumber(s.tempo))
-
-const isClick = (config: unknown) => isRaw(config) && isNumber(config.bpm) && Array.isArray(config.accents)
-
-const HUB_LISTS = ['documents', 'audioAssets', 'scores', 'contacts', 'threads']
-
-/** What each screen needs to find in its data; the old keys are tried on the migration itself */
-const ACCEPTS: Record<string, (value: SavedValue) => boolean> = {
-  [PROGRAMS_KEY]: (value) => isSavedPrograms(value) && listOf(value.state.programs, isProgram),
-  [LIBRARY_KEY]: ({ state }) => listOf(state.songs, isSong),
-  [BOARD_WIDGET_KEY]: ({ state }) => isRaw(state.byBoard) && Object.values(state.byBoard).every(isRaw),
-  [PREFS_KEY]: () => true,
-  [CANVAS_KEY]: isSavedCanvas,
-  [HUB_KEY]: ({ state }) => HUB_LISTS.every((name) => state[name] === undefined || listOf(state[name], () => true)),
-  [CLICK_KEY]: ({ state }) => isClick(state.config) && listOf(state.presets, (p) => isClick(p.config)),
-}
-
-interface Counts {
+interface Contents {
+  /** All that will be written; from an old copy also the programs made of it */
+  data: Texts
   programs: number
   songs: number
+  /** The damaged parts that stay as they are on this device */
+  leftOut: LeftOut[]
 }
 
-/** What the app would show from this data; null when it could not start from it */
-function countsIn(data: Record<string, string>): Counts | null {
-  const from = { getItem: (key: string) => data[key] ?? null }
-  try {
-    const states: Record<string, Raw | undefined> = {}
-    for (const [key, accepts] of Object.entries(ACCEPTS)) {
-      const value = readSaved(key, key, from)
-      if (!value) continue
+/** What the app will find after a restore; null when it could not start from it */
+function contentsOf(copy: Texts): Contents | null {
+  const sourceOf = (texts: Texts) => ({ getItem: (key: string) => texts[key] ?? null })
+  const read = (key: string, texts: Texts) => {
+    try {
+      const value = readSaved(key, key, sourceOf(texts))
       // `persist` drops another version without a word
-      if (key !== CANVAS_KEY && value.version !== DATA_VERSION) return null
-      if (!accepts(value)) return null
-      states[key] = value.state
+      const isKnown = !value || key === CANVAS_KEY || value.version === DATA_VERSION
+      return isKnown && (!value || ACCEPTS[key](value)) ? (value?.state ?? {}) : null
+    } catch {
+      return null
     }
-    const programs = states[PROGRAMS_KEY]?.programs as unknown[] | undefined
-    const songs = states[LIBRARY_KEY]?.songs as unknown[] | undefined
-    if (programs) return songs ? { programs: programs.length, songs: songs.length } : null
-
-    if (![OLD_LIBRARY_KEY, OLD_ORDER_KEY, CANVAS_KEY].some((key) => key in data)) return null
-    const made = migrateToPrograms(readOldData(from), { now: '', newId, samples: LEGACY_SAMPLES })
-    return { programs: made.programs.length, songs: made.songs.length }
+  }
+  try {
+    const isOld = [OLD_LIBRARY_KEY, OLD_ORDER_KEY, CANVAS_KEY].some((key) => key in copy)
+    if (!(PROGRAMS_KEY in copy) && !isOld) return null
+    // Migrated here and not at the next start, which might find that there is no room for it
+    const data = PROGRAMS_KEY in copy ? copy : { ...copy, ...Object.fromEntries(migrationOf(sourceOf(copy))) }
+    const states = Object.keys(ACCEPTS).map((key) => [key, read(key, data)] as const)
+    const damaged = states.filter(([, state]) => !state).map(([key]) => key)
+    if (damaged.some((key) => !(key in SPARE))) return null
+    const { [PROGRAMS_KEY]: programs, [LIBRARY_KEY]: library } = Object.fromEntries(states)
+    if (!Array.isArray(programs?.programs) || !Array.isArray(library?.songs)) return null
+    return {
+      data,
+      programs: programs.programs.length,
+      songs: library.songs.length,
+      leftOut: damaged.map((key) => SPARE[key as keyof typeof SPARE]),
+    }
   } catch {
     return null
   }
 }
 
 /** Only the known keys, and only as text, the way the browser keeps them; null when one is not */
-function knownIn(data: Raw): Record<string, string> | null {
-  const known = BACKUP_KEYS.filter((key) => data[key] !== undefined).map((key) => [key, data[key]])
-  return known.every(([, value]) => isText(value)) ? Object.fromEntries(known) : null
+function knownIn(data: Raw): Texts | null {
+  const known = BACKUP_KEYS.filter((key) => data[key] !== undefined).map((key) => [
+    key,
+    // Text that cannot be read, for a part that may be left out
+    typeof data[key] !== 'string' && key in SPARE ? '' : data[key],
+  ])
+  return known.every(([, value]) => typeof value === 'string') ? Object.fromEntries(known) : null
 }
 
-type Reading =
-  | ({ ok: true; data: Record<string, unknown> } & Counts)
-  | { ok: false; message: string }
+type Reading = ({ ok: true } & Contents) | { ok: false; message: string }
 
 /** Looks at the whole file and changes nothing */
 export function readBackup(text: string): Reading {
@@ -163,8 +146,8 @@ export function readBackup(text: string): Reading {
   if (!isRaw(file) || file.app !== APP) return refuse(REFUSED.foreign)
   if (typeof file.version === 'number' && file.version > FORMAT) return refuse(REFUSED.newer)
   const data = file.version === FORMAT && isRaw(file.data) ? knownIn(file.data) : null
-  const counts = data && countsIn(data)
-  return data && counts ? { ok: true, data, ...counts } : refuse(REFUSED.damaged)
+  const contents = data && contentsOf(data)
+  return contents ? { ok: true, ...contents } : refuse(REFUSED.damaged)
 }
 
 const put = (key: string, value: string | null) =>
@@ -175,18 +158,21 @@ const put = (key: string, value: string | null) =>
  * from this window or from others until they are loaded again, which the caller has to do here.
  */
 export function restoreBackup(copy: Record<string, unknown>): { ok: true } | { ok: false; message: string } {
-  const data = knownIn(copy)
-  if (!data || !countsIn(data)) return { ok: false, message: REFUSED.damaged }
+  const known = knownIn(copy)
+  const contents = known && contentsOf(known)
+  if (!contents) return { ok: false, message: REFUSED.damaged }
+  const { data, leftOut } = contents
+  const keys = BACKUP_KEYS.filter((key) => !leftOut.includes(SPARE[key as keyof typeof SPARE]))
 
   pauseSaving(true)
-  announceRestore()
+  const tellOthers = announceRestore()
   const done: string[] = []
   const before: Record<string, string | null> = {}
   try {
-    for (const key of BACKUP_KEYS) before[key] = localStorage.getItem(key)
+    for (const key of keys) before[key] = localStorage.getItem(key)
     const growth = (key: string) => (data[key]?.length ?? 0) - (before[key]?.length ?? 0)
     // What shrinks first, so that the room it leaves can be used
-    for (const key of [...BACKUP_KEYS].sort((a, b) => growth(a) - growth(b))) {
+    for (const key of [...keys].sort((a, b) => growth(a) - growth(b))) {
       put(key, data[key] ?? null)
       done.push(key)
     }
@@ -194,6 +180,7 @@ export function restoreBackup(copy: Record<string, unknown>): { ok: true } | { o
     console.error('Copia nu a putut fi restaurată', error)
     const isBack = putBack(done, before)
     pauseSaving(false)
+    tellOthers('undid')
     return { ok: false, message: isBack ? NO_ROOM : NOT_PUT_BACK }
   }
   try {
@@ -201,6 +188,7 @@ export function restoreBackup(copy: Record<string, unknown>): { ok: true } | { o
   } catch {
     // Only the message after loading again is lost
   }
+  tellOthers('ended')
   return { ok: true }
 }
 
