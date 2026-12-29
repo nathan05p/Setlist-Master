@@ -6,6 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { AuthModal } from '@/components/auth/AuthModal'
 import { FeedbackHost, showToast } from '@/components/ui/feedback'
 import { StudioTransitionOverlay } from '@/components/ui-custom/StudioTransitionOverlay'
+import { downloadBackup } from '@/data/backup'
 import { bootData, watchOtherWindows, type BootResult } from '@/data/boot'
 import { subscribeToStorage } from '@/lib/safeStorage'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -78,7 +79,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (status === autosaveStatus) return
       setAutosaveStatus(status)
       if (status === 'error') {
-        showToast(reason === 'refused' ? t.unreadable : t.full, { tone: 'error' })
+        showToast(reason === 'refused' ? t.unreadable : t.full, {
+          tone: 'error',
+          ...(reason === 'full' && { action: { label: t.download, onClick: () => downloadBackup() } }),
+        })
       }
     })
   }, [isSharedView])

@@ -20,6 +20,7 @@ import { AudioSection } from './AudioSection'
 import { DawSection } from './DawSection'
 import { DocumentsSection } from './DocumentsSection'
 import { ScoresSection } from './ScoresSection'
+import { SettingsSection } from './SettingsSection'
 import { moreTexts as t } from './texts'
 
 const SECTIONS: { id: MoreSection; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -77,14 +78,7 @@ export function MoreScreen() {
       {section === 'documente' && <DocumentsSection />}
       {section === 'audio' && <AudioSection />}
       {section === 'partituri' && <ScoresSection />}
-      {section === 'setari' && (
-        <>
-          <h1 className="mb-6 text-[28px] font-extrabold tracking-[-0.03em]">
-            {t.sections.setari.label}
-          </h1>
-          <AccountPanel />
-        </>
-      )}
+      {section === 'setari' && <SettingsSection />}
     </main>
   )
 }

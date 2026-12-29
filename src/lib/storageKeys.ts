@@ -7,8 +7,12 @@ export const LIBRARY_KEY = 'setlist-library-v3'
 export const BOARD_WIDGET_KEY = 'setlist-board-widget-v1'
 export const PREFS_KEY = 'setlist-prefs-v1'
 export const CANVAS_KEY = 'setlist-canvas-v3'
+export const HUB_KEY = 'setlist-hub-store-v1'
+export const CLICK_KEY = 'setlist-click-store-v1'
 /** In sessionStorage: each tab has its own unsaved work */
 export const STUDIO_DRAFTS_KEY = 'setlist-studio-drafts-v1'
+/** In sessionStorage: a copy was restored just before this page loaded */
+export const RESTORED_KEY = 'setlist-just-restored'
 
 /** Read once by the migration, then kept as they were */
 export const OLD_LIBRARY_KEY = 'setlist-library-storage-v2'

@@ -1,17 +1,16 @@
 import { AUTH_STORAGE_KEY } from '@/lib/storageKeys'
-import { downloadBlob, toFileName } from '@/lib/fileName'
+import { downloadBackup } from './backup'
 
 /** The account and the Planning Center keys do not belong in a file that may be passed on */
 const PRIVATE_KEYS = [AUTH_STORAGE_KEY, 'setlist-master-pco-storage']
 
-/** Saves everything this browser keeps, exactly as it is, so also what cannot be read */
-export function downloadRawCopy(name: string): void {
-  const copy: Record<string, string | null> = {}
-  for (const key of Object.keys(localStorage)) {
-    if (key.startsWith('setlist-') && !PRIVATE_KEYS.includes(key)) copy[key] = localStorage.getItem(key)
-  }
-  downloadBlob(
-    new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' }),
-    toFileName(name, 'json')
+export const rawCopyKeys = (): string[] =>
+  Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)!).filter(
+    (key) => key.startsWith('setlist-') && !PRIVATE_KEYS.includes(key)
   )
-}
+
+/**
+ * For data the app cannot open: everything of its own in this browser, also what a usual copy
+ * does not know. The file is a usual copy otherwise, so it can be restored if its data is good.
+ */
+export const downloadRawCopy = (): void => downloadBackup(rawCopyKeys())
