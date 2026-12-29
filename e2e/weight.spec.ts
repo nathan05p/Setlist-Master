@@ -21,7 +21,7 @@ function watch(page: Page) {
 
 // On the dev server nothing is downloaded ahead of time, so there these check less. For the whole
 // check: `npm run build`, `npx next start -p 3100`, then `npx playwright test weight`.
-test('Acasă and Fir bring neither the board nor the sound engine', async ({ page }) => {
+test('Acasă, Fir and its Live bring neither the board nor the sound engine', async ({ page }) => {
   const heavy = watch(page)
   await openAs(page, PROGRAMS, '/acasa')
   await expect(page.getByText('Duminică, 3 ianuarie').first()).toBeVisible()
@@ -30,6 +30,11 @@ test('Acasă and Fir bring neither the board nor the sound engine', async ({ pag
   await page.goto('/program?id=p1&view=fir')
   await page.getByRole('button', { name: 'Oceans', exact: true }).click()
   await expect(page.getByLabel('La piesă')).toBeVisible()
+  expect(await heavy()).toEqual([])
+
+  await page.goto('/program?id=p1&view=live')
+  await expect(page.getByTestId('live')).toBeVisible()
+  await page.keyboard.press('PageDown')
   expect(await heavy()).toEqual([])
 })
 

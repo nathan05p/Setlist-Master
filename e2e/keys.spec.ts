@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { OLD_USER, OLD_USER_FULL, openAs } from './support'
+import { OLD_USER, OLD_USER_FULL, goToBoardLive, openAs } from './support'
 
 const read = (page: Page, key: string) =>
   page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).state, key)
@@ -68,7 +68,7 @@ test('the same song in two keys reads each in its own, on the board and in Live'
   expect(await steps(page, 'sl1')).toEqual([0, 0])
 
   // Live opens at the chosen row
-  await page.goto('/program?id=b1&view=live')
+  await goToBoardLive(page, 'b1')
   await expect.poll(() => chords(page)).toEqual(['D', 'A', 'F', 'C'])
   await expect(page.getByText('2/2')).toBeVisible()
   if (info.project.name === 'telefon') return // The transposition buttons need a wider screen
@@ -179,7 +179,8 @@ test('a song without a key gets exactly the key chosen when it is added', async 
 
 test('Live asks for the key of a song that has none before moving it', async ({ page }, info) => {
   test.skip(info.project.name === 'telefon', 'The transposition buttons need a wider screen')
-  await openKeyless(page, '/program?id=b1&view=live')
+  await openKeyless(page, '/program?id=b1&view=tabla')
+  await goToBoardLive(page, 'b1')
   await page.getByRole('button', { name: 'Urcă cu un semiton' }).click()
   await expect(page.getByRole('dialog')).toContainText('În ce tonalitate este „Oceans”?')
   expect(await steps(page, 'b1')).toEqual([2, 0])
@@ -327,7 +328,7 @@ test('a song without a key keeps its flats and sharps on the board, in Live and 
   await page.getByRole('button', { name: 'Panoul de aranjare și straturi' }).click()
   await expect(page.getByRole('button', { name: /^Verse 1/ }).first()).toContainText(/Bb\s+A#/)
 
-  await page.goto('/program?id=b1&view=live')
+  await goToBoardLive(page, 'b1')
   await expect.poll(written).toEqual(wanted)
   await page.goto('/program?id=b1&view=tabla')
   if (info.project.name === 'telefon') await page.getByRole('button', { name: 'Mai multe unelte' }).click()

@@ -34,6 +34,13 @@ export async function openAs(page: Page, storage: Record<string, unknown>, path:
   await page.goto(path)
 }
 
+/** Live that follows the board: the one opened from Tablă */
+export async function goToBoardLive(page: Page, id: string) {
+  await page.goto(`/program?id=${id}&view=tabla`)
+  await page.getByRole('link', { name: 'Live' }).click()
+  await page.getByTestId('live-title').waitFor()
+}
+
 /** Real titles, invented lyrics. */
 const song = (id: string, title: string, key: string, tempo: number, lyrics: string) => ({
   id,

@@ -5,7 +5,9 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { SongPreviewDrawer } from '@/components/ui-custom/SongPreviewDrawer'
 import { WorkspaceHeader } from '@/components/ui-custom/WorkspaceHeader'
+import { heldPlace } from '@/data/livePlace'
 import { useProgramStore } from '@/data/useProgramStore'
+import { LiveView } from '@/features/live/LiveView'
 import { MissingMessage } from '@/features/shell/MissingMessage'
 import { HOME_HREF, programHref, type ProgramView } from '@/features/shell/routes'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
@@ -63,6 +65,10 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
   const [lastView] = useState(program.lastView)
   const view = asked ?? lastView
   const isLive = view === 'live'
+  // The view Live was opened from decides which Live it is and where it leads back. It stays so for as
+  // long as Live is open, also when the page is loaded again: only Live of the thread keeps a place.
+  const [behind, setBehind] = useState(() => (heldPlace(id) ? 'fir' : lastView))
+  if (view !== 'live' && view !== behind) setBehind(view)
   const [openRow, setOpenRow] = useState<string | null>(null)
 
   const isReady = useWorkspaceStore(
@@ -94,10 +100,9 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
       router.back()
     } else {
       // Started on Acasă, or loaded again since
-      const now = useProgramStore.getState().programs.find((p) => p.id === id)
-      router.replace(programHref(id, now?.lastView))
+      router.replace(programHref(id, behind))
     }
-  }, [id, router])
+  }, [id, router, behind])
 
   if (!isReady) return null
 
@@ -109,6 +114,7 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
       </div>
     )
   }
+  if (isLive && behind === 'fir') return <LiveView program={program} onExit={exitLive} />
   return (
     <div className="flex h-full flex-col overflow-hidden">
       {!isLive && <WorkspaceHeader />}

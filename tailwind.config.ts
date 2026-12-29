@@ -1,4 +1,5 @@
 import type { Config } from "tailwindcss";
+import plugin from "tailwindcss/plugin";
 
 /** Lets opacity modifiers such as bg-muted/50 or bg-current/10 work with these colors. */
 const withAlpha = (color: string) =>
@@ -88,6 +89,9 @@ const config: Config = {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addVariant }) => {
+    // A phone on its side: wide, but with little height
+    addVariant("short", "@media (max-height: 500px)");
+  })],
 };
 export default config;

@@ -12,12 +12,17 @@ interface ChartViewProps {
   format: DisplayFormat
   /** 'chords' shows only the chords of each section, 'full' also the words under them */
   mode: 'chords' | 'full'
-  scale?: number
 }
 
-const CHORD = 'whitespace-nowrap font-extrabold text-[#354659]'
+const CHORD = 'whitespace-nowrap font-extrabold text-[color:var(--chart-chord,#354659)]'
+const QUIET = 'text-[color:var(--chart-quiet,#5C5A54)]'
 
-export function ChartView({ chart, songKey, steps, format, mode, scale = 1 }: ChartViewProps) {
+/** The name beside what it names, or above it where there is no room for both at this size of the text */
+export const NAMED_ROW =
+  '[@container_(min-width:17em)]:grid [@container_(min-width:17em)]:grid-cols-[minmax(5.2em,0.22fr)_1fr] [@container_(min-width:17em)]:gap-x-[0.8em]'
+
+/** The place it stands in can give it another size and other colors, with the --chart-* variables. */
+export function ChartView({ chart, songKey, steps, format, mode }: ChartViewProps) {
   // Where nothing is moved or renamed, a chord reads the way the user wrote it
   const label = (chord: string) =>
     steps === 0 && format === 'letters' ? chord : chordLabel(chord, songKey, steps, format)
@@ -26,10 +31,10 @@ export function ChartView({ chart, songKey, steps, format, mode, scale = 1 }: Ch
   if (mode === 'chords') {
     const hasNames = sections.some((s) => s.name)
     return (
-      <dl style={{ fontSize: `${17 * scale}px` }} className="space-y-[0.7em]">
+      <dl className="space-y-[0.7em] text-[length:var(--chart-size,17px)] [container-type:inline-size]">
         {sections.map((section, i) => (
-          <div key={i} className={cn(hasNames && 'grid grid-cols-[minmax(5.2em,0.22fr)_1fr] gap-x-[0.8em]')}>
-            <dt className={cn('text-[0.88em] font-semibold leading-[1.7] text-[#5C5A54] [overflow-wrap:anywhere]', !hasNames && 'sr-only')}>
+          <div key={i} className={cn(hasNames && NAMED_ROW)}>
+            <dt className={cn(QUIET, 'text-[0.88em] font-semibold leading-[1.7] [overflow-wrap:anywhere]', !hasNames && 'sr-only')}>
               {section.name || t.start}
             </dt>
             <dd className="flex flex-wrap gap-x-[1.1em] leading-[1.5]">
@@ -38,7 +43,7 @@ export function ChartView({ chart, songKey, steps, format, mode, scale = 1 }: Ch
                   {label(chord)}
                 </span>
               ))}
-              {!section.chords.length && <span className="text-[0.88em] leading-[1.7] text-[#5C5A54]">{t.noChords}</span>}
+              {!section.chords.length && <span className={cn(QUIET, 'text-[0.88em] leading-[1.7]')}>{t.noChords}</span>}
             </dd>
           </div>
         ))}
@@ -47,7 +52,7 @@ export function ChartView({ chart, songKey, steps, format, mode, scale = 1 }: Ch
   }
 
   return (
-    <div style={{ fontSize: `${17 * scale}px` }} className="space-y-[1.6em]">
+    <div className="space-y-[1.6em] text-[length:var(--chart-size,17px)]">
       {sections.map((section, i) => (
         <section key={i}>
           {section.name && <h3 className="mb-[0.35em] text-[0.94em] font-extrabold">{section.name}</h3>}
@@ -71,7 +76,7 @@ function Line({ line, label }: { line: ChartChunk[]; label: (chord: string) => s
         {words.flat().map((chunk, i) => (
           <span key={i} className="whitespace-nowrap">
             {chunk.chord && <span className={CHORD}>{label(chunk.chord)}</span>}
-            {chunk.text && <span className={cn('text-[#5C5A54]', chunk.chord && 'ml-[0.5em]')}>{chunk.text}</span>}
+            {chunk.text && <span className={cn(QUIET, chunk.chord && 'ml-[0.5em]')}>{chunk.text}</span>}
           </span>
         ))}
       </p>

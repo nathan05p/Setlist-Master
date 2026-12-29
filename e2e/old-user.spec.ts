@@ -1,7 +1,7 @@
 import { readFile } from 'fs/promises'
 import { deflateRawSync } from 'zlib'
 import { expect, test, type Page } from '@playwright/test'
-import { OLD_USER_FULL, openAs } from './support'
+import { OLD_USER_FULL, goToBoardLive, openAs } from './support'
 
 /** The texts drawn on the board, left to right and then down. */
 const drawnTexts = (page: Page, kind: 'chords' | 'all' = 'all') =>
@@ -22,7 +22,7 @@ const drawnTexts = (page: Page, kind: 'chords' | 'all' = 'all') =>
 test('an existing user finds the same order and the same chords', async ({ page }) => {
   await openAs(page, OLD_USER_FULL, '/acasa')
   await expect(page.getByRole('link', { name: 'Duminică, 3 aug' })).toBeVisible()
-  await page.goto('/program?id=sl1&view=live')
+  await goToBoardLive(page, 'sl1')
   const seen: string[] = []
   for (let i = 0; i < 3; i++) {
     seen.push(await page.getByTestId('live-title').innerText())
@@ -45,7 +45,9 @@ test('an existing user finds the same order and the same chords', async ({ page 
 test('the same title with other chords keeps them, and a transposed song stays transposed', async ({
   page,
 }) => {
-  await openAs(page, OLD_USER_FULL, '/program?id=b1&view=live')
+  await openAs(page, OLD_USER_FULL, '/acasa')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await goToBoardLive(page, 'b1')
   await expect(page.getByTestId('live-title')).toHaveText('Oceans')
   await expect.poll(() => drawnTexts(page, 'chords')).toEqual(['Em', 'C', 'B', 'F#/A#'])
   await page.goto('/piese')
@@ -65,7 +67,9 @@ test('the same title with other chords keeps them, and a transposed song stays t
 })
 
 test('a setlist that never had a board keeps its songs and chords in Live', async ({ page }) => {
-  await openAs(page, OLD_USER_FULL, '/program?id=sl2&view=live')
+  await openAs(page, OLD_USER_FULL, '/acasa')
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+  await goToBoardLive(page, 'sl2')
   await expect(page.getByTestId('live-title')).toHaveText('Cât de Mare Ești')
   await expect.poll(() => drawnTexts(page, 'chords')).toEqual(['B', 'F#/A#', 'D', 'A', 'G'])
   await page.keyboard.press('ArrowRight')

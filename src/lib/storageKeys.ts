@@ -9,6 +9,8 @@ export const PREFS_KEY = 'setlist-prefs-v1'
 export const CANVAS_KEY = 'setlist-canvas-v3'
 /** In sessionStorage: each tab has its own unsaved work */
 export const STUDIO_DRAFTS_KEY = 'setlist-studio-drafts-v1'
+/** In sessionStorage, for each program: where Live is, for a reload during the service */
+export const LIVE_PLACE_KEY = 'setlist-live-place-v1'
 
 /** Read once by the migration, then kept as they were */
 export const OLD_LIBRARY_KEY = 'setlist-library-storage-v2'
