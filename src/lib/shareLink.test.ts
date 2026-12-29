@@ -53,6 +53,24 @@ describe('shared link', () => {
     }
   })
 
+  it('carries what is on the board or would be, and no note, moment or transition', async () => {
+    const mine = { note: 'Fără tobe', transitionAfter: 'Țin acordul' }
+    const library = songs.map((s) => ({ ...s, notes: 'Intru singur' }))
+    const rows = songsForProgram(
+      program('p', { items: [
+        row('r1', 's1', mine),
+        { id: 'm1', kind: 'moment', title: 'Predică', durationSec: 60, note: 'Ecran', transitionAfter: '' },
+      ] }),
+      library
+    )
+    for (const layers of [[], place('s1', 'r1')]) {
+      const back = JSON.stringify(await decodeShared(await encodeShared(share(rows, layers, library))))
+      expect(back).toContain(library[0].title)
+      expect(back).toContain('"type":"CHORD"')
+      expect(back).not.toMatch(/Fără tobe|Țin acordul|Intru singur|Predică|Ecran/)
+    }
+  })
+
   it('shows the chords of an old link as before', async () => {
     const back = await decodeShared(LINK_V1)
     expect(labels(back)).toEqual(['E', 'B/D#', 'F', 'Bb'])

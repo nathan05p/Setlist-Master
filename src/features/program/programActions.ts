@@ -23,6 +23,12 @@ const isDrawn = (programId: string, item: ProgramItem) =>
         (l.programItemId ? l.programItemId === item.id : l.songRef === item.songId)
     )
 
+/** The pressed button goes away with its message. On the board there is no such row. */
+const focusRow = (itemId: string) =>
+  requestAnimationFrame(() =>
+    document.querySelector<HTMLElement>(`[data-row="${CSS.escape(itemId)}"] [data-open-row]`)?.focus()
+  )
+
 /** Says what was done, with a way back for as long as there is one. */
 function announce(programId: string, change: RowChange) {
   const title = titleOf(change.item)
@@ -34,7 +40,8 @@ function announce(programId: string, change: RowChange) {
     action: {
       label: t.undo,
       onClick: () => {
-        if (!store().undo(programId, change.id)) showToast(t.cannotUndo, { tone: 'error' })
+        if (store().undo(programId, change.id)) focusRow(change.item.id)
+        else showToast(t.cannotUndo, { tone: 'error' })
       },
     },
   })

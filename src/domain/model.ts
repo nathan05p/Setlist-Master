@@ -29,6 +29,7 @@ export interface SongItem {
   note: string
   transitionAfter: string
   keyHint?: string // key found during migration that did not match the song
+  keyHintFrom?: 'plan' // the hint is from Planning Center, in a copy that is not that plan any more
   pcoItemId?: string
 }
 

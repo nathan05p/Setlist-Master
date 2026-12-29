@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatChord, parseChord, transposeKeyName } from '@/lib/chordEngine'
-import { chordLabel, KEY_CHOICES, keysFrom, normalizeSteps, semitonesBetween } from './key'
+import { chordLabel, isKey, KEY_CHOICES, keysFrom, normalizeSteps, semitonesBetween } from './key'
 
 describe('normalizeSteps', () => {
   it.each([[7, -5], [12, 0], [-7, 5], [-6, 6], [6, 6]])('normalizeSteps(%i) = %i', (a, b) =>
@@ -72,6 +72,13 @@ describe('chordLabel', () => {
             expect(chordLabel(chord, key, steps, format)).toBe(
               formatChord(parseChord(chord)!, steps, format === 'nashville' ? key : transposeKeyName(key, steps), format)
             )
+  })
+})
+
+describe('isKey', () => {
+  it('knows keys written with letters, also by their other name', () => {
+    for (const key of [...KEY_CHOICES, 'D#', 'A#m', 'Cb']) expect(isKey(key)).toBe(true)
+    for (const text of ['', 'Mi', 'Do', 'Fa', 'G7', 'ton D']) expect(isKey(text)).toBe(false)
   })
 })
 

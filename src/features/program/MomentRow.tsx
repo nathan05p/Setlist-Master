@@ -1,9 +1,10 @@
-import { memo, useId, useState } from 'react'
+import { memo, useId } from 'react'
 import { useProgramStore } from '@/data/useProgramStore'
 import { minutesOf, parseMinutes } from '@/domain/duration'
 import type { MomentItem } from '@/domain/model'
 import { FIELD, LABEL } from '@/features/song/field'
 import { useDraft } from '@/features/song/useDraft'
+import { useName } from '@/features/song/useName'
 import { cn } from '@/lib/utils'
 import { firstLine, RowNote } from './SongRow'
 import { momentTexts as t } from './texts'
@@ -37,9 +38,9 @@ export const MomentRow = memo(function MomentRow({ item, ...row }: MomentRowProp
 
 function MomentFields({ programId, item }: { programId: string; item: MomentItem }) {
   const id = useId()
-  const [title, setTitle] = useState<string | null>(null)
   const write = (patch: Partial<Pick<MomentItem, 'title' | 'durationSec' | 'note'>>) =>
     useProgramStore.getState().updateItem(programId, item.id, patch)
+  const name = useName(item.title, (title) => write({ title }))
   const saved = item.durationSec === null ? '' : String(minutesOf(item.durationSec))
   const minutes = useDraft(saved, (text) => {
     const durationSec = parseMinutes(text)
@@ -56,13 +57,7 @@ function MomentFields({ programId, item }: { programId: string; item: MomentItem
         <input
           id={`${id}-title`}
           autoComplete="off"
-          value={title ?? item.title}
-          onChange={(e) => {
-            setTitle(e.target.value)
-            // Without a title the row could not be told from the others
-            if (e.target.value.trim()) write({ title: e.target.value.trim() })
-          }}
-          onBlur={() => setTitle(null)}
+          {...name}
           className={FIELD}
         />
       </div>

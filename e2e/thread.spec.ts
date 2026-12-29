@@ -526,3 +526,236 @@ test('nothing is wider than the screen, and what is pressed is large enough for 
   expect(problems.isWide).toBe(false)
   expect(problems.headerHeight).toBeLessThan(130)
 })
+
+/** The first songs of the long program; an open one is much taller than the others */
+const songsUpTo = (count: number) => {
+  const data = structuredClone(LONG_PROGRAM)
+  const [program] = data['setlist-programs-v1'].state.programs as { items: object[] }[]
+  program.items = program.items.slice(0, count)
+  return data
+}
+const LONG = '/program?id=p20&view=fir'
+const n = (i: number) => `Cântecul ${String(i).padStart(2, '0')}`
+const middleOf = async (target: Locator) => {
+  const box = (await target.boundingBox())!
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+}
+
+/** Lifts a row, checks that it is under the pointer, and carries it just past the row next to it */
+async function dragPast(page: Page, title: string, neighbour: string) {
+  const from = await middleOf(page.getByRole('button', { name: `Trage: ${title}` }))
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await page.mouse.move(from.x, from.y + 6, { steps: 3 })
+  const lifted = page.locator('div.cursor-grabbing')
+  await expect(lifted).toBeVisible()
+  // Beside a tall open row the others could not find their place
+  await expect(thread(page).locator('[aria-expanded=true]')).toHaveCount(0)
+  await expect.poll(async () => Math.abs((await middleOf(lifted)).y - from.y - 6)).toBeLessThan(16)
+  const to = await middleOf(row(page, neighbour))
+  const past = to.y > from.y ? 8 : -8
+  await page.mouse.move(from.x, to.y + past, { steps: 10 })
+  await page.waitForTimeout(250)
+  await page.mouse.up()
+}
+
+for (const [where, open, dragged, neighbour, order] of [
+  ['above an open row, down past it', 2, 1, 2, [2, 1, 3, 4, 5, 6]],
+  ['below an open row, up past it', 2, 3, 2, [1, 3, 2, 4, 5, 6]],
+  ['below an open row, away from it', 2, 3, 4, [1, 2, 4, 3, 5, 6]],
+  ['above an open row, away from it', 3, 2, 1, [2, 1, 3, 4, 5, 6]],
+  ['that is open itself', 2, 2, 3, [1, 3, 2, 4, 5, 6]],
+] as const)
+  test(`a row is dragged one place: ${where}`, async ({ page }) => {
+    await openAs(page, songsUpTo(6), LONG)
+    await opener(page, n(open)).click()
+    await expect(page.getByLabel('La piesă')).toBeVisible()
+    await page.getByRole('button', { name: `Trage: ${n(dragged)}` }).scrollIntoViewIfNeeded()
+    await dragPast(page, n(dragged), n(neighbour))
+    await expect.poll(() => titles(page)).toEqual(order.map(n))
+    // Nothing is left of the room made while it was carried
+    await expect
+      .poll(() => thread(page).evaluate((list) => list.getBoundingClientRect().top - list.closest('main')!.getBoundingClientRect().top + list.closest('main > div')!.scrollTop))
+      .toBeLessThan(30)
+  })
+
+for (const [where, open, dragged, neighbour] of [
+  ['in the middle, the open one above', 9, 10, 9],
+  ['in the middle, the open one below', 11, 10, 11],
+  ['at the end, the open one above', 19, 20, 19],
+  ['at the end, the open one below', 20, 19, 20],
+] as const)
+  test(`a row is dragged one place in a scrolled list: ${where}`, async ({ page }) => {
+    await openAs(page, LONG_PROGRAM, LONG)
+    await opener(page, n(open)).click()
+    await expect(page.getByLabel('La piesă')).toBeVisible()
+    await page
+      .getByRole('button', { name: `Trage: ${n(dragged)}` })
+      .evaluate((el, block) => el.scrollIntoView({ block }), open < dragged ? 'end' as const : 'center' as const)
+    await dragPast(page, n(dragged), n(neighbour))
+    const [first, second] = [Math.min(open, dragged), Math.max(open, dragged)]
+    await expect
+      .poll(async () => (await titles(page)).slice(first - 1, second))
+      .toEqual([n(second), n(first)])
+    await expect(row(page, n(dragged))).toBeInViewport()
+  })
+
+for (const [where, open, lifted, keys] of [
+  ['above an open row', 2, 1, [['ArrowDown', 2], ['ArrowDown', 3], ['ArrowUp', 2], ['ArrowUp', 1], ['ArrowDown', 2]]],
+  ['below an open row', 2, 3, [['ArrowUp', 2], ['ArrowUp', 1], ['ArrowDown', 2], ['ArrowDown', 3], ['ArrowUp', 2]]],
+] as const)
+  test(`the arrows move a row one place at a time ${where}`, async ({ page }) => {
+    await openAs(page, songsUpTo(6), LONG)
+    await opener(page, n(open)).click()
+    await expect(page.getByLabel('La piesă')).toBeVisible()
+    await page.getByRole('button', { name: `Trage: ${n(lifted)}` }).focus()
+    await page.keyboard.press('Space')
+    await expect(page.getByText(`Ai ridicat „${n(lifted)}”, locul ${lifted} din 6.`)).toBeAttached()
+    // The keys are heard a moment after the row is lifted, and each move slides
+    await page.waitForTimeout(300)
+    for (const [key, place] of keys) {
+      await page.keyboard.press(key)
+      await expect(page.getByText(`„${n(lifted)}” este pe locul ${place} din 6.`)).toBeAttached()
+      await page.waitForTimeout(300)
+    }
+    await page.keyboard.press('Space')
+    await expect.poll(async () => (await titles(page)).indexOf(n(lifted))).toBe(1)
+    await expect(page.getByRole('button', { name: `Trage: ${n(lifted)}` })).toBeFocused()
+  })
+
+/** Erases a field the way a person does, one letter at a time */
+const erase = async (field: Locator) => {
+  await field.click()
+  await field.press('End')
+  for (let i = (await field.inputValue()).length; i > 0; i--) await field.press('Backspace')
+  await expect(field).toHaveValue('')
+}
+
+const NAME = 'Duminică, 3 ianuarie'
+for (const way of ['Escape', 'a click outside', 'Back', 'the other view', 'a reload'])
+  test(`a program whose name was erased keeps it after ${way}`, async ({ page }, info) => {
+    test.skip(way === 'the other view' && info.project.name === 'telefon', 'the window covers the switch')
+    await openAs(page, PROGRAMS, '/acasa')
+    await page.goto(FIR)
+    await page.getByRole('button', { name: NAME }).click()
+    await erase(page.getByLabel('Numele programului'))
+    if (way === 'Escape') await page.keyboard.press('Escape')
+    if (way === 'a click outside') await page.mouse.click(200, 700)
+    if (way === 'Back') await page.goBack()
+    if (way === 'the other view') await page.getByRole('link', { name: 'Tablă', exact: true }).click()
+    if (way === 'a reload') await page.reload()
+    await expect(page.getByLabel('Numele programului')).toHaveCount(0)
+    await expect(page.getByText(NAME).first()).toBeVisible()
+    expect((await savedProgram(page, 'p1')).title).toBe(NAME)
+  })
+
+for (const way of ['closing its row', 'the other view', 'a reload', 'Tab'])
+  test(`a moment whose title was erased keeps it after ${way}`, async ({ page }) => {
+    await openAs(page, PROGRAMS, FIR)
+    await opener(page, 'Predică').click()
+    const field = page.getByLabel('Titlu')
+    await erase(field)
+    if (way === 'closing its row') await thread(page).locator('[aria-expanded=true]').click()
+    if (way === 'the other view') await page.getByRole('link', { name: 'Tablă', exact: true }).click()
+    if (way === 'a reload') await page.reload()
+    if (way === 'Tab') {
+      await field.press('Tab')
+      await expect(field).toHaveValue('Predică')
+    } else await expect(field).toHaveCount(0)
+    expect((await savedProgram(page, 'p1')).items[2].title).toBe('Predică')
+  })
+
+for (const way of ['Tab', 'the list of songs', 'a reload'])
+  test(`a song whose title was erased keeps it after ${way}`, async ({ page }) => {
+    await openAs(page, PROGRAMS, '/piesa?id=s1')
+    const field = page.getByLabel('Titlu', { exact: true })
+    await erase(field)
+    if (way === 'Tab') await field.press('Tab')
+    if (way === 'the list of songs') await page.goto('/piese')
+    if (way === 'a reload') await page.reload()
+    if (way !== 'the list of songs') await expect(field).toHaveValue('Oceans')
+    expect((await savedSong(page, 's1')).title).toBe('Oceans')
+  })
+
+test('a name can be erased and written again', async ({ page }) => {
+  await openAs(page, PROGRAMS, FIR)
+  await page.getByRole('button', { name: NAME }).click()
+  const field = page.getByLabel('Numele programului')
+  await erase(field)
+  await field.pressSequentially('Bobotează')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Bobotează')
+  await page.keyboard.press('Escape')
+  expect((await savedProgram(page, 'p1')).title).toBe('Bobotează')
+})
+
+test('after undoing from the message by keyboard, the focus is on the row', async ({ page }) => {
+  await openAs(page, PROGRAMS, FIR)
+  for (const item of ['Scoate din program', 'Mută mai jos']) {
+    await rowMenu(page, 'Oceans', item)
+    await undoInMessage(page).focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => titles(page)).toEqual(['Oceans', 'Har', 'Predică'])
+    await expect(opener(page, 'Oceans')).toBeFocused()
+  }
+})
+
+/** The program with the key hint, with another hint or already moved */
+const hinted = (more: object, program: object = {}) => {
+  const p4 = (PROGRAMS['setlist-programs-v1'].state.programs as { id: string; items: object[] }[]).find((p) => p.id === 'p4')!
+  return withPrograms({ ...p4, ...program, items: [{ ...p4.items[0], ...more }] })
+}
+
+for (const [keyHint, transpose] of [['E', 2], ['D#', 1]] as const)
+  test(`a hint for ${keyHint} is not asked when the row is in that key already`, async ({ page }) => {
+    await openAs(page, hinted({ keyHint, transpose }), '/program?id=p4&view=fir')
+    await expect(row(page, 'Oceans')).toBeVisible()
+    await expect(page.getByText('În lista veche')).toHaveCount(0)
+    await opener(page, 'Oceans').click()
+    await expect(page.getByLabel('La piesă')).toBeVisible()
+    await expect(page.getByText('În lista veche')).toHaveCount(0)
+  })
+
+test('the button of a hint names the key that follows', async ({ page }) => {
+  await openAs(page, hinted({ keyHint: 'D#' }), '/program?id=p4&view=fir')
+  await opener(page, 'Oceans').click()
+  await expect(page.getByText('În lista veche scria D#. Folosești Eb?')).toBeVisible()
+  await page.getByRole('button', { name: 'Folosește Eb' }).click()
+  await expect(page.getByRole('button', { name: 'Tonalitate aici: Eb' })).toBeVisible()
+})
+
+for (const keyHint of ['Mi', 'Do'])
+  test(`a hint that is no key, ${keyHint}, is said to be none`, async ({ page }) => {
+    await openAs(page, hinted({ keyHint }), '/program?id=p4&view=fir')
+    await opener(page, 'Oceans').click()
+    await expect(page.getByText(`În lista veche scria ${keyHint}. Nu recunosc tonalitatea aceasta.`)).toBeVisible()
+    await expect(page.getByText('prin mutare')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: /^Folosește/ })).toHaveCount(0)
+  })
+
+test('a copy of a program from Planning Center still says the key was in the plan', async ({ page }) => {
+  const source = { kind: 'planning-center', planId: '1', serviceTypeId: '2', lastPulledAt: '' }
+  await openAs(page, hinted({}, { source }), '/program?id=p4&view=fir')
+  await programMenu(page, 'Duplică')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Listă veche (copie)')
+  await expect(row(page, 'Oceans')).toContainText('În plan scrie E.')
+  await expect(page.getByText('În lista veche')).toHaveCount(0)
+})
+
+test('sharing and PDF say what they leave out', async ({ page }) => {
+  await openAs(page, PROGRAMS, FIR)
+  await programMenu(page, 'Partajează')
+  const dialog = page.getByRole('dialog')
+  await expect(dialog).toContainText('Notițele scrise la piese nu se trimit')
+  await expect(dialog).toContainText('fără să poată modifica programul')
+  await expect(dialog).toContainText('Linkul conține programul așa cum arată acum')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await programMenu(page, 'PDF')
+  await expect(dialog.getByLabel('Notițe, forme și desene de pe tablă')).toBeVisible()
+})
+
+test('a program with nothing to share is called a program', async ({ page }) => {
+  await openAs(page, withPrograms(newProgram('gol', 'Program gol', null, [])), '/program?id=gol&view=fir')
+  await programMenu(page, 'Partajează')
+  await expect(page.getByRole('dialog')).toContainText('Programul nu are încă nimic de partajat')
+})

@@ -12,6 +12,7 @@ import {
   useSensors,
   type Announcements,
   type DragEndEvent,
+  type DragStartEvent,
   type Modifier,
 } from '@dnd-kit/core'
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
@@ -22,6 +23,7 @@ import { isTypingTarget } from '@/lib/keyboard'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { AddMomentDialog } from './AddMomentDialog'
 import { AddSongDialog } from './AddSongDialog'
+import { giveBackRoom, holdPlace } from './heldPlace'
 import { MomentRow } from './MomentRow'
 import { prefersReducedMotion, slideFrom } from './motion'
 import { moveRow, redoLast, removeRow, undoLast } from './programActions'
@@ -39,6 +41,7 @@ const onlyUpAndDown: Modifier = ({ transform }) => ({ ...transform, x: 0 })
 const MODIFIERS = [onlyUpAndDown]
 const POINTER = { activationConstraint: { distance: 4 } }
 const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: 'auto' as const }
+const DROP = { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 const ADD = 'inline-flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-bold transition-colors'
 const QUIET = 'border border-[#C9C6BC] bg-[#FAF9F6] hover:border-[#354659]'
 const DARK = 'bg-[#1F1F1D] text-[#FAF9F6] hover:bg-[#354659]'
@@ -57,6 +60,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
   const [adding, setAdding] = useState<'song' | 'moment' | null>(null)
   const [liftedId, setLiftedId] = useState<string | null>(null)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
   const addRef = useRef<HTMLButtonElement>(null)
 
@@ -188,8 +192,34 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
     }
   }, [entries, ids])
 
-  const drop = ({ active, over }: DragEndEvent) => {
+  const roomTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const parts = () =>
+    scrollerRef.current && contentRef.current && listRef.current
+      ? { scroller: scrollerRef.current, content: contentRef.current, list: listRef.current }
+      : null
+  const giveBack = () => {
+    clearTimeout(roomTimer.current)
+    const thread = parts()
+    if (thread) giveBackRoom(thread)
+  }
+
+  const lift = ({ active }: DragStartEvent) => {
+    giveBack()
+    // An open row is too tall to be carried, and too tall for the others to find their place beside
+    // it. It closes before the places of the rows are measured.
+    const thread = parts()
+    const handle = rowOf(String(active.id))?.querySelector('[data-handle]')
+    if (openId && thread && handle) holdPlace(thread, handle, () => onOpen(null))
+    setLiftedId(String(active.id))
+  }
+  const letGo = () => {
     setLiftedId(null)
+    // After the row has settled
+    roomTimer.current = setTimeout(giveBack, prefersReducedMotion() ? 0 : DROP.duration)
+  }
+
+  const drop = ({ active, over }: DragEndEvent) => {
+    letGo()
     if (!over || over.id === active.id) return
     wasDragged.current = true
     moveRow(programId, String(active.id), String(over.id))
@@ -210,7 +240,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
-        <div className="mx-auto flex min-h-full max-w-[880px] flex-col px-2 sm:px-6">
+        <div ref={contentRef} className="mx-auto flex min-h-full max-w-[880px] flex-col px-2 sm:px-6">
           {entries.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center">
               <h2 className="text-balance text-[24px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[28px]">
@@ -225,13 +255,9 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               collisionDetection={closestCenter}
               modifiers={MODIFIERS}
               accessibility={{ announcements, screenReaderInstructions: { draggable: t.dragHelp } }}
-              onDragStart={({ active }) => {
-                setLiftedId(String(active.id))
-                // An open row is too tall to be carried
-                if (active.id === openId) onOpen(null)
-              }}
+              onDragStart={lift}
               onDragEnd={drop}
-              onDragCancel={() => setLiftedId(null)}
+              onDragCancel={letGo}
             >
               <SortableContext items={ids} strategy={verticalListSortingStrategy}>
                 <ol ref={listRef} aria-label={t.rows} className="flex-1 pb-4 pt-3 sm:pt-6">
@@ -249,7 +275,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
                         item={entry.item}
                         song={entry.song}
                         order={entry.order}
-                        isFromPlan={program.source?.kind === 'planning-center'}
+                        isFromPlan={!!program.source || entry.item.keyHintFrom === 'plan'}
                       />
                     ) : (
                       <MomentRow key={entry.item.id} {...shared} item={entry.item} />
@@ -257,9 +283,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
                   })}
                 </ol>
               </SortableContext>
-              <DragOverlay
-                dropAnimation={prefersReducedMotion() ? null : { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' }}
-              >
+              <DragOverlay dropAnimation={prefersReducedMotion() ? null : DROP}>
                 {lifted && <LiftedRow entry={lifted} />}
               </DragOverlay>
             </DndContext>

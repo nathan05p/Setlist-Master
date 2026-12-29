@@ -208,7 +208,7 @@ export async function createBoardPdf(
     }
   }
 
-  if (pages.length === 0) throw new Error('Tabla nu are conținut de exportat.')
+  if (pages.length === 0) throw new Error('Nu e încă nimic de exportat. Adaugă piese în program sau conținut pe tablă.')
 
   const pdf = new JsPDF({
     unit: 'mm',

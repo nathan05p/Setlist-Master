@@ -69,6 +69,25 @@ it('copies the rows and the board, without the day and what was only for it', as
   // Loads the stores, which takes long on a busy computer
 }, 20_000)
 
+it('remembers that a key was in the plan', async () => {
+  const [{ useProgramStore }, { duplicateProgram }] = await Promise.all([
+    import('./useProgramStore'),
+    import('./duplicateProgram'),
+  ])
+  const items = [row('r1', 's1', { keyHint: 'E' }), row('r2', 's1')]
+  const source = { kind: 'planning-center' as const, serviceTypeId: 'a', planId: 'b', lastPulledAt: '' }
+  const { createProgram } = useProgramStore.getState()
+  const copyOf = (id: string) => {
+    const copyId = duplicateProgram(id, 'x')
+    return useProgramStore.getState().programs.find((p) => p.id === copyId)!
+  }
+  const copy = copyOf(createProgram({ title: 'Plan', source, items }))
+  expect(copy.items[0]).toMatchObject({ keyHint: 'E', keyHintFrom: 'plan' })
+  expect(copy.items[1]).not.toHaveProperty('keyHintFrom')
+  expect(copyOf(copy.id).items[0]).toMatchObject({ keyHintFrom: 'plan' })
+  expect(copyOf(createProgram({ title: 'Lista veche', items })).items[0]).not.toHaveProperty('keyHintFrom')
+}, 20_000)
+
 it('does nothing for a program that is gone', async () => {
   const { duplicateProgram } = await import('./duplicateProgram')
   expect(duplicateProgram('nu-exista', 'x')).toBeNull()

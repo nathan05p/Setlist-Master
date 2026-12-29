@@ -31,15 +31,29 @@ import {
 import { ShareDialog } from '@/components/share/ShareDialog'
 import { useBoardHistory } from '@/hooks/use-board-history'
 import { useBoardProgram } from '@/hooks/use-board-program'
-import { PlanningCenterDashboard } from '@/components/ui-custom/PlanningCenterDashboard'
-import { PcoChordUploadModal } from '@/components/ui-custom/PcoChordUploadModal'
-import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
 import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
 import { useProfileStore } from '@/store/useProfileStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { BackLink, LiveLink, ProgramTitle, ViewSwitch } from '@/features/program/ProgramHeader'
 
+// Apart from the header, which comes with Fir too: Planning Center brings the sound engine
 const ExportPdfDialog = dynamic(() => import('@/components/export/ExportPdfDialog'), { ssr: false })
+const PlanningCenterDashboard = dynamic(
+  () =>
+    import('@/components/ui-custom/PlanningCenterDashboard').then((m) => ({
+      default: m.PlanningCenterDashboard,
+    })),
+  { ssr: false }
+)
+const PcoChordUploadModal = dynamic(
+  () =>
+    import('@/components/ui-custom/PcoChordUploadModal').then((m) => ({ default: m.PcoChordUploadModal })),
+  { ssr: false }
+)
+const ProfileHubModal = dynamic(
+  () => import('@/components/profile/ProfileHubModal').then((m) => ({ default: m.ProfileHubModal })),
+  { ssr: false }
+)
 
 interface WorkspaceHeaderProps {
   /** Where the board of a single song leads back to; a program leads to Acasă */

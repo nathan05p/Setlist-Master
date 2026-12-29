@@ -6,7 +6,7 @@ import type { LibrarySong, SongItem } from '@/domain/model'
 import { songHref } from '@/features/shell/routes'
 import { SongSheet } from '@/features/song/SongSheet'
 import { transposeKeyName } from '@/lib/chordEngine'
-import { RowKey, KeyHint } from './RowKey'
+import { KeyHint, openHint, RowKey } from './RowKey'
 import { RowTempo } from './RowTempo'
 import { songRowTexts as t, threadTexts } from './texts'
 import { MENU_ITEM, ThreadRow, type RowProps } from './ThreadRow'
@@ -23,7 +23,7 @@ interface SongRowProps extends RowProps {
 export const SongRow = memo(function SongRow({ item, song, order, isFromPlan, ...row }: SongRowProps) {
   const { programId } = row
   const note = firstLine(item.note) || firstLine(song.notes)
-  const hint = item.keyHint && (isFromPlan ? t.planHint(item.keyHint) : t.oldHint(item.keyHint))
+  const hint = openHint(item, song)
 
   return (
     <ThreadRow
@@ -34,7 +34,11 @@ export const SongRow = memo(function SongRow({ item, song, order, isFromPlan, ..
       line={
         <>
           {note && <RowNote text={note} />}
-          {hint && <p className="mt-0.5 text-[14px] font-semibold text-[#354659]">{hint}</p>}
+          {hint && (
+            <p className="mt-0.5 text-[14px] font-semibold text-[#354659]">
+              {isFromPlan ? t.planHint(hint) : t.oldHint(hint)}
+            </p>
+          )}
         </>
       }
       facts={
@@ -56,9 +60,7 @@ export const SongRow = memo(function SongRow({ item, song, order, isFromPlan, ..
         </DropdownMenuItem>
       }
     >
-      {item.keyHint && (
-        <KeyHint programId={programId} item={item} song={song} hint={item.keyHint} isFromPlan={isFromPlan} />
-      )}
+      {hint && <KeyHint programId={programId} item={item} song={song} hint={hint} isFromPlan={isFromPlan} />}
       <div className="mb-5 flex flex-wrap items-start gap-x-7 gap-y-3">
         <RowKey programId={programId} item={item} song={song} />
         <RowTempo programId={programId} item={item} song={song} />

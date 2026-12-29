@@ -87,9 +87,8 @@ export const songRowTexts = {
   use: (key: string) => `Folosește ${key}`,
   no: 'Nu',
   otherMode: (hint: string, key: string) =>
-    key
-      ? `Piesa e în ${key}, iar ${hint} nu se obține prin mutare. Verifică tonalitatea în fișa piesei.`
-      : 'Nu e o tonalitate cunoscută. Alege-o tu mai jos.',
+    `Piesa e în ${key}, iar ${hint} nu se obține prin mutare. Verifică tonalitatea în fișa piesei.`,
+  noSuchKey: 'Nu recunosc tonalitatea aceasta. Alege-o tu mai jos, dacă trebuie alta.',
   understood: 'Am înțeles',
 
   fullSheet: 'Fișa piesei',

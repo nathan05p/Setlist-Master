@@ -72,6 +72,9 @@ export const KEY_CHOICES: string[] = ['C', 'Cm'].flatMap((key) =>
   HALF_STEPS.map((steps) => transposeKeyName(key, steps))
 )
 
+/** True for a key written with letters. "Mi" is none, and "Do" is not a D. */
+export const isKey = (text: string): boolean => /^[A-G][#b]?m?$/.test(text)
+
 /** The keys a song in `original` can be moved to, from C up; major stays major and minor minor */
 export function keysFrom(original: string): string[] {
   const root = parseChord(original)?.rootIndex

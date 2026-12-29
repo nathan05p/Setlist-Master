@@ -16,7 +16,8 @@ export function duplicateProgram(id: string, title: string): string | null {
     const copy = { ...item, id: rowIds.get(item.id)! }
     // The copy is not the plan from Planning Center
     delete copy.pcoItemId
-    return copy.kind === 'song' ? { ...copy, note: '' } : copy
+    if (copy.kind !== 'song') return copy
+    return { ...copy, note: '', ...(copy.keyHint && source.source && { keyHintFrom: 'plan' as const }) }
   })
   const copyId = createProgram({ title, details: source.details, items })
 

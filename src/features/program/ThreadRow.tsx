@@ -40,7 +40,7 @@ interface ThreadRowProps extends RowProps {
   children: React.ReactNode
 }
 
-export const MENU_ITEM = 
+export const MENU_ITEM =
   'min-h-11 gap-2.5 rounded-xl px-3 text-[15px] font-semibold data-[disabled]:pointer-events-none data-[disabled]:opacity-50'
 const ICON_BUTTON =
   'relative z-10 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[#5C5A54] transition-colors hover:bg-[#E6E3DB] hover:text-[#1A1A18]'
@@ -142,6 +142,7 @@ export function ThreadRow({
             ref={setActivatorNodeRef}
             {...attributes}
             {...listeners}
+            data-handle
             aria-label={t.drag(title)}
             // Only here a finger drags; everywhere else on the row it scrolls the page
             className={cn(ICON_BUTTON, 'mr-1 cursor-grab touch-none active:cursor-grabbing')}

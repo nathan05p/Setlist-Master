@@ -29,7 +29,7 @@ type State =
   | { status: 'ready'; code: string; url: string; isReachable: boolean; songCount: number; hasAudio: boolean }
 
 export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
-  const { title, details, songs, song, currentRow, keyRows, buildProgram } = useBoardProgram()
+  const { program: ofProgram, title, details, songs, song, currentRow, keyRows, buildProgram } = useBoardProgram()
   const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore()
   const [state, setState] = useState<State>({ status: 'loading' })
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
@@ -100,8 +100,9 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
         <DialogHeader className="pr-8">
           <DialogTitle className="text-lg font-extrabold">Partajează „{title}”</DialogTitle>
           <DialogDescription>
-            Cine primește linkul vede piesele, acordurile și notițele în Modul Live, fără cont și
-            fără să poată modifica tabla.
+            Cine primește linkul vede în Modul Live piesele, cu versuri și acorduri, și ce ai așezat pe
+            tablă, fără cont și fără să poată modifica {ofProgram ? 'programul' : 'piesa'}. Notițele scrise la
+            piese nu se trimit{ofProgram && ', nici momentele și tranzițiile'}.
           </DialogDescription>
         </DialogHeader>
 
@@ -109,13 +110,15 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
           {state.status === 'loading' && <p role="status">Se pregătește linkul…</p>}
           {state.status === 'empty' && (
             <p className="rounded-2xl bg-secondary p-4 leading-relaxed">
-              Tabla nu are încă nimic de partajat. Adaugă piese în program sau conținut pe tablă.
+              {ofProgram
+                ? 'Programul nu are încă nimic de partajat. Adaugă piese în program sau conținut pe tablă.'
+                : 'Tabla piesei nu are încă nimic de partajat. Așază ceva pe ea.'}
             </p>
           )}
           {state.status === 'error' && (
             <p role="alert" className="rounded-2xl bg-[#F7E9E5] p-4 leading-relaxed text-[#7A2B20]">
-              Linkul nu a putut fi creat în acest browser. Actualizează browserul sau trimite tabla
-              ca PDF.
+              Linkul nu a putut fi creat în acest browser. Actualizează browserul sau trimite un
+              PDF.
             </p>
           )}
 
@@ -185,7 +188,7 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
               </div>
 
               <p className="text-[13px] leading-relaxed text-muted-foreground">
-                Linkul conține tabla așa cum arată acum. După modificări, trimite unul nou.
+                Linkul conține {ofProgram ? 'programul' : 'piesa'} așa cum arată acum. După modificări, trimite unul nou.
                 {state.hasAudio && ' Înregistrările audio nu sunt incluse.'}
                 {' '}Fișierul se deschide la {getShareOrigin().origin.replace(/^https?:\/\//, '')}/s.
               </p>

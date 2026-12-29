@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { chooseKey, transposeTo } from '@/data/songKey'
 import { useProgramStore } from '@/data/useProgramStore'
-import { keysFrom, semitonesBetween } from '@/domain/key'
+import { isKey, keysFrom, semitonesBetween } from '@/domain/key'
 import type { LibrarySong, SongItem } from '@/domain/model'
 import { KeyPicker } from '@/features/song/KeyPicker'
 import { transposeKeyName } from '@/lib/chordEngine'
@@ -47,26 +47,43 @@ interface KeyHintProps extends RowKeyProps {
   isFromPlan: boolean
 }
 
+/** The hint of a row, while the row is not heard in that key already */
+export function openHint(item: SongItem, song: LibrarySong): string | undefined {
+  const { keyHint, transpose } = item
+  if (!keyHint) return undefined
+  const isHeard = isKey(keyHint) && semitonesBetween(transposeKeyName(song.original_key, transpose), keyHint) === 0
+  return isHeard ? undefined : keyHint
+}
+
+/** The key the row will show once the hint is used, or null when it cannot be: the same note can have two names */
+function keyAfter(hint: string, item: SongItem, song: LibrarySong): string | null {
+  if (!isKey(hint)) return null
+  // A song without a key takes the hint for its own, however the row is moved
+  if (!song.original_key) return transposeKeyName(transposeKeyName(hint, -item.transpose), item.transpose)
+  const steps = semitonesBetween(song.original_key, hint)
+  return steps === null ? null : transposeKeyName(song.original_key, steps)
+}
+
 /** A key found in the old list or in the plan, which is not the one the song is in. Answered once. */
 export function KeyHint({ programId, item, song, hint, isFromPlan }: KeyHintProps) {
   const says = isFromPlan ? t.planHint(hint) : t.oldHint(hint)
-  // A major song cannot be moved into a minor key, and an old list can hold something that is no key
-  const canUse = semitonesBetween(song.original_key || hint, hint) !== null
+  const after = keyAfter(hint, item, song)
+  const why = isKey(hint) ? t.otherMode(hint, song.original_key) : t.noSuchKey
   const ref = useRef<HTMLDivElement>(null)
   const answer = () => {
     // The pressed button goes away with the question
     ref.current?.closest('[data-row]')?.querySelector<HTMLElement>('[data-open-row]')?.focus({ preventScroll: true })
-    useProgramStore.getState().updateItem(programId, item.id, { keyHint: undefined })
+    useProgramStore.getState().updateItem(programId, item.id, { keyHint: undefined, keyHintFrom: undefined })
   }
   const button = 'h-11 rounded-full px-4 text-[14px] font-bold transition-colors'
 
   return (
     <div ref={ref} className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-[#E4E9EF] py-2.5 pl-4 pr-2.5 text-[#28384A]">
       <p className="min-w-[200px] flex-1 text-[15px] font-semibold leading-snug">
-        {says} {canUse ? t.useAsk(hint) : t.otherMode(hint, song.original_key)}
+        {says} {after ? t.useAsk(after) : why}
       </p>
       <div className="flex gap-1.5">
-        {canUse && (
+        {after && (
           <button
             type="button"
             onClick={() => {
@@ -75,11 +92,11 @@ export function KeyHint({ programId, item, song, hint, isFromPlan }: KeyHintProp
             }}
             className={`${button} bg-[#354659] text-[#FAF9F6] hover:bg-[#28384A]`}
           >
-            {t.use(hint)}
+            {t.use(after)}
           </button>
         )}
         <button type="button" onClick={answer} className={`${button} hover:bg-[#D3DBE4]`}>
-          {canUse ? t.no : t.understood}
+          {after ? t.no : t.understood}
         </button>
       </div>
     </div>

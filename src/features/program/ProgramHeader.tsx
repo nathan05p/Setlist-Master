@@ -11,6 +11,7 @@ import { DATE_LIMITS } from '@/features/home/dateField'
 import { subtitleOf } from '@/features/home/programFacts'
 import { HOME_HREF, programHref } from '@/features/shell/routes'
 import { FIELD, LABEL } from '@/features/song/field'
+import { useName } from '@/features/song/useName'
 import { cn } from '@/lib/utils'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { ProgramMenu } from './ProgramMenu'
@@ -66,10 +67,10 @@ export function ProgramTitle({ program }: { program: Program }) {
 
 function ProgramFields({ program }: { program: Program }) {
   const id = useId()
-  const [title, setTitle] = useState(program.title)
   const [date, setDate] = useState(program.date ?? '')
   const update = (patch: Partial<Pick<Program, 'title' | 'date' | 'details'>>) =>
     useProgramStore.getState().updateProgram(program.id, patch)
+  const name = useName(program.title, (title) => update({ title }))
 
   return (
     <div className="space-y-4">
@@ -80,13 +81,7 @@ function ProgramFields({ program }: { program: Program }) {
         <input
           id={`${id}-title`}
           autoComplete="off"
-          value={title}
-          onChange={(e) => {
-            setTitle(e.target.value)
-            // Without a name it could not be found again
-            if (e.target.value.trim()) update({ title: e.target.value.trim() })
-          }}
-          onBlur={() => !title.trim() && setTitle(program.title)}
+          {...name}
           className={FIELD}
         />
       </div>

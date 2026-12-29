@@ -214,7 +214,7 @@ export default function ExportPdfDialog({
               {(
                 [
                   ['includeChords', 'Acorduri'],
-                  ['includeNotes', 'Notițe, forme și desene'],
+                  ['includeNotes', 'Notițe, forme și desene de pe tablă'],
                 ] as const
               ).map(([key, label]) => (
                 <label key={key} className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">

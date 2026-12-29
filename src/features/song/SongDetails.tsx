@@ -1,6 +1,6 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useId, useRef } from 'react'
 import { FileAudio } from 'lucide-react'
 import { useProgramStore } from '@/data/useProgramStore'
 import type { LibrarySong } from '@/domain/model'
@@ -12,6 +12,7 @@ import { KeyPicker } from './KeyPicker'
 import { saveSong } from './saveSong'
 import { sheetTexts as t } from './texts'
 import { useDraft } from './useDraft'
+import { useName } from './useName'
 
 const METERS = ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8']
 const THEMES = ['Închinare', 'Laudă', 'Adorație', 'Imn', 'Acustic', 'Ritm']
@@ -115,14 +116,8 @@ function Tempo({ song }: { song: LibrarySong }) {
 /** What is changed rarely: names, theme and the backing track */
 export function SongDetails({ song }: { song: LibrarySong }) {
   const id = useId()
-  const [title, setTitle] = useState<string | null>(null)
+  const name = useName(song.title, (title) => saveSong(song.id, { title }))
   const fileRef = useRef<HTMLInputElement>(null)
-
-  const writeTitle = (text: string) => {
-    setTitle(text)
-    // A song without a title could not be found again
-    if (text.trim()) saveSong(song.id, { title: text.trim() })
-  }
 
   return (
     <section aria-labelledby={`${id}-heading`} className="mt-9">
@@ -137,9 +132,7 @@ export function SongDetails({ song }: { song: LibrarySong }) {
           <input
             id={`${id}-title`}
             autoComplete="off"
-            value={title ?? song.title}
-            onChange={(e) => writeTitle(e.target.value)}
-            onBlur={() => setTitle(null)}
+            {...name}
             className={FIELD}
           />
         </div>
