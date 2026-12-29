@@ -37,6 +37,46 @@ test('a new user creates a program', async ({ page }) => {
   ])
 })
 
+test('a double press creates one program and one step back', async ({ page }) => {
+  await openAs(page, {}, '/acasa')
+  await page.getByRole('button', { name: 'Program nou' }).click()
+  await page.getByLabel('Numele programului').fill('Duminică dimineața')
+  const before = await page.evaluate(() => history.length)
+  await page.getByRole('button', { name: 'Creează' }).dblclick()
+  await expect(page).toHaveURL(/view=fir/)
+  expect((await stored(page, 'setlist-programs-v1')).programs).toHaveLength(1)
+  expect(await page.evaluate(() => history.length)).toBe(before + 1)
+  await page.goBack()
+  await expect(page).toHaveURL('/acasa')
+
+  await page.getByRole('button', { name: 'Adaugă program' }).click()
+  const name = page.getByLabel('Numele programului')
+  await name.fill('Seara')
+  await name.evaluate((input: HTMLInputElement) => {
+    input.form!.requestSubmit()
+    input.form!.requestSubmit()
+  })
+  await expect(page).toHaveURL(/view=fir/)
+  expect((await stored(page, 'setlist-programs-v1')).programs).toHaveLength(2)
+})
+
+test('a double press on the example or on the card counts once', async ({ page }) => {
+  await openAs(page, {}, '/acasa')
+  const before = await page.evaluate(() => history.length)
+  await page.getByRole('button', { name: 'Vezi un exemplu' }).dblclick()
+  await expect(page).toHaveURL(/view=fir/)
+  expect((await stored(page, 'setlist-programs-v1')).programs).toHaveLength(1)
+  expect(await songTitles(page)).toHaveLength(2)
+  expect(await page.evaluate(() => history.length)).toBe(before + 1)
+
+  // Once open, it is the last program opened, so it is on the card
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Exemplu: program de duminică')
+  await page.goBack()
+  await page.getByRole('link', { name: 'Continuă pregătirea' }).dblclick()
+  await expect(page).toHaveURL(/view=fir/)
+  expect(await page.evaluate(() => history.length)).toBe(before + 1)
+})
+
 test('the next program, what is missing and Live in one press', async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-29T10:00:00'))
   await openAs(page, PROGRAMS, '/acasa')
@@ -85,6 +125,40 @@ test('a changed song of the example stays when the example is deleted', async ({
   expect(await songTitles(page)).toEqual(['Amazing Grace'])
 })
 
+test('a song of the example with a recording tied to it stays too', async ({ page }) => {
+  await openAs(page, {}, '/acasa')
+  await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
+  await expect(page).toHaveURL(/view=fir/)
+  const { songs } = await stored(page, 'setlist-library-v3')
+  await page.goto('/acasa')
+  // The same database and store as src/lib/audio/audioStorage.ts
+  await page.evaluate(
+    (songId) =>
+      new Promise<void>((resolve, reject) => {
+        const request = indexedDB.open('setlistmaster-audio-db', 1)
+        request.onerror = () => reject(request.error)
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore('clips', { keyPath: 'id' })
+          request.result.createObjectStore('recovery')
+        }
+        request.onsuccess = () => {
+          const tx = request.result.transaction('clips', 'readwrite')
+          tx.objectStore('clips').put({ id: 'clip-1', name: 'Repetiție', songId, createdAt: '2026-12-29T10:00:00Z' })
+          tx.oncomplete = () => {
+            request.result.close()
+            resolve()
+          }
+        }
+      }),
+    songs[1].id
+  )
+  await page.getByRole('button', { name: /^Șterge/ }).click()
+  await expect(page.getByRole('dialog')).toContainText('Se șterge și piesa exemplului: „Amazing Grace”.')
+  await page.getByRole('dialog').getByRole('button', { name: 'Șterge' }).click()
+  await expect(page.getByRole('button', { name: 'Vezi un exemplu' })).toBeVisible()
+  expect(await songTitles(page)).toEqual(['O, ce veste minunată'])
+})
+
 test('the other programs are grouped, and the past ones open on request', async ({ page }) => {
   await page.clock.setFixedTime(NOW)
   await openAs(page, PROGRAMS, '/acasa')
@@ -99,6 +173,7 @@ test('the other programs are grouped, and the past ones open on request', async 
   await page.keyboard.press('Enter')
   await expect(past).toHaveAttribute('aria-expanded', 'true')
   await expect(list(page, 'Trecute')).toContainText('Duminică, 20 decembrie')
+  await expect(list(page, 'Trecute').getByText('acum 9 zile', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Listă veche' }).click()
   await expect(page).toHaveURL('/program?id=p4&view=fir')
 })
@@ -129,6 +204,18 @@ for (const [time, label] of [
     await openAs(page, { ...PROGRAMS, 'setlist-programs-v1': only('p1') }, '/acasa')
     await expect(list(page, 'Programul următor').getByText(label, { exact: true })).toBeVisible()
   })
+
+test('a page left open over midnight shows the new day', async ({ page }) => {
+  await page.clock.install({ time: new Date('2027-01-02T23:58:00') })
+  await openAs(page, { ...PROGRAMS, 'setlist-programs-v1': only('p1') }, '/acasa')
+  const next = list(page, 'Programul următor')
+  await expect(next.getByText('mâine', { exact: true })).toBeVisible()
+  await page.clock.fastForward('03:00')
+  await expect(next.getByText('azi', { exact: true })).toBeVisible()
+  await page.clock.fastForward('24:00:00')
+  await expect(next).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Trecute' })).toBeVisible()
+})
 
 /** One program of PROGRAMS on its own */
 const only = (id: string) => {
@@ -173,6 +260,35 @@ test('a date added on the card moves the program, from the keyboard too', async 
   await expect(page.getByRole('link', { name: 'Repetiție joi' })).toBeFocused()
   const { programs } = await stored(page, 'setlist-programs-v1')
   expect(programs.find((p: { id: string }) => p.id === 'p3').date).toBe('2027-01-07')
+})
+
+test('a past date takes the program to Trecute, and focus with it', async ({ page }) => {
+  await page.clock.setFixedTime(NOW)
+  await openAs(page, PROGRAMS, '/acasa')
+  await page.getByRole('button', { name: 'Adaugă data' }).click()
+  const date = page.getByLabel('Data pentru „Repetiție joi”')
+  await date.fill('2026-12-24')
+  await date.press('Enter')
+  await expect(page.getByText('Îl găsești la Trecute.')).toBeVisible()
+  const past = page.getByRole('button', { name: 'Trecute' })
+  await expect(past).toBeFocused()
+  await expect(past).toBeInViewport()
+  await page.keyboard.press('Enter')
+  await expect(list(page, 'Trecute').getByRole('link')).toHaveText(['Repetiție joi', 'Listă veche'])
+})
+
+test('a past date on the last program opened leaves it on the card', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2027-03-01T10:00:00'))
+  await openAs(page, PROGRAMS, '/program?id=p3&view=fir')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Repetiție joi')
+  await page.goto('/acasa')
+  await page.getByRole('button', { name: 'Adaugă data' }).click()
+  const date = page.getByLabel('Data pentru „Repetiție joi”')
+  await date.fill('2027-02-25')
+  await date.press('Enter')
+  await expect(page.getByText('„Repetiție joi”: joi, 25 februarie.', { exact: true })).toBeVisible()
+  await expect(list(page, 'Ultimul program deschis')).toContainText('Joi, 25 februarie')
+  await expect(page.getByRole('link', { name: 'Continuă pregătirea' })).toBeFocused()
 })
 
 test('focus returns to where it was when a window closes, and is not lost after deleting', async ({ page }) => {

@@ -70,22 +70,29 @@ export async function getAudioClip(id: string): Promise<StoredAudioClip | null> 
   }
 }
 
+async function readClips(): Promise<StoredAudioClip[]> {
+  const db = await openDb()
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(CLIPS_STORE, 'readonly')
+    const req = tx.objectStore(CLIPS_STORE).getAll()
+    req.onsuccess = () => resolve((req.result as StoredAudioClip[]) || [])
+    req.onerror = () => reject(req.error)
+  })
+}
+
 export async function listAudioClips(): Promise<StoredAudioClip[]> {
   try {
-    const db = await openDb()
-    return await new Promise((resolve, reject) => {
-      const tx = db.transaction(CLIPS_STORE, 'readonly')
-      const req = tx.objectStore(CLIPS_STORE).getAll()
-      req.onsuccess = () => {
-        const items = (req.result as StoredAudioClip[]) || []
-        items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
-        resolve(items)
-      }
-      req.onerror = () => reject(req.error)
-    })
+    const items = await readClips()
+    return items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''))
   } catch {
     return []
   }
+}
+
+/** The songs that recordings are tied to. Rejects when the recordings cannot be read. */
+export async function songsWithRecordings(): Promise<Set<string>> {
+  const clips = await readClips()
+  return new Set(clips.flatMap((clip) => clip.songId ?? []))
 }
 
 export async function deleteAudioClip(id: string): Promise<void> {

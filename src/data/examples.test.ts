@@ -5,9 +5,13 @@ import { row } from '@/domain/testData'
 import type { CanvasLayer } from '@/types/canvas'
 import { installMemoryStorage } from './memoryStorage'
 
+const recorded = vi.hoisted(() => vi.fn<() => Promise<Set<string>>>())
+vi.mock('@/lib/audio/audioStorage', () => ({ songsWithRecordings: recorded }))
+
 beforeEach(() => {
   installMemoryStorage()
   vi.resetModules()
+  recorded.mockReset().mockResolvedValue(new Set())
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -29,7 +33,7 @@ async function open() {
     library,
     find,
     canvas: canvasStore.useCanvasStore,
-    leaving: (id: string) => examples.exampleSongsOf(find(id)).map((s) => s.title),
+    leaving: async (id: string) => (await examples.exampleSongsOf(find(id))).map((s) => s.title),
   }
 }
 
@@ -56,12 +60,12 @@ it('takes along only the songs nobody has made their own', async () => {
   const { addExample, leaving, library, programs } = await open()
   const id = addExample()
   const [grace, news] = library.getState().songs
-  expect(leaving(id)).toEqual(['Amazing Grace', 'O, ce veste minunată'])
+  expect(await leaving(id)).toEqual(['Amazing Grace', 'O, ce veste minunată'])
 
   library.getState().updateSong(grace.id, { notes: 'Intru încet' })
-  expect(leaving(id)).toEqual(['O, ce veste minunată'])
+  expect(await leaving(id)).toEqual(['O, ce veste minunată'])
   programs.getState().createProgram({ title: 'Al meu', items: [row('r1', news.id)] })
-  expect(leaving(id)).toEqual([])
+  expect(await leaving(id)).toEqual([])
 })
 
 it('keeps a song that is drawn on a board of its own or of another program', async () => {
@@ -71,16 +75,25 @@ it('keeps a song that is drawn on a board of its own or of another program', asy
   const layer = (key: string, board: string, songRef?: string) =>
     ({ id: key, song_id: board, type: 'NOTE', content: {}, x: 0, y: 0, rotation: 0, z_index: 1, is_locked: false, songRef }) as CanvasLayer
   canvas.getState().addLayers([layer('a', id, grace.id)])
-  expect(leaving(id)).toHaveLength(2)
+  expect(await leaving(id)).toHaveLength(2)
   canvas.getState().addLayers([layer('b', grace.id), layer('c', 'other', news.id)])
-  expect(leaving(id)).toEqual([])
+  expect(await leaving(id)).toEqual([])
+})
+
+it('keeps a song with a recording, and both when the recordings cannot be read', async () => {
+  const { addExample, leaving, library } = await open()
+  const id = addExample()
+  recorded.mockResolvedValue(new Set([library.getState().songs[0].id]))
+  expect(await leaving(id)).toEqual(['O, ce veste minunată'])
+  recorded.mockRejectedValue(new Error('locked'))
+  expect(await leaving(id)).toEqual([])
 })
 
 it('takes nothing along with a program that is not the example', async () => {
   const { addExample, leaving, programs } = await open()
   const id = addExample()
   programs.getState().updateProgram(id, { title: 'Programul meu' })
-  expect(leaving(id)).toEqual([])
+  expect(await leaving(id)).toEqual([])
 })
 
 it('uses the untouched songs of an earlier example again', async () => {

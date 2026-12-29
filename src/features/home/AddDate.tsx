@@ -6,6 +6,7 @@ import { CalendarPlus, X } from 'lucide-react'
 import { showToast } from '@/components/ui/feedback'
 import { useProgramStore } from '@/data/useProgramStore'
 import type { Program } from '@/domain/model'
+import { groupPrograms } from '@/domain/program'
 import { dayName } from '@/lib/romanian'
 import { DATE_FIELD, DATE_LIMITS } from './dateField'
 import { homeTexts as t } from './texts'
@@ -33,7 +34,10 @@ export function AddDate({ program, today, onSaved }: AddDateProps) {
     if (!date) return
     useProgramStore.getState().updateProgram(program.id, { date })
     const day = dayName(date, today)
-    showToast(date < today ? t.movedToPast(program.title, day) : t.dateSaved(program.title, day))
+    // With nothing ahead, the last program opened keeps its card whatever its date
+    const { past } = groupPrograms(useProgramStore.getState().programs, today)
+    const isInPast = past.some((p) => p.id === program.id)
+    showToast(isInPast ? t.movedToPast(program.title, day) : t.dateSaved(program.title, day))
     onSaved(program.id)
   }
 

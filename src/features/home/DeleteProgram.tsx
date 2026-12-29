@@ -17,9 +17,9 @@ interface DeleteProgramProps {
 export function DeleteProgram({ program, onDeleted }: DeleteProgramProps) {
   const { id, title } = program
 
-  const ask = () => {
+  const ask = async () => {
+    const exampleSongs = await exampleSongsOf(program)
     const onBoard = useCanvasStore.getState().layers.filter((l) => l.song_id === id).length
-    const exampleSongs = exampleSongsOf(program)
     confirmDelete({
       title: t.removeTitle(title),
       description: t.removeText(onBoard, exampleSongs),

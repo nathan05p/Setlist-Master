@@ -73,6 +73,8 @@ type ProgramRowProps = Omit<ProgramListProps, 'title' | 'programs' | 'isFolded'>
 
 function ProgramRow({ program, songs, today, onDated, onDeleted }: ProgramRowProps) {
   const days = isDate(program.date) ? daysUntil(program.date, today) : null
+  // For an older program the date says more than the count
+  const isNear = days !== null && days >= -30
   const facts = [subtitleOf(program, today), t.songs(songsForProgram(program, songs).length)]
 
   return (
@@ -90,7 +92,7 @@ function ProgramRow({ program, songs, today, onDated, onDeleted }: ProgramRowPro
             {facts.filter(Boolean).join(DOT)}
           </p>
         </div>
-        {days !== null && days >= 0 && (
+        {isNear && (
           <p className="mt-0.5 shrink-0 text-[14px] font-semibold text-[#354659] sm:mt-0">
             {awayFrom(days)}
           </p>

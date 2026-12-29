@@ -1,5 +1,6 @@
 import type { Program } from '@/domain/model'
 import { programsUsing } from '@/domain/program'
+import { songsWithRecordings } from '@/lib/audio/audioStorage'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { newSong, useLibraryStore } from '@/store/useLibraryStore'
 import type { Song } from '@/types/database'
@@ -65,16 +66,20 @@ export function addExample(): string {
 }
 
 /**
- * The songs that came with the example and may leave with it: nobody has changed them, and no other
- * program or board has them. Empty for any other program, and for an example given another title.
+ * The songs that came with the example and may leave with it: nobody has changed them or tied a
+ * recording to them, and no other program or board has them. Empty for any other program, for an
+ * example given another title, and when the recordings cannot be read.
  */
-export function exampleSongsOf(program: Program): Song[] {
+export async function exampleSongsOf(program: Program): Promise<Song[]> {
   if (program.title !== EXAMPLE_TITLE) return []
+  const recorded = await songsWithRecordings().catch(() => null)
+  if (!recorded) return []
   const { programs } = useProgramStore.getState()
   const { layers } = useCanvasStore.getState()
   return useLibraryStore.getState().songs.filter(
     (song) =>
       [AMAZING_GRACE, CE_VESTE_MINUNATA].some((example) => isUnchanged(song, example)) &&
+      !recorded.has(song.id) &&
       programsUsing(programs, song.id).every((p) => p.id === program.id) &&
       !layers.some((l) => l.song_id !== program.id && (l.song_id === song.id || l.songRef === song.id))
   )

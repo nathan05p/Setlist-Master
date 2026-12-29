@@ -55,7 +55,11 @@ export function HomeScreen() {
   const focusProgram = (id: string) =>
     requestAnimationFrame(() => {
       const link = document.querySelector<HTMLElement>(`[data-program="${CSS.escape(id)}"]`)
-      ;(link ?? headingRef.current)?.focus({ preventScroll: true })
+      // In a folded list the link is not shown, so its title takes the focus
+      const target = link?.getClientRects().length
+        ? link
+        : link?.closest('section')?.querySelector<HTMLElement>('[aria-expanded]')
+      ;(target ?? headingRef.current)?.focus()
     })
 
   const openPlanning = () => setPlanning('open')

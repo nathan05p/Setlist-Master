@@ -71,10 +71,13 @@ function NewProgramForm({ nameRef, onCancel }: NewProgramFormProps) {
   const [name, setName] = useState('')
   const [date, setDate] = useState('')
   const [isMissing, setIsMissing] = useState(false)
+  const isCreated = useRef(false)
   const showError = isMissing && !name.trim() && !date
 
   const create = (e: React.FormEvent) => {
     e.preventDefault()
+    // The form stays on screen until the program's page is ready, and can be sent again
+    if (isCreated.current) return
     // A program is often known only by its day
     const title = name.trim() || (date && capitalized(dayName(date, toLocalDate(new Date()))))
     if (!title) {
@@ -82,6 +85,7 @@ function NewProgramForm({ nameRef, onCancel }: NewProgramFormProps) {
       nameRef.current?.focus()
       return
     }
+    isCreated.current = true
     const id = useProgramStore.getState().createProgram({ title, date: date || null })
     router.push(programHref(id, 'fir'))
   }
