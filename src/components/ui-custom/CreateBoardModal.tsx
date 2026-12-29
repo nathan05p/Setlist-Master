@@ -11,11 +11,9 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { useLibraryStore } from '@/store/useLibraryStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { createProgramFromPlan } from '@/data/songRows'
+import { useProgramStore } from '@/data/useProgramStore'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
-import { useClickStore } from '@/store/useClickStore'
-import { useCanvasStore } from '@/store/useCanvasStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { fetchPcoPlans, fetchPlanDetails } from '@/lib/pcoApi'
 import { CalendarCheck2, LayoutGrid, Loader2 } from 'lucide-react'
@@ -24,7 +22,7 @@ import { cn } from '@/lib/utils'
 interface CreateBoardModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onCreated?: (boardId: string) => void
+  onCreated?: (programId: string) => void
 }
 
 export function CreateBoardModal({
@@ -32,11 +30,8 @@ export function CreateBoardModal({
   onOpenChange,
   onCreated,
 }: CreateBoardModalProps) {
-  const { addBoard, updateBoardDetails } = useLibraryStore()
-  const { setCurrentBoardId } = useWorkspaceStore()
-  const { setBoardItems, setVisible } = useBoardSetlistStore()
-  const { updateConfig, setNumerator } = useClickStore()
-  const { setBoardMusicSettings } = useCanvasStore()
+  const createProgram = useProgramStore((s) => s.createProgram)
+  const setVisible = useBoardSetlistStore((s) => s.setVisible)
   const { plans, setPlansData } = usePcoStore()
 
   const [boardName, setBoardName] = useState('')
@@ -94,52 +89,19 @@ export function CreateBoardModal({
     setPcoError(null)
 
     try {
-      const boardId = addBoard(resolvedName)
-
+      let programId: string
       if (mode === 'pco' && selectedPlan) {
-        const details = await fetchPlanDetails(selectedPlan.serviceTypeId, selectedPlan.id)
-        const songItems = details.items.filter((i) => i.itemType === 'song')
-        updateBoardDetails(
-          boardId,
-          `Planning Center • ${selectedPlan.serviceTypeName} (${songItems.length} piese)`
-        )
-        setBoardItems(
-          boardId,
-          songItems.map((s) => ({
-            title: s.title,
-            songKey: s.songKey || 'G',
-            bpm: s.bpm || null,
-            meter: s.meter || '4/4',
-            note: s.arrangementName,
-            pcoSongId: s.songId,
-            arrangementId: s.arrangementId,
-            lyrics: s.lyrics,
-            chordChart: s.chordChart,
-          })),
-          `PCO • ${selectedPlan.dates}`
-        )
-        // Auto-sync Song #1 to DAW bar
-        const first = songItems[0]
-        if (first) {
-          if (first.songKey) setBoardMusicSettings({ boardKey: first.songKey })
-          if (first.bpm) updateConfig({ bpm: first.bpm })
-          if (first.meter) {
-            const m = first.meter.match(/^(\d+)\s*\/\s*(\d+)$/)
-            if (m) {
-              setNumerator(Math.max(1, Math.min(16, parseInt(m[1], 10))))
-            }
-          }
-        }
+        const { items } = await fetchPlanDetails(selectedPlan.serviceTypeId, selectedPlan.id)
+        programId = createProgramFromPlan(selectedPlan, items, resolvedName)
+        setVisible(programId, true)
       } else {
-        // Show empty Smart Setlist Order widget ready for manual songs if user wants
-        setVisible(boardId, false)
+        programId = createProgram({ title: resolvedName })
       }
 
-      setCurrentBoardId(boardId)
       setBoardName('')
       setMode('blank')
       onOpenChange(false)
-      onCreated?.(boardId)
+      onCreated?.(programId)
     } catch (err: any) {
       setPcoError(err?.message || 'Programul nu a putut fi creat.')
     } finally {

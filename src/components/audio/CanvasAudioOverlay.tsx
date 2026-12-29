@@ -22,7 +22,7 @@ import { isKeyboardFocused } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 import { CanvasLayer, AudioLayerContent } from '@/types/canvas'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useClickStore } from '@/store/useClickStore'
 import { getAudioClip, saveAudioClip } from '@/lib/audio/audioStorage'
 import { decodeBlobToAudioBuffer, extractWaveformPeaks, formatAudioTime } from '@/lib/audio/waveform'
@@ -49,8 +49,8 @@ export function CanvasAudioOverlay({ isDarkSurface }: CanvasAudioOverlayProps) {
     currentTool,
   } = useCanvasStore()
 
-  const { mode, currentBoardId, currentSetlistId, currentSongId, liveTheme } = useWorkspaceStore()
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const { mode, liveTheme } = useWorkspaceStore()
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
 
   const audioLayers = allLayers.filter(
     (l) => l.song_id === activeBoardId && l.type === 'AUDIO'

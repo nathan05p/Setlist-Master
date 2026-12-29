@@ -1,6 +1,7 @@
+import { pairDrawnSongs } from '@/domain/pairing'
+import { normalizeTitle, type ProgramSong } from '@/domain/program'
 import type { CanvasLayer } from '@/types/canvas'
 import type { Song } from '@/types/database'
-import type { BoardSetlistItem } from '@/store/useBoardSetlistStore'
 import { formatChord, parseChord, transposeKeyName } from '@/lib/chordEngine'
 import { getLayersBounds, type Bounds } from '@/lib/boardGeometry'
 import {
@@ -9,15 +10,13 @@ import {
   type SetlistSongLayoutItem,
 } from '@/lib/smartChords'
 
-const normalize = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ')
-
-export const isSameTitle = (a: string, b: string) => normalize(a) === normalize(b)
-
 /** One song as it sits on a board: its layers and the area they cover. */
 export interface BoardSong {
   key: string
   title: string
   songId?: string
+  /** The program row it was drawn for */
+  programItemId?: string
   layerIds: Set<string>
   bounds: Bounds
 }
@@ -34,12 +33,16 @@ function parseTitleLayer(text: string): string {
 const isFrame = (l: CanvasLayer) => l.type === 'SHAPE' && !!l.content?.isSongCard
 
 /** Groups the layers of a board by song, including boards made before layers were tagged. */
-export function getBoardSongs(layers: CanvasLayer[], songs: Song[]): BoardSong[] {
-  const byTitle = new Map(songs.map((s) => [normalize(s.title), s]))
+export function getBoardSongs(
+  layers: CanvasLayer[],
+  songs: Pick<Song, 'id' | 'title'>[]
+): BoardSong[] {
+  // Backwards, so that the first song wins: arrangements made by the migration come after it
+  const byTitle = new Map([...songs].reverse().map((s) => [normalizeTitle(s.title), s]))
   const isTitle = (l: CanvasLayer) => {
     if (l.type !== 'TEXT' || !l.content?.text) return false
     if (/-title$/.test(l.id)) return true
-    return (l.content.fontSize || 0) >= 20 && byTitle.has(normalize(parseTitleLayer(l.content.text)))
+    return (l.content.fontSize || 0) >= 20 && byTitle.has(normalizeTitle(parseTitleLayer(l.content.text)))
   }
 
   const placed = new Map<string, CanvasLayer[]>()
@@ -85,7 +88,8 @@ export function getBoardSongs(layers: CanvasLayer[], songs: Song[]): BoardSong[]
     return {
       key,
       title,
-      songId: songs.some((s) => s.id === songRef) ? songRef : byTitle.get(normalize(title))?.id,
+      songId: songs.some((s) => s.id === songRef) ? songRef : byTitle.get(normalizeTitle(title))?.id,
+      programItemId: members.find((l) => l.programItemId)?.programItemId,
       layerIds: new Set(members.map((l) => l.id)),
       bounds: getLayersBounds(members)!,
     }
@@ -98,52 +102,41 @@ export const inReadingOrder = (songs: BoardSong[]): BoardSong[] =>
     Math.abs(a.bounds.y - b.bounds.y) < 160 ? a.bounds.x - b.bounds.x : a.bounds.y - b.bounds.y
   )
 
-/** The running order of a board: its own setlist widget first, otherwise the library setlist. */
-export function getBoardProgram(
-  boardId: string,
-  items: BoardSetlistItem[],
-  setlistSongIds: string[],
-  songs: Song[]
-): SetlistSongLayoutItem[] {
-  if (items.length > 0) {
-    return items.map((it) => {
-      const lib =
-        songs.find((s) => s.id === it.librarySongId) ||
-        songs.find((s) => normalize(s.title) === normalize(it.title))
-      return {
-        id: it.id,
-        itemId: it.id,
-        boardId,
-        title: it.title,
-        songKey: it.songKey || lib?.original_key,
-        bpm: it.bpm ?? lib?.tempo ?? null,
-        meter: it.meter || lib?.time_signature || '4/4',
-        lyrics: it.lyrics || lib?.lyrics || undefined,
-        chordChart: it.chordChart || undefined,
-        structure: it.structure ?? lib?.structure ?? null,
-        note: it.note,
-        pcoSongId: it.pcoSongId,
-        librarySongId: lib?.id || it.librarySongId,
-      }
-    })
+/** A row as the board places it: always in the original key, the chords are transposed when shown */
+export const toLayoutItem = ({ item, song, order, bpm, meter }: ProgramSong): SetlistSongLayoutItem => ({
+  id: item.id,
+  itemId: item.id,
+  order,
+  title: song.title,
+  songKey: song.original_key,
+  bpm,
+  meter,
+  chordChart: song.chart,
+  note: item.note,
+  pcoSongId: song.pco?.songId,
+  librarySongId: song.id,
+})
+
+/** Which drawing belongs to which row; `extras` are the drawings no row claimed */
+export function pairWithRows(
+  onBoard: BoardSong[],
+  rows: ProgramSong[]
+): { byItem: Map<string, BoardSong>; extras: BoardSong[] } {
+  const { byItem, extras } = pairDrawnSongs(
+    onBoard,
+    rows.map(({ item, song }) => ({ itemId: item.id, songId: song.id, title: song.title }))
+  )
+  const full = new Map(onBoard.map((b) => [b.key, b]))
+  return {
+    byItem: new Map([...byItem].map(([itemId, d]) => [itemId, full.get(d.key)!])),
+    extras: extras.map((d) => full.get(d.key)!),
   }
-  return setlistSongIds
-    .map((id) => songs.find((s) => s.id === id))
-    .filter((s): s is Song => Boolean(s))
-    .map((s) => ({
-      id: s.id,
-      librarySongId: s.id,
-      title: s.title,
-      songKey: s.original_key,
-      bpm: s.tempo,
-      meter: s.time_signature || '4/4',
-      lyrics: s.lyrics,
-      structure: s.structure,
-    }))
 }
 
 export interface LiveSong {
   key: string
+  /** The program row; missing for a song that is only drawn */
+  itemId?: string
   title: string
   songId?: string
   songKey?: string | null
@@ -157,9 +150,6 @@ export interface LiveProgram {
   songs: LiveSong[]
 }
 
-const hasContent = (s: SetlistSongLayoutItem) =>
-  !!(s.lyrics?.trim() || s.chordChart?.trim() || s.structure?.length)
-
 /**
  * Everything Live mode shows, in playing order. Songs that are in the program but were never
  * placed on the board get a temporary sheet next to it, so no song is ever missing on stage.
@@ -167,25 +157,13 @@ const hasContent = (s: SetlistSongLayoutItem) =>
 export function buildLiveProgram(
   boardId: string,
   layers: CanvasLayer[],
-  program: SetlistSongLayoutItem[],
+  rows: ProgramSong[],
   songs: Song[]
 ): LiveProgram {
-  const onBoard = getBoardSongs(layers, songs)
-  const remaining = [...onBoard]
-  const take = (item: SetlistSongLayoutItem) => {
-    const idx = remaining.findIndex(
-      (b) =>
-        (!!item.librarySongId && b.songId === item.librarySongId) ||
-        normalize(b.title) === normalize(item.title)
-    )
-    return idx === -1 ? null : remaining.splice(idx, 1)[0]
-  }
-
-  const slots = program.map((item, i) => ({ item, order: i + 1, found: take(item) }))
-  const missing = slots.filter((s) => !s.found)
+  const { byItem, extras } = pairWithRows(getBoardSongs(layers, songs), rows)
+  const missing = rows.filter((r) => !byItem.has(r.item.id))
 
   let extraLayers: CanvasLayer[] = []
-  let extraSongs: BoardSong[] = []
   if (missing.length > 0) {
     const origin = computeNextToExistingOrigin(layers, 'horizontal', 0, 0)
     extraLayers = buildStructuredSetlistLayers({
@@ -195,29 +173,31 @@ export function buildLiveProgram(
       direction: 'horizontal',
       startZ: layers.length + 1,
       includeConnectors: false,
-      songs: missing.map(({ item, order }) => ({
-        ...item,
-        order,
-        lyrics: hasContent(item) ? item.lyrics : '(Piesa nu are încă versuri sau acorduri)',
+      songs: missing.map((row) => ({
+        ...toLayoutItem(row),
+        chordChart: row.song.chart.trim() || '(Piesa nu are încă versuri sau acorduri)',
       })),
     }).layers
-    extraSongs = getBoardSongs(extraLayers, songs)
+    const sheets = getBoardSongs(extraLayers, songs)
+    missing.forEach((row, i) => byItem.set(row.item.id, sheets[i]))
   }
 
-  const ordered: LiveSong[] = slots.map(({ item, found }) => {
-    const source = found || extraSongs.shift()!
+  const ordered: LiveSong[] = rows.map(({ item, song, bpm, meter }) => {
+    const drawn = byItem.get(item.id)!
     return {
-      key: source.key,
-      title: item.title,
-      songId: source.songId,
-      songKey: item.songKey,
-      bpm: item.bpm,
-      meter: item.meter,
-      bounds: source.bounds,
+      key: drawn.key,
+      itemId: item.id,
+      title: song.title,
+      // Its chords follow the song it was drawn from, which may not be the row's own arrangement
+      songId: drawn.songId ?? song.id,
+      songKey: song.original_key,
+      bpm,
+      meter,
+      bounds: drawn.bounds,
     }
   })
   // Songs on the board that are not in the program follow it, in reading order
-  inReadingOrder(remaining).forEach((b) => {
+  inReadingOrder(extras).forEach((b) => {
     const lib = songs.find((s) => s.id === b.songId)
     ordered.push({
       key: b.key,

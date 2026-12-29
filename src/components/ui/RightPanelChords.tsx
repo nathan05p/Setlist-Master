@@ -1,9 +1,11 @@
 'use client'
 
 import React, { useState } from 'react'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
+import { transposeSong } from '@/data/transposeSong'
+import { chartSections } from '@/domain/chart'
 import { getDiatonicChords, parseChord, formatChord } from '@/lib/chordEngine'
 import { cn } from '@/lib/utils'
 import {
@@ -264,7 +266,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
 }
 
 export function RightPanelChords() {
-  const { currentSongId, currentBoardId, currentSetlistId } = useWorkspaceStore()
+  const { currentSongId } = useWorkspaceStore()
   const { songs, updateSong, customDraggables = {} } = useLibraryStore()
   const {
     boardKey,
@@ -278,11 +280,13 @@ export function RightPanelChords() {
     setCurrentTool,
   } = useCanvasStore()
 
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
   const currentSong = songs.find((s) => s.id === currentSongId)
 
   const display_format = currentSong?.display_format || boardDisplayFormat || 'letters'
-  const originalKey = currentSong?.original_key || boardKey || 'G'
+  // A song can have no known key; the tools below still need one to start from
+  const knownKey = currentSong ? currentSong.original_key : boardKey
+  const originalKey = knownKey || boardKey || 'G'
   const transpose_steps = currentSong ? currentSong.transpose_steps || 0 : boardTranspose || 0
 
   const parsedOrigKey = parseChord(originalKey)
@@ -300,16 +304,19 @@ export function RightPanelChords() {
   const handleKeyChange = (key: string) => {
     setBoardMusicSettings({ boardKey: key, boardTranspose: 0 })
     if (currentSongId) {
-      updateSong(currentSongId, { original_key: key, transpose_steps: 0 })
+      updateSong(currentSongId, { original_key: key })
+      transposeSong(currentSongId, 0)
     }
   }
 
   const handleTranspose = (steps: number) => {
     setBoardMusicSettings({ boardTranspose: steps })
     if (currentSongId) {
-      updateSong(currentSongId, { transpose_steps: steps })
+      transposeSong(currentSongId, steps)
     }
   }
+
+  const sections = chartSections(currentSong?.chart ?? '').filter((s) => s.name)
 
   const keys = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Am', 'Bm', 'Cm', 'Dm', 'Em', 'Fm', 'Gm']
   const diatonicChords = [...getDiatonicChords(transposedKeyLabel), ...(customDraggables['diatonic'] || [])]
@@ -388,7 +395,7 @@ export function RightPanelChords() {
               <label className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider">
                 Tonalitate Originală
               </label>
-              {transpose_steps !== 0 && (
+              {transpose_steps !== 0 && knownKey && (
                 <span className="px-1.5 py-0.5 rounded-md bg-[#EFF1F4] text-[#354659] font-mono text-[11px] font-bold">
                   {originalKey} → {transposedKeyLabel}
                 </span>
@@ -396,10 +403,12 @@ export function RightPanelChords() {
             </div>
             <select
                 aria-label="Tonalitate originală"
-              value={originalKey}
+              value={knownKey}
               onChange={(e) => handleKeyChange(e.target.value)}
               className="w-full bg-[#F5F4F0] border border-[#DFDDD5] text-xs font-bold font-mono text-[#1A1A18] rounded-xl px-3 py-2 focus:border-[#354659] focus:bg-white outline-none transition-colors cursor-pointer"
             >
+              {!knownKey && <option value="">Alege tonalitatea</option>}
+              {knownKey && !keys.includes(knownKey) && <option value={knownKey}>Gama {knownKey}</option>}
               {keys.map((k) => (
                 <option key={k} value={k}>
                   Gama {k}
@@ -505,7 +514,7 @@ export function RightPanelChords() {
         </div>
       </CollapsibleSection>
 
-      {currentSong?.structure && currentSong.structure.length > 0 && (
+      {sections.length > 0 && (
         <CollapsibleSection
           title="Structura Piesei Curente"
           icon={<Layers className="w-3 h-3" />}
@@ -513,11 +522,12 @@ export function RightPanelChords() {
           defaultOpen={true}
         >
           <div className="flex flex-col gap-1.5">
-            {currentSong.structure.map((sec, i) => {
-              const payload = `[${sec.name}]${sec.progression ? `\n${sec.progression}` : ''}`
+            {sections.map((sec, i) => {
+              const progression = sec.chords.join('  ')
+              const payload = `[${sec.name}]${progression ? `\n${progression}` : ''}`
               return (
                 <button
-                  key={`struct-sec-${sec.id || i}`}
+                  key={`struct-sec-${i}`}
                   type="button"
                   draggable
                   onClick={() => handleQuickAddItem(payload, 'section')}
@@ -525,9 +535,9 @@ export function RightPanelChords() {
                   className="bg-[#FAF9F6] border border-[#DFDDD5] rounded-xl px-3 py-2 flex flex-col items-start text-left cursor-grab active:cursor-grabbing hover:border-[#3E463D] hover:bg-[#EDF0EC] transition-all shadow-xs"
                 >
                   <span className="font-bold text-xs text-[#4A4944]">{sec.name}</span>
-                  {sec.progression && (
+                  {progression && (
                     <span className="font-mono text-[12px] text-[#6C6961] mt-0.5">
-                      {sec.progression}
+                      {progression}
                     </span>
                   )}
                 </button>

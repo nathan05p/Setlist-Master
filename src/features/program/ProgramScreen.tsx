@@ -5,9 +5,9 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { SongPreviewDrawer } from '@/components/ui-custom/SongPreviewDrawer'
 import { WorkspaceHeader } from '@/components/ui-custom/WorkspaceHeader'
+import { useProgramStore } from '@/data/useProgramStore'
 import { MissingMessage } from '@/features/shell/MissingMessage'
 import { HOME_HREF, programHref } from '@/features/shell/routes'
-import { useLibraryStore } from '@/store/useLibraryStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { closeProgram, followSelection, openProgram } from './programSession'
 import { programTexts as t } from './texts'
@@ -21,13 +21,9 @@ export function ProgramScreen() {
   const view = params.get('view')
   const isLive = view === 'live'
 
-  const exists = useLibraryStore(
-    (s) =>
-      s.boards.some((b) => b.id === id) ||
-      s.folders.some((f) => f.setlists?.some((sl) => sl.id === id))
-  )
+  const exists = useProgramStore((s) => s.programs.some((p) => p.id === id))
   const isReady = useWorkspaceStore(
-    (s) => (s.currentBoardId || s.currentSetlistId) === id && (s.mode === 'LIVE') === isLive
+    (s) => s.currentProgramId === id && (s.mode === 'LIVE') === isLive
   )
 
   // Also when another program opens in its place; Edit and Live share one program

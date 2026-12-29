@@ -1,16 +1,19 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { AuthModal } from '@/components/auth/AuthModal'
 import { FeedbackHost, showToast } from '@/components/ui/feedback'
 import { StudioTransitionOverlay } from '@/components/ui-custom/StudioTransitionOverlay'
+import { bootData, watchOtherWindows, type BootResult } from '@/data/boot'
 import { subscribeToStorage } from '@/lib/safeStorage'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { AppNav } from './AppNav'
+import { DataFailure } from './DataFailure'
 import { HOME_HREF } from './routes'
+import { shellTexts as t } from './texts'
 
 const ClickGeneratorModal = dynamic(
   () =>
@@ -46,25 +49,39 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setClickModalOpen,
   } = useWorkspaceStore()
   const hadAccount = useRef(false)
+  const [boot, setBoot] = useState<BootResult | null>(null)
 
   const isLanding = path === '/'
   const isSharedView = path === '/s'
   const isPrivate = !isLanding && !isSharedView
+  const needsData = isPrivate && isRestored && !!currentAccount
+
+  // Not for a shared link: it has to open even where this browser's own data is damaged
+  useEffect(() => {
+    if (needsData && !boot) setBoot(bootData())
+  }, [needsData, boot])
+
+  const isReady = boot?.status === 'ready'
+  useEffect(() => {
+    if (isReady) return watchOtherWindows()
+  }, [isReady])
 
   useEffect(() => {
     void restoreSession()
-    return subscribeToStorage((status) => {
+  }, [])
+
+  useEffect(() => {
+    // Someone looking at a shared program changes nothing of their own
+    if (isSharedView) return
+    return subscribeToStorage((status, reason) => {
       const { autosaveStatus, setAutosaveStatus } = useWorkspaceStore.getState()
       if (status === autosaveStatus) return
       setAutosaveStatus(status)
       if (status === 'error') {
-        showToast(
-          'Ultimele modificări nu s-au salvat: spațiul browserului este plin sau blocat. Exportă programul în PDF și șterge programe vechi.',
-          { tone: 'error' }
-        )
+        showToast(reason === 'refused' ? t.unreadable : t.full, { tone: 'error' })
       }
     })
-  }, [])
+  }, [isSharedView])
 
   useEffect(() => {
     if (!isRestored) return
@@ -97,7 +114,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     )
   }
 
-  const canShow = isLanding || (isRestored && !!currentAccount)
+  const canShow = isLanding || (needsData && isReady)
   const hasNav = isPrivate && path !== '/program'
 
   return (
@@ -107,6 +124,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         {hasNav && canShow && <AppNav path={path} />}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#F5F4F0] text-[#1A1A18]">
           {canShow && children}
+          {needsData && boot?.status === 'failed' && <DataFailure message={boot.message} />}
         </div>
       </div>
 

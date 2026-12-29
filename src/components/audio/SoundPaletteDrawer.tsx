@@ -25,7 +25,7 @@ import {
 import { soundEngine, INSTRUMENT_PRESETS, InstrumentPreset } from '@/lib/audio/soundEngine'
 import { PianoKeyboard } from './PianoKeyboard'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 
 interface SoundPaletteDrawerProps {
   isOpen: boolean
@@ -56,8 +56,7 @@ export function SoundPaletteDrawer({ isOpen, onClose }: SoundPaletteDrawerProps)
   const [statusText, setStatusText] = useState('Pregătit — alege o notă, gamă sau acord')
 
   const { addLayer, stagePosition, stageScale, layers, setCurrentTool } = useCanvasStore()
-  const { currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
 
   const selectionResolved = useMemo(
     () => resolveSelectionToNotes({ kind, root, octave, scaleType, chordType, slashBass }),

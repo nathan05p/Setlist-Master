@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useLibraryStore } from '@/store/useLibraryStore'
+import { useProgramStore } from '@/data/useProgramStore'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
@@ -66,8 +66,8 @@ export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
 
   const { stageScale, setStageConfig, resetView } = useCanvasStore()
   const { undo, redo, canUndo, canRedo } = useBoardHistory()
-  const { updateBoardDetails, updateSetlistDetails } = useLibraryStore()
-  const { board, setlist, title, details } = useBoardProgram()
+  const updateProgram = useProgramStore((s) => s.updateProgram)
+  const { program, title, details } = useBoardProgram()
 
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
@@ -82,11 +82,6 @@ export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
   const zoomOut = () => setStageConfig({ scale: Math.max(0.25, stageScale - 0.1) })
   const zoomIn = () => setStageConfig({ scale: Math.min(3, stageScale + 0.1) })
   const zoomPercent = Math.round(stageScale * 100)
-
-  const setDetails = (value: string) => {
-    if (board) updateBoardDetails(board.id, value)
-    else if (setlist) updateSetlistDetails(setlist.id, value)
-  }
 
   return (
     <header
@@ -107,11 +102,11 @@ export function WorkspaceHeader({ liveHref }: WorkspaceHeaderProps) {
           <h1 className="truncate text-[17px] font-extrabold leading-tight tracking-tight text-[#1A1A18] sm:text-lg">
             {title}
           </h1>
-          {(board || setlist) && (
+          {program && (
             <Input
               aria-label="Detalii despre program"
               value={details}
-              onChange={(e) => setDetails(e.target.value)}
+              onChange={(e) => updateProgram(program.id, { details: e.target.value })}
               placeholder="Adaugă detalii"
               className="-ml-2 hidden h-6 w-full max-w-[420px] rounded-lg border-transparent bg-transparent px-2 text-[13px] text-ellipsis text-[#5C5A54] shadow-none transition-colors placeholder:text-[#706E67] hover:border-[#DFDDD5] focus:border-[#354659] focus:bg-white sm:block"
             />

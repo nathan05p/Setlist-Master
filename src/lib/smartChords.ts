@@ -1,6 +1,5 @@
 import { Key, Note } from '@tonaljs/tonal'
 import type { CanvasLayer } from '@/types/canvas'
-import type { SongSection } from '@/types/database'
 import { formatSectionHeader } from './pcoChordPro'
 
 export interface ChordToken {
@@ -247,8 +246,9 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
 
     // Detect chord-over-lyrics pair (line of chords followed by a lyric line)
     const rawTokens = trimmed.split(/\s+/)
+    // A row already in brackets stands on its own, like the progressions of migrated songs
     const isChordOnly =
-      rawTokens.length > 0 &&
+      !raw.includes('[') &&
       rawTokens.every((t) => CHORD_ONLY_RE.test(t.replace(/^[\[(]|[\])]$/g, '')))
 
     if (
@@ -492,6 +492,8 @@ export function syncSectionChordsToMatching(
   return { lines: next, updatedCount: targets.length }
 }
 
+const isRowOfChords = (line: SmartLine) => line.tokens.every((t) => t.word === '—')
+
 /**
  * Converts interactive SmartLines into perfectly aligned Whiteboard Canvas layers
  * (section headers, lyric rows, and spatial CHORD tags hovering right above each exact word!).
@@ -504,8 +506,7 @@ export function buildCanvasLayersFromSmartLines(
   bpm?: number | null,
   startX = 120,
   startY = 95,
-  startZ = 10,
-  sectionProgressions?: Map<string, string>
+  startZ = 10
 ): CanvasLayer[] {
   const created: CanvasLayer[] = []
   let curY = startY
@@ -561,31 +562,6 @@ export function buildCanvasLayersFromSmartLines(
         is_locked: false,
       })
       curY += 30
-
-      const matchedProg = sectionProgressions?.get(line.text.trim().toLowerCase())
-      if (matchedProg) {
-        const chords = matchedProg.split(/[\s,]+/).filter(Boolean)
-        chords.forEach((ch, idx) => {
-          created.push({
-            id: `${gid}-spch-${uid()}`,
-            song_id: boardId,
-            type: 'CHORD',
-            content: {
-              chord: ch,
-              fontSize: 15,
-              fill: '#354659',
-              fontFamily: 'JetBrains Mono',
-              fontStyle: 'bold',
-            },
-            x: startX + idx * 72,
-            y: curY,
-            rotation: 0,
-            z_index: z++,
-            is_locked: false,
-          })
-        })
-        curY += 34
-      }
       continue
     }
 
@@ -613,11 +589,12 @@ export function buildCanvasLayersFromSmartLines(
 
     // Lyric line + spatially aligned CHORD layers above it
     const hasChords = line.tokens.some((t) => !!t.chord)
-    if (hasChords) curY += 24 // leave clean breathing room for chords above the lyric line
+    const isChordRow = isRowOfChords(line)
+    if (hasChords && !isChordRow) curY += 24 // leave clean breathing room for chords above the lyric line
 
     let charCursor = 0
     const plainWords: string[] = []
-    for (const tok of line.tokens) {
+    for (const [i, tok] of line.tokens.entries()) {
       const displayWord = tok.word === '—' ? '   ' : tok.word
       if (tok.chord) {
         created.push({
@@ -631,8 +608,8 @@ export function buildCanvasLayersFromSmartLines(
             fontFamily: 'JetBrains Mono',
             fontStyle: 'bold',
           },
-          x: startX + Math.round(charCursor * approxCharPx),
-          y: curY - 24,
+          x: startX + (isChordRow ? i * 72 : Math.round(charCursor * approxCharPx)),
+          y: isChordRow ? curY : curY - 24,
           rotation: 0,
           z_index: z++,
           is_locked: false,
@@ -674,16 +651,14 @@ export interface SongBoardDropInput {
   songKey?: string | null
   bpm?: number | null
   meter?: string | null
-  lyrics?: string | null
   chordChart?: string | null
-  structure?: SongSection[] | null
   note?: string | null
   librarySongId?: string
 }
 
 /**
  * Builds clean, complete Whiteboard layers (Title + Structure outline + Section headers +
- * Progression chords + Lyrics with inline chords) when dropping a song onto the board.
+ * Lyrics with inline chords) when dropping a song onto the board.
  */
 function buildSongLayers(
   song: SongBoardDropInput,
@@ -693,61 +668,33 @@ function buildSongLayers(
   startZ = 10
 ): CanvasLayer[] {
   const gid = `drop-${Date.now()}-${uid()}`
-  const rawContent = (song.chordChart || song.lyrics || '').trim()
-  const structure = Array.isArray(song.structure) ? song.structure.filter((s) => s?.name?.trim()) : []
+  const chart = (song.chordChart || '').trim()
 
-  // Case 1: Rich lyrics/ChordPro present — parse into SmartLines & enrich with structure progressions
-  if (rawContent) {
-    const parsedLines = parseToSmartLines(rawContent)
-    const sectionOrderFromLyrics = parsedLines
-      .filter((l) => l.kind === 'section')
-      .map((l) => l.text.trim())
-
-    const hasInlineChords = parsedLines.some(
-      (l) => l.kind === 'lyric' && l.tokens.some((t) => !!t.chord)
-    )
-    const sectionProgressions = new Map<string, string>()
-    if (!hasInlineChords) {
-      for (const sec of structure) {
-        if (sec.name?.trim() && sec.progression?.trim()) {
-          sectionProgressions.set(sec.name.trim().toLowerCase(), sec.progression.trim())
-        }
-      }
-    }
-
+  if (chart) {
+    const lines = parseToSmartLines(chart)
     const layers = buildCanvasLayersFromSmartLines(
-      parsedLines,
+      lines,
       boardId,
       song.title,
       song.songKey || undefined,
       song.bpm ?? null,
       startX,
       startY,
-      startZ,
-      sectionProgressions
+      startZ
     )
+    const names = lines.filter((l) => l.kind === 'section').map((l) => l.text.trim())
+    if (names.length === 0) return layers
 
-    let nextY = layers.reduce((max, l) => Math.max(max, l.y), startY) + 42
-    let nextZ = startZ + layers.length + 1
-
-    // Add a clean Structure Overview strip right under the Title if sections exist
-    const structureNames =
-      structure.length > 0
-        ? structure.map((s) => s.name.trim())
-        : sectionOrderFromLyrics
-
-    if (structureNames.length > 0) {
-      // Shift body layers down slightly by 26px to make room for the compact structure roadmap
-      for (let i = 1; i < layers.length; i++) {
-        layers[i] = { ...layers[i], y: layers[i].y + 26 }
-      }
-      nextY += 26
-      layers.splice(1, 0, {
+    // The song body moves down to make room for the outline under the title
+    const [title, ...body] = layers
+    return [
+      title,
+      {
         id: `${gid}-roadmap`,
         song_id: boardId,
         type: 'TEXT',
         content: {
-          text: `Structură: ${structureNames.join('  →  ')}`,
+          text: `Structură: ${names.join('  →  ')}`,
           fontSize: 12.5,
           fill: '#6F6D66',
           fontFamily: 'Plus Jakarta Sans',
@@ -758,85 +705,12 @@ function buildSongLayers(
         rotation: 0,
         z_index: startZ + 1,
         is_locked: false,
-      })
-    }
-
-    // Append any extra structure sections that have progressions/lyrics not already in rawContent
-    const lowerLyricSections = new Set(sectionOrderFromLyrics.map((n) => n.toLowerCase()))
-    const missingSections = structure.filter(
-      (sec) => !lowerLyricSections.has(sec.name.trim().toLowerCase())
-    )
-
-    for (const sec of missingSections) {
-      layers.push({
-        id: `${gid}-msec-${uid()}`,
-        song_id: boardId,
-        type: 'TEXT',
-        content: {
-          text: `[${sec.name.trim()}]`,
-          fontSize: 15,
-          fill: '#4A5248',
-          fontFamily: 'Plus Jakarta Sans',
-          fontStyle: 'bold',
-        },
-        x: startX,
-        y: nextY,
-        rotation: 0,
-        z_index: nextZ++,
-        is_locked: false,
-      })
-      nextY += 30
-
-      if (sec.progression?.trim()) {
-        const chords = sec.progression.trim().split(/[\s,]+/).filter(Boolean)
-        chords.forEach((ch, idx) => {
-          layers.push({
-            id: `${gid}-mch-${uid()}`,
-            song_id: boardId,
-            type: 'CHORD',
-            content: {
-              chord: ch,
-              fontSize: 16,
-              fill: '#354659',
-              fontFamily: 'JetBrains Mono',
-              fontStyle: 'bold',
-            },
-            x: startX + idx * 72,
-            y: nextY,
-            rotation: 0,
-            z_index: nextZ++,
-            is_locked: false,
-          })
-        })
-        nextY += 34
-      }
-
-      if (sec.lyrics?.trim()) {
-        layers.push({
-          id: `${gid}-mlyr-${uid()}`,
-          song_id: boardId,
-          type: 'TEXT',
-          content: {
-            text: sec.lyrics.trim(),
-            fontSize: 17,
-            fill: '#1A1A18',
-            fontFamily: 'Plus Jakarta Sans',
-            lineHeight: 1.5,
-          },
-          x: startX,
-          y: nextY,
-          rotation: 0,
-          z_index: nextZ++,
-          is_locked: false,
-        })
-        nextY += sec.lyrics.trim().split('\n').length * 26 + 24
-      }
-    }
-
-    return layers
+      },
+      ...body.map((l) => ({ ...l, y: l.y + 26 })),
+    ]
   }
 
-  // Case 2: No full lyrics text, build cleanly from Song.structure (or provide an editable skeleton)
+  // Nothing written yet: an editable skeleton
   const created: CanvasLayer[] = []
   let curY = startY
   let z = startZ
@@ -866,20 +740,17 @@ function buildSongLayers(
   })
   curY += 38
 
-  const sectionsToRender: SongSection[] =
-    structure.length > 0
-      ? structure
-      : [
-          { id: 'def-1', name: 'Verse 1', progression: '', lyrics: 'Dublu-click pentru a adăuga versurile...' },
-          { id: 'def-2', name: 'Chorus', progression: '', lyrics: '' },
-        ]
+  const sections = [
+    { name: 'Verse 1', lyrics: 'Dublu-click pentru a adăuga versurile...' },
+    { name: 'Chorus', lyrics: '' },
+  ]
 
   created.push({
     id: `${gid}-roadmap`,
     song_id: boardId,
     type: 'TEXT',
     content: {
-      text: `Structură: ${sectionsToRender.map((s) => s.name.trim()).join('  →  ')}`,
+      text: `Structură: ${sections.map((s) => s.name.trim()).join('  →  ')}`,
       fontSize: 12.5,
       fill: '#6F6D66',
       fontFamily: 'Plus Jakarta Sans',
@@ -893,7 +764,7 @@ function buildSongLayers(
   })
   curY += 36
 
-  for (const sec of sectionsToRender) {
+  for (const sec of sections) {
     created.push({
       id: `${gid}-sec-${uid()}`,
       song_id: boardId,
@@ -913,31 +784,7 @@ function buildSongLayers(
     })
     curY += 28
 
-    if (sec.progression?.trim()) {
-      const chords = sec.progression.trim().split(/[\s,]+/).filter(Boolean)
-      chords.forEach((ch, idx) => {
-        created.push({
-          id: `${gid}-ch-${uid()}`,
-          song_id: boardId,
-          type: 'CHORD',
-          content: {
-            chord: ch,
-            fontSize: 16,
-            fill: '#354659',
-            fontFamily: 'JetBrains Mono',
-            fontStyle: 'bold',
-          },
-          x: startX + idx * 72,
-          y: curY,
-          rotation: 0,
-          z_index: z++,
-          is_locked: false,
-        })
-      })
-      curY += 32
-    }
-
-    if (sec.lyrics?.trim()) {
+    if (sec.lyrics) {
       created.push({
         id: `${gid}-lyr-${uid()}`,
         song_id: boardId,
@@ -1081,59 +928,20 @@ export function estimateSetlistPreviewCards(
 
   // First estimate each card's exact content height using a dry-run layout at (0, 0)
   const measured = songs.map((song, idx) => {
-    const rawContent = (song.chordChart || song.lyrics || '').trim()
-    const structure = Array.isArray(song.structure)
-      ? song.structure.filter((s) => s?.name?.trim())
-      : []
-
-    let estimatedContentH = 140
-    if (rawContent) {
-      const smartLines = parseToSmartLines(rawContent)
-      let h = 50 + 26 // title + structure roadmap
-      for (const ln of smartLines) {
-        if (ln.kind === 'blank') h += 16
-        else if (ln.kind === 'section') h += 42
-        else if (ln.kind === 'comment') h += 28
-        else {
-          if (ln.tokens.some((t) => !!t.chord)) h += 24
-          h += 34
-        }
+    const lines = parseToSmartLines(song.chordChart || '')
+    let contentHeight = 196 // The skeleton of a song without a chart
+    if (lines.length > 0) {
+      contentHeight = 50 + 26 // Title + outline
+      for (const line of lines) {
+        if (line.kind === 'blank') contentHeight += 16
+        else if (line.kind === 'section') contentHeight += 42
+        else if (line.kind === 'comment') contentHeight += 28
+        else contentHeight += line.tokens.some((t) => !!t.chord) && !isRowOfChords(line) ? 58 : 34
       }
-      const lowerLyricSections = new Set(
-        smartLines.filter((l) => l.kind === 'section').map((l) => l.text.trim().toLowerCase())
-      )
-      const missing = structure.filter((s) => !lowerLyricSections.has(s.name.trim().toLowerCase()))
-      for (const sec of missing) {
-        h += 30
-        if (sec.progression?.trim()) h += 34
-        if (sec.lyrics?.trim()) h += sec.lyrics.trim().split('\n').length * 26 + 24
-      }
-      estimatedContentH = Math.max(160, h + 12)
-    } else {
-      const secs =
-        structure.length > 0
-          ? structure
-          : [
-              { id: 'd1', name: 'Verse 1', progression: '', lyrics: 'Placeholder' },
-              { id: 'd2', name: 'Chorus', progression: '', lyrics: '' },
-            ]
-      let h = 74
-      for (const sec of secs) {
-        h += 28
-        if (sec.progression?.trim()) h += 32
-        if (sec.lyrics?.trim()) h += sec.lyrics.trim().split('\n').length * 26 + 24
-        else h += 16
-      }
-      estimatedContentH = Math.max(160, h + 12)
     }
-
+    const estimatedContentH = Math.max(160, contentHeight + 12)
     const height = Math.round(DEFAULT_CARD_PAD_TOP + estimatedContentH + DEFAULT_CARD_PAD_BOTTOM)
-    const sectionsCount =
-      structure.length > 0
-        ? structure.length
-        : rawContent
-          ? parseToSmartLines(rawContent).filter((l) => l.kind === 'section').length
-          : 2
+    const sectionsCount = lines.length > 0 ? lines.filter((l) => l.kind === 'section').length : 2
 
     return {
       index: idx,

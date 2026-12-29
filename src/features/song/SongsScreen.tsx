@@ -3,6 +3,9 @@
 import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowUpRight, Search } from 'lucide-react'
+import { newSongRow } from '@/data/songRows'
+import { useProgramStore } from '@/data/useProgramStore'
+import { programsUsing } from '@/domain/program'
 import { MissingMessage } from '@/features/shell/MissingMessage'
 import { SONGS_HREF, programHref } from '@/features/shell/routes'
 import { buildBoardSongDropLayers } from '@/lib/smartChords'
@@ -20,20 +23,19 @@ const songFacts = (song: Song, ...more: (string | undefined)[]) =>
 
 /** The program this song belongs to; a song without one gets a program of its own. */
 function programOfSong(song: Song): string {
-  const { boards, folders, addBoard } = useLibraryStore.getState()
-  const setlist = folders
-    .flatMap((f) => f.setlists || [])
-    .find((sl) => sl.songIds?.includes(song.id))
-  if (setlist) return setlist.id
+  const { programs, createProgram } = useProgramStore.getState()
+  const [using] = programsUsing(programs, song.id)
+  if (using) return using.id
 
   const { layers, addLayers } = useCanvasStore.getState()
-  const existing = boards.find(
-    (b) =>
-      b.name === song.title && layers.some((l) => l.song_id === b.id && l.songRef === song.id)
+  const drawn = programs.find(
+    (p) =>
+      p.title === song.title && layers.some((l) => l.song_id === p.id && l.songRef === song.id)
   )
-  if (existing) return existing.id
+  if (drawn) return drawn.id
 
-  const boardId = addBoard(song.title)
+  const row = newSongRow(song)
+  const programId = createProgram({ title: song.title, items: [row] })
   addLayers(
     buildBoardSongDropLayers(
       {
@@ -41,17 +43,16 @@ function programOfSong(song: Song): string {
         songKey: song.original_key,
         bpm: song.tempo,
         meter: song.time_signature,
-        lyrics: song.lyrics,
-        structure: song.structure,
+        chordChart: song.chart,
         librarySongId: song.id,
       },
-      boardId,
+      programId,
       120,
       120,
       1
-    )
+    ).map((layer) => ({ ...layer, programItemId: row.id }))
   )
-  return boardId
+  return programId
 }
 
 interface SongsScreenProps {
@@ -71,7 +72,7 @@ export function SongsScreen({ songId }: SongsScreenProps) {
     const q = query.trim().toLowerCase()
     if (!q) return songs
     return songs.filter(
-      (s) => s.title.toLowerCase().includes(q) || (s.lyrics || '').toLowerCase().includes(q)
+      (s) => s.title.toLowerCase().includes(q) || s.chart.toLowerCase().includes(q)
     )
   }, [songs, query])
 
@@ -142,7 +143,9 @@ export function SongsScreen({ songId }: SongsScreenProps) {
               </button>
             </li>
           ))}
-          {found.length === 0 && <li className="text-[15px] text-[#5C5A54]">{t.noResults}</li>}
+          {found.length === 0 && (
+            <li className="text-[15px] text-[#5C5A54]">{songs.length ? t.noResults : t.empty}</li>
+          )}
         </ul>
 
         {active && (
@@ -179,8 +182,8 @@ export function SongsScreen({ songId }: SongsScreenProps) {
             <textarea
               key={active.id}
               aria-label={t.lyricsLabel}
-              value={active.lyrics || ''}
-              onChange={(e) => updateSong(active.id, { lyrics: e.target.value })}
+              value={active.chart}
+              onChange={(e) => updateSong(active.id, { chart: e.target.value })}
               placeholder={t.lyricsHint}
               className={cn(
                 'mt-5 min-h-[320px] w-full flex-1 resize-none rounded-lg bg-transparent leading-[1.85] placeholder:text-[#6C6961]',

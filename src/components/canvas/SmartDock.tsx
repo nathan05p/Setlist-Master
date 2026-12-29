@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { useCanvasStore, BackgroundStyle } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import {
   MousePointer2,
   Hand,
@@ -89,14 +89,11 @@ export function SmartDock({ containerRef }: SmartDockProps) {
   } = useCanvasStore()
 
   const {
-    currentSongId,
-    currentSetlistId,
-    currentBoardId,
     openAudioStudio,
     isSoundPaletteOpen,
     setSoundPaletteOpen,
   } = useWorkspaceStore()
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
 
   const { undo, redo, canUndo, canRedo } = useBoardHistory()
 

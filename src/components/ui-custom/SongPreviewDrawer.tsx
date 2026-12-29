@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import {
@@ -25,19 +25,16 @@ export function SongPreviewDrawer() {
     currentSongId,
     isSongPreviewOpen,
     setSongPreviewOpen,
-    currentSetlistId,
-    currentBoardId,
     setSmartChordsOpen,
   } = useWorkspaceStore()
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
   const { songs, updateSong } = useLibraryStore()
   const { addLayers, setPlacingLyrics, stagePosition, stageScale, setCurrentTool } = useCanvasStore()
 
   const song = songs.find((s) => s.id === currentSongId)
   if (!isSongPreviewOpen || !song) return null
 
-  const activeBoardId = currentBoardId || currentSetlistId || song.id || 'default'
-
-  const rawLyrics = (song.lyrics || '').trim()
+  const rawLyrics = song.chart.trim()
   const detectedBlocks = rawLyrics
     ? rawLyrics
         .split(/\n\n+/)
@@ -46,13 +43,13 @@ export function SongPreviewDrawer() {
     : []
 
   const handleLyricsChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    updateSong(song.id, { lyrics: e.target.value })
+    updateSong(song.id, { chart: e.target.value })
   }
 
   const insertSectionTag = (tag: string) => {
-    const current = song.lyrics || ''
+    const current = song.chart
     const prefix = current.trim().length > 0 ? '\n\n' : ''
-    updateSong(song.id, { lyrics: `${current}${prefix}${tag}\n` })
+    updateSong(song.id, { chart: `${current}${prefix}${tag}\n` })
   }
 
   const insertDirectlyToBoard = (splitSections: boolean) => {
@@ -189,7 +186,7 @@ export function SongPreviewDrawer() {
       <div className="flex-1 overflow-hidden flex flex-col p-4 gap-2.5">
         <textarea aria-label="Versurile piesei"
           className="flex-1 w-full bg-white/95 border border-[#DFDDD5] rounded-2xl p-4 text-[#1A1A18] text-sm leading-relaxed font-sans resize-none focus:outline-none focus:border-[#354659] focus:ring-4 focus:ring-[#8BA5BE]/20 transition-all"
-          value={song.lyrics || ''}
+          value={song.chart}
           onChange={handleLyricsChange}
           placeholder={'Scrie sau dă Paste la versuri aici...\n\n[Verse 1]\n...\n\n[Chorus]\n...'}
         />

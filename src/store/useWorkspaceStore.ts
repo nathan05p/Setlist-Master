@@ -37,14 +37,11 @@ interface WorkspaceState {
   currentSongId: string | null
   setCurrentSongId: (id: string | null) => void
 
-  currentSetlistId: string | null
-  setCurrentSetlistId: (id: string | null) => void
+  currentProgramId: string | null
+  setCurrentProgramId: (id: string | null) => void
 
   isSongPreviewOpen: boolean
   setSongPreviewOpen: (isOpen: boolean) => void
-
-  currentBoardId: string | null
-  setCurrentBoardId: (id: string | null) => void
 
   // Studio Tool Drawers & Modals
   isAiStudioOpen: boolean
@@ -71,10 +68,10 @@ interface WorkspaceState {
 
 let transitionSeq = 0
 
-/** Every board (free board, setlist or song) is addressed by one id shared with its canvas layers. */
+/** A program and its board share one id; without a program, the board is that of the song. */
 export const selectActiveBoardId = (
-  s: Pick<WorkspaceState, 'currentBoardId' | 'currentSetlistId' | 'currentSongId'>
-) => s.currentBoardId || s.currentSetlistId || s.currentSongId || 'default'
+  s: Pick<WorkspaceState, 'currentProgramId' | 'currentSongId'>
+) => s.currentProgramId || s.currentSongId || 'default'
 
 export const useWorkspaceStore = create<WorkspaceState>()(
   persist(
@@ -119,26 +116,14 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       autosaveStatus: 'saved',
       setAutosaveStatus: (status) => set({ autosaveStatus: status }),
 
-      currentSongId: '1',
+      currentSongId: null,
       setCurrentSongId: (id) => set({ currentSongId: id }),
 
-      currentSetlistId: 'sl1',
-      setCurrentSetlistId: (id) =>
-        set({
-          currentSetlistId: id,
-          currentBoardId: id ? null : get().currentBoardId,
-        }),
+      currentProgramId: null,
+      setCurrentProgramId: (id) => set({ currentProgramId: id, isSongPreviewOpen: false }),
 
       isSongPreviewOpen: false,
       setSongPreviewOpen: (isOpen) => set({ isSongPreviewOpen: isOpen }),
-
-      currentBoardId: null,
-      setCurrentBoardId: (id) =>
-        set({
-          currentBoardId: id,
-          currentSetlistId: id ? null : get().currentSetlistId,
-          isSongPreviewOpen: false,
-        }),
 
       isAiStudioOpen: false,
       setAiStudioOpen: (open) => set({ isAiStudioOpen: open }),
@@ -172,8 +157,7 @@ export const useWorkspaceStore = create<WorkspaceState>()(
       skipHydration: true,
       partialize: (state) => ({
         currentSongId: state.currentSongId,
-        currentSetlistId: state.currentSetlistId,
-        currentBoardId: state.currentBoardId,
+        currentProgramId: state.currentProgramId,
         liveTheme: state.liveTheme,
       }),
     }

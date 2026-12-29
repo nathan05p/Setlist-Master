@@ -21,8 +21,12 @@ import {
   BookPlus,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { useLibraryStore } from '@/store/useLibraryStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { newSongRow } from '@/data/songRows'
+import { useProgramStore } from '@/data/useProgramStore'
+import type { ProgramSong } from '@/domain/program'
+import { useBoardProgram } from '@/hooks/use-board-program'
+import { newSong, useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { auditionChordProgression } from '@/lib/audio/soundEngine'
 import {
@@ -51,9 +55,11 @@ const MODEL_OPTIONS: { id: AiModelKey; label: string; desc: string }[] = [
   { id: 'mistral', label: 'Mistral 4', desc: 'Avansat 1T' },
 ]
 
+const nameWithKey = ({ song, key }: ProgramSong) => (key ? `${song.title} (${key})` : song.title)
+
 const PHOTO_QUICK_PROMPTS = [
   'Extrage versurile, acordurile, tonalitatea și BPM-ul din această poză.',
-  'Extrage lista completă de piese din program (setlist) cu game, BPM și notițe.',
+  'Extrage lista completă de piese din program cu game, BPM și notițe.',
   'Transcrie exact toate notițele și indicațiile scrise în imagine.',
 ]
 
@@ -76,21 +82,15 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const galleryInputRef = useRef<HTMLInputElement>(null)
 
-  const { currentSongId, currentSetlistId, currentBoardId, setCurrentSongId } = useWorkspaceStore()
-  const { songs, folders, addSong } = useLibraryStore()
+  const { currentSongId, setCurrentSongId } = useWorkspaceStore()
+  const { program, rows, currentRow } = useBoardProgram()
+  const { songs, addSong } = useLibraryStore()
   const { addLayers, addLayer, stagePosition, stageScale, layers, setCurrentTool, boardKey } =
     useCanvasStore()
 
   const activeSong = songs.find((s) => s.id === currentSongId)
-  const activeSetlist = folders
-    .flatMap((f) => f.setlists || [])
-    .find((sl) => sl.id === currentSetlistId)
-  const setlistSongs = (activeSetlist?.songIds || [])
-    .map((id) => songs.find((s) => s.id === id))
-    .filter(Boolean)
-
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
-  const effectiveKey = activeSong?.original_key || boardKey || 'G'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
+  const effectiveKey = currentRow?.key || activeSong?.original_key || boardKey || 'G'
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -104,8 +104,8 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
     mode === 'creative'
       ? [
           `Propune 2 progresii moderne pentru Bridge în gama ${effectiveKey}`,
-          setlistSongs.length >= 2
-            ? `Cum fac o tranziție armonică din ${setlistSongs[0]?.title} (${setlistSongs[0]?.original_key || 'D'}) în ${setlistSongs[1]?.title} (${setlistSongs[1]?.original_key || 'G'})?`
+          rows.length >= 2
+            ? `Cum fac o tranziție armonică din ${nameWithKey(rows[0])} în ${nameWithKey(rows[1])}?`
             : `Propune o reharmonizare worship cu slash chords în gama ${effectiveKey}`,
           `Sugerează structură și dinamică (Soft/Build/Drop) pentru ${activeSong?.title || 'piesa curentă'}`,
         ]
@@ -219,9 +219,9 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
           context: {
             songTitle: activeSong?.title,
             songKey: effectiveKey,
-            bpm: activeSong?.tempo,
-            setlistName: activeSetlist?.name,
-            setlistSongs: setlistSongs.map((s) => `${s!.title} (${s!.original_key || '?'})`),
+            bpm: currentRow?.bpm ?? activeSong?.tempo,
+            setlistName: program?.title,
+            setlistSongs: rows.map((r) => `${r.song.title} (${r.key || '?'})`),
           },
         }),
       })
@@ -330,23 +330,18 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
     lyrics: string
   ) => {
     const title = meta?.title || 'Piesă extrasă din poză'
-    const newId = addSong(
-      {
-        user_id: 'local',
+    const id = addSong(
+      newSong({
         title,
-        original_key: meta?.key || effectiveKey || 'G',
+        original_key: meta?.key || '',
         tempo: meta?.bpm || null,
-        time_signature: meta?.meter || '4/4',
-        lyrics,
-        structure: null,
-        has_track: false,
-        track_url: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      },
-      currentSetlistId || undefined
+        time_signature: meta?.meter || null,
+        chart: lyrics,
+      })
     )
-    setCurrentSongId(newId)
+    const song = useLibraryStore.getState().songs.find((s) => s.id === id)
+    if (program && song) useProgramStore.getState().addItems(program.id, [newSongRow(song)])
+    setCurrentSongId(id)
     setAddedSongIds((prev) => ({ ...prev, [msgId]: true }))
   }
 

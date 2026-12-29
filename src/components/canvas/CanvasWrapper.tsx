@@ -17,6 +17,7 @@ import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
 import { LiveStage } from './LiveStage'
+import { transposeSong } from '@/data/transposeSong'
 import { useBoardProgram } from '@/hooks/use-board-program'
 import { applySongClick } from '@/lib/click/songClick'
 import type { LiveSong } from '@/lib/boardSongs'
@@ -83,13 +84,15 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
 
   const {
     boardId: activeBoardId,
-    board: currentBoard,
-    setlist: currentSetlist,
+    program,
+    rows,
+    layoutItems,
+    currentRow,
     song: currentSong,
-    program: boardProgram,
     title: boardTitle,
     buildProgram,
   } = useBoardProgram()
+  const setActiveItem = useBoardSetlistStore((s) => s.setActiveItem)
   const boardLayers = layers.filter((l) => l.song_id === activeBoardId)
   const boardSetlist = useBoardSetlistStore(
     (s) => s.byBoard[activeBoardId] || DEFAULT_BOARD_SETLIST
@@ -103,10 +106,13 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   )
   const handleLiveSongChange = useCallback(
     (song: LiveSong) => {
-      if (song.songId) setCurrentSongId(song.songId)
+      const row = rows.find((r) => r.item.id === song.itemId)
+      const songId = row?.song.id ?? song.songId
+      if (row) setActiveItem(activeBoardId, row.item.id)
+      if (songId) setCurrentSongId(songId)
       applySongClick(song)
     },
-    [setCurrentSongId]
+    [activeBoardId, rows, setActiveItem, setCurrentSongId]
   )
 
   const showWholeBoard = () => {
@@ -140,7 +146,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   }
 
   const handleQuickAddActiveSong = () => {
-    if (currentSong?.lyrics || currentSong?.structure?.length) {
+    if (currentSong?.chart.trim()) {
       addLayers(
         buildBoardSongDropLayers(
           {
@@ -148,8 +154,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
             songKey: currentSong.original_key,
             bpm: currentSong.tempo,
             meter: currentSong.time_signature,
-            lyrics: currentSong.lyrics,
-            structure: currentSong.structure,
+            chordChart: currentSong.chart,
             librarySongId: currentSong.id,
           },
           activeBoardId
@@ -207,7 +212,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   }
 
   const changeLiveTranspose = (song: LiveSong | undefined, delta: number) => {
-    if (song?.songId) updateSong(song.songId, { transpose_steps: liveTranspose(song) + delta })
+    if (song?.songId) transposeSong(song.songId, liveTranspose(song) + delta, song.itemId)
     else setBoardMusicSettings({ boardTranspose: boardTranspose + delta })
   }
 
@@ -227,6 +232,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
           title={boardTitle}
           program={liveProgram}
           songs={songs}
+          initialItemId={currentRow?.item.id}
           initialSongId={currentSongId}
           transpose={liveTranspose}
           onTranspose={changeLiveTranspose}
@@ -313,7 +319,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
 
           {/* Warm Empty Board Onboarding Overlay */}
           {boardLayers.length === 0 &&
-            !(boardSetlist.visible && boardSetlist.items.length > 0) &&
+            !(boardSetlist.visible && rows.length > 0) &&
             !placingSetlist && (
             <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none px-6 pb-20">
               <div
@@ -330,7 +336,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
                   </div>
                   <div>
                     <h3 className="text-base font-extrabold tracking-tight">
-                      {currentBoard?.name || currentSetlist?.name || 'Tabla ta este pregătită'}
+                      {program?.title || 'Tabla ta este pregătită'}
                     </h3>
                     <p className={cn('text-xs', isDarkCanvas ? 'text-[#9C9A91]' : 'text-[#706E67]')}>
                       Alege de unde vrei să începi.
@@ -398,12 +404,11 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
                   </button>
                 </div>
 
-                {/* Opt-in Structured Setlist Placement Banner (only when a setlist has songs) */}
+                {/* Placing the whole program at once */}
                 {(() => {
-                  const candidateSongs = boardProgram
-                  if (candidateSongs.length === 0) return null
+                  if (layoutItems.length === 0) return null
                   const setlistLabel =
-                    boardSetlist.sourceLabel || currentSetlist?.name || 'Programul activ'
+                    program?.title || 'Programul activ'
 
                   return (
                     <button
@@ -411,7 +416,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
                       onClick={() => {
                         useCanvasStore.getState().setPlacingSetlist({
                           setlistName: setlistLabel,
-                          songs: candidateSongs,
+                          songs: layoutItems,
                           direction: 'horizontal',
                           includeFrames: true,
                           includeConnectors: true,
@@ -433,8 +438,8 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
                             Așază tot programul pe tablă
                           </p>
                           <p className="text-[11px] text-[#C8C5BA] truncate">
-                            {setlistLabel} • {candidateSongs.length}{' '}
-                            {candidateSongs.length === 1 ? 'piesă' : 'piese'} (alegi direcția și poziția)
+                            {setlistLabel} • {layoutItems.length}{' '}
+                            {layoutItems.length === 1 ? 'piesă' : 'piese'} (alegi direcția și poziția)
                           </p>
                         </div>
                       </div>

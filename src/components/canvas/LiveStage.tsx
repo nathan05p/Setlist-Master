@@ -40,7 +40,8 @@ interface LiveStageProps {
   title: string
   program: LiveProgram
   songs: Song[]
-  /** Library id of the song to open first */
+  /** The program row to open first, or else the library song */
+  initialItemId?: string | null
   initialSongId?: string | null
   transpose: (song: LiveSong | undefined) => number
   onTranspose: (song: LiveSong | undefined, delta: number) => void
@@ -59,6 +60,7 @@ export function LiveStage({
   title,
   program,
   songs,
+  initialItemId,
   initialSongId,
   transpose,
   onTranspose,
@@ -84,9 +86,11 @@ export function LiveStage({
 
   const stageRef = useRef<HTMLDivElement>(null)
   const [viewport, setViewport] = useState({ width: 0, height: 0 })
-  const [index, setIndex] = useState(() =>
-    Math.max(0, program.songs.findIndex((s) => s.songId && s.songId === initialSongId))
-  )
+  const [index, setIndex] = useState(() => {
+    const row = program.songs.findIndex((s) => s.itemId && s.itemId === initialItemId)
+    if (row !== -1) return row
+    return Math.max(0, program.songs.findIndex((s) => s.songId && s.songId === initialSongId))
+  })
 
   const count = program.songs.length
   const safeIndex = Math.min(index, Math.max(0, count - 1))
@@ -295,7 +299,7 @@ export function LiveStage({
           </span>
           {divider}
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold leading-tight">{current?.title || title}</p>
+            <p data-testid="live-title" className="truncate text-sm font-bold leading-tight">{current?.title || title}</p>
             <p className="mt-0.5 flex items-center gap-2 text-[13px] leading-tight opacity-90">
               {current?.songKey && (
                 <span

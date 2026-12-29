@@ -3,7 +3,6 @@ import { persist } from 'zustand/middleware'
 import { CanvasLayer } from '@/types/canvas'
 import { createSafeStorage, isRaw, type SavedValue } from '@/lib/safeStorage'
 import { CANVAS_KEY } from '@/lib/storageKeys'
-import type { SongSection } from '@/types/database'
 import type { SetlistLayoutDirection, SetlistSongLayoutItem } from '@/lib/smartChords'
 
 export interface PlacingSetlistPayload {
@@ -17,12 +16,10 @@ export interface PlacingSetlistPayload {
 export interface DraggingSongPreview {
   source: 'setlist' | 'library'
   title: string
-  songKey?: string
+  songKey?: string | null
   bpm?: number | null
-  meter?: string
-  lyrics?: string
-  chordChart?: string
-  structure?: SongSection[] | null
+  meter?: string | null
+  chordChart?: string | null
   pcoSongId?: string
   librarySongId?: string
   boardId?: string
@@ -301,6 +298,7 @@ export const useCanvasStore = create<CanvasState>()(
             y: l.y + 28,
             groupId: undefined,
             placementId: undefined,
+            programItemId: undefined,
             z_index: state.layers.length + idx + 1,
           }))
           return {

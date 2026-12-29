@@ -1,4 +1,6 @@
-import { getBoardProgram, getBoardSongs, isSameTitle } from '@/lib/boardSongs'
+import { useProgramStore } from '@/data/useProgramStore'
+import { songsForProgram } from '@/domain/program'
+import { getBoardSongs, pairWithRows } from '@/lib/boardSongs'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
@@ -11,18 +13,20 @@ const songsOnBoard = (id: string) =>
     useLibraryStore.getState().songs
   )
 
+const rowsOf = (id: string) => {
+  const program = useProgramStore.getState().programs.find((p) => p.id === id)
+  return program ? songsForProgram(program, useLibraryStore.getState().songs) : []
+}
+
 /** Points the board tools at the program from the address, whatever was open before. */
 export function openProgram(id: string) {
-  const { songs, folders } = useLibraryStore.getState()
-  const setlist = folders.flatMap((f) => f.setlists || []).find((sl) => sl.id === id)
+  const { songs } = useLibraryStore.getState()
   const workspace = useWorkspaceStore.getState()
-  if (setlist) workspace.setCurrentSetlistId(id)
-  else workspace.setCurrentBoardId(id)
+  workspace.setCurrentProgramId(id)
 
-  // A song can also exist only as layers, like on the board made by „Pe tablă”
-  const items = useBoardSetlistStore.getState().byBoard[id]?.items || []
+  // A song can also exist only as layers, like one placed by hand
   const songIds = [
-    ...getBoardProgram(id, items, setlist?.songIds || [], songs).map((s) => s.librarySongId),
+    ...rowsOf(id).map((row) => row.song.id),
     ...songsOnBoard(id).map((s) => s.songId),
   ].filter((songId) => songs.some((s) => s.id === songId))
   if (!songIds.includes(workspace.currentSongId ?? undefined)) {
@@ -63,17 +67,16 @@ export function followSelection() {
     const chosen = added.length > 0 ? added : state.selectedLayerIds
 
     const boardId = selectActiveBoardId(useWorkspaceStore.getState())
-    const picked = songsOnBoard(boardId).filter((s) => chosen.some((id) => s.layerIds.has(id)))
+    const onBoard = songsOnBoard(boardId)
+    const picked = onBoard.filter((s) => chosen.some((id) => s.layerIds.has(id)))
     // Selecting everything says nothing about which song is meant
     if (picked.length !== 1) return
 
     const [song] = picked
-    useWorkspaceStore.getState().setCurrentSongId(song.songId ?? null)
-    if (!song.songId) {
-      // Without a library song, only the row tells which one is current
-      const { byBoard, setActiveItem } = useBoardSetlistStore.getState()
-      const row = byBoard[boardId]?.items.find((it) => isSameTitle(it.title, song.title))
-      if (row) setActiveItem(boardId, row.id)
-    }
+    const rows = rowsOf(boardId)
+    const { byItem } = pairWithRows(onBoard, rows)
+    const row = rows.find((r) => byItem.get(r.item.id)?.key === song.key)
+    if (row) useBoardSetlistStore.getState().setActiveItem(boardId, row.item.id)
+    useWorkspaceStore.getState().setCurrentSongId(row?.song.id ?? song.songId ?? null)
   })
 }

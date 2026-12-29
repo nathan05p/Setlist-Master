@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
 import {
@@ -48,11 +48,11 @@ export function PcoChordUploadModal({
   initialItem,
 }: PcoChordUploadModalProps) {
   const { layers, boardKey } = useCanvasStore()
-  const { currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
+  const { currentSongId } = useWorkspaceStore()
   const { songs } = useLibraryStore()
   const { plans, setPlansData, currentPlanId, currentPlanItems } = usePcoStore()
 
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
   const activeSong = songs.find((s) => s.id === currentSongId) || null
 
   const [source, setSource] = useState<SourceKind>('board')
@@ -63,7 +63,7 @@ export function PcoChordUploadModal({
   const [planSongs, setPlanSongs] = useState<PcoItem[]>([])
   const [targetItemId, setTargetItemId] = useState<string>(initialItem?.id || '')
 
-  const [metaKey, setMetaKey] = useState(activeSong?.original_key || boardKey || 'G')
+  const [metaKey, setMetaKey] = useState(activeSong ? activeSong.original_key : boardKey)
   const [metaBpm, setMetaBpm] = useState(activeSong?.tempo ? String(activeSong.tempo) : '')
   const [metaMeter, setMetaMeter] = useState(activeSong?.time_signature || '4/4')
 

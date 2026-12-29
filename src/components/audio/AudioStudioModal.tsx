@@ -39,7 +39,7 @@ import {
 } from '@/lib/audio/audioStorage'
 import { formatFileSize } from '@/lib/click/wavEncoder'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 
 interface AudioStudioModalProps {
@@ -120,9 +120,9 @@ export function AudioStudioModal({ isOpen, onClose, initialTab = 'record' }: Aud
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const { addLayer, stagePosition, stageScale, layers, setCurrentTool } = useCanvasStore()
-  const { currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
   const { songs } = useLibraryStore()
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
+  const currentSongId = useWorkspaceStore((s) => s.currentSongId)
 
   useEffect(() => {
     if (!isOpen) return

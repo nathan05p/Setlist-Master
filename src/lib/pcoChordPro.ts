@@ -117,9 +117,9 @@ export function buildPcoChordProFromSong(
   const normalize = options.normalizeSectionHeaders ?? true
   const outLines: string[] = []
 
-  const rawLyrics = (song.lyrics || '').trim()
-  if (rawLyrics) {
-    const lines = rawLyrics.split(/\r?\n/)
+  const chart = song.chart.trim()
+  if (chart) {
+    const lines = chart.split(/\r?\n/)
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i]
       const trimmed = line.trim()
@@ -145,7 +145,8 @@ export function buildPcoChordProFromSong(
         tokens.length > 0 &&
         tokens.every((t) => CHORD_TOKEN_RE.test(t.replace(/^[\[(]|[\])]$/g, '')))
 
-      if (isChordOnlyLine && i + 1 < lines.length && lines[i + 1].trim() && !formatSectionHeader(lines[i + 1], normalize)) {
+      // A row already in brackets is ChordPro as it is
+      if (isChordOnlyLine && !line.includes('[') && i + 1 < lines.length && lines[i + 1].trim() && !formatSectionHeader(lines[i + 1], normalize)) {
         const nextLine = lines[i + 1]
         const positioned: { chord: string; charIdx: number }[] = []
         const re = /\S+/g
@@ -167,29 +168,6 @@ export function buildPcoChordProFromSong(
       }
 
       outLines.push(line)
-    }
-  }
-
-  // If song has structured progressions but no inline chords in lyrics yet, append clean section chord map
-  const hasInlineChords = outLines.some((l) => /\[[A-G][#b]?[^\]]*\]/.test(l))
-  if (!hasInlineChords && Array.isArray(song.structure) && song.structure.length > 0) {
-    if (outLines.length > 0) outLines.push('')
-    for (const sec of song.structure) {
-      const header = formatSectionHeader(`[${sec.name}]`, normalize) || sec.name
-      outLines.push(header)
-      if (sec.progression?.trim()) {
-        const chords = sec.progression
-          .trim()
-          .split(/\s+/)
-          .filter(Boolean)
-          .map((c) => (c.startsWith('[') ? c : `[${c}]`))
-          .join('   ')
-        outLines.push(chords)
-      }
-      if (sec.lyrics?.trim()) {
-        outLines.push(sec.lyrics.trim())
-      }
-      outLines.push('')
     }
   }
 

@@ -3,6 +3,8 @@
 import React, { useMemo, useState } from 'react'
 import { useHubStore, type SharedAttachment } from '@/store/useHubStore'
 import { useAuthStore } from '@/store/useAuthStore'
+import { useProgramStore } from '@/data/useProgramStore'
+import { songsForProgram } from '@/domain/program'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { getInitials } from '@/store/useProfileStore'
 import { cn } from '@/lib/utils'
@@ -36,7 +38,8 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
     createThread,
     sendMessage,
   } = useHubStore()
-  const { boards, folders, songs } = useLibraryStore()
+  const songs = useLibraryStore((s) => s.songs)
+  const programs = useProgramStore((s) => s.programs)
 
   const [selectedThreadId, setSelectedThreadId] = useState<string>(threads[0]?.id || '')
   const [draftText, setDraftText] = useState('')
@@ -60,22 +63,15 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
 
   const shareableItems: SharedAttachment[] = useMemo(() => {
     const items: SharedAttachment[] = []
-    boards.forEach((b) =>
+    programs.forEach((p) => {
+      const count = songsForProgram(p, songs).length
       items.push({
         type: 'board',
-        refId: b.id,
-        title: b.name,
-        subtitle: b.details || 'Tablă Studio',
+        refId: p.id,
+        title: p.title,
+        subtitle: `Program · ${count === 1 ? 'o piesă' : `${count} piese`}`,
       })
-    )
-    folders.flatMap((f) => f.setlists || []).forEach((sl) =>
-      items.push({
-        type: 'board',
-        refId: sl.id,
-        title: sl.name,
-        subtitle: `Setlist · ${(sl.songIds || []).length} piese`,
-      })
-    )
+    })
     audioAssets.forEach((a) =>
       items.push({
         type: 'audio',
@@ -97,7 +93,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
         type: 'lyrics',
         refId: s.id,
         title: s.title,
-        subtitle: `Versuri · Key ${s.original_key || 'G'}`,
+        subtitle: `Versuri${s.original_key ? ` · Key ${s.original_key}` : ''}`,
       })
     )
     documents.forEach((d) =>
@@ -109,7 +105,7 @@ export function MessagesHub({ onOpenAttachment }: MessagesHubProps) {
       })
     )
     return items
-  }, [boards, folders, audioAssets, scores, songs, documents])
+  }, [programs, audioAssets, scores, songs, documents])
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault()

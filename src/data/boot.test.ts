@@ -206,7 +206,7 @@ describe('first start of an existing user', () => {
       startY: 0,
       direction: 'horizontal',
       startZ: 1,
-      songs: [1, 2].map((order) => ({ ...item(`r${order}`), order, bpm: null, lyrics: '[D]Ape' })),
+      songs: [1, 2].map((order) => ({ ...item(`r${order}`), order, bpm: null, chordChart: '[D]Ape' })),
     })
     save(CANVAS_KEY, { layers }, 3)
     expect((await openPage()).bootData()).toEqual({ status: 'ready' })
@@ -419,6 +419,21 @@ describe('two windows migrating at the same instant', () => {
     })
     expect(here.bootData()).toEqual({ status: 'ready' })
     expect(snapshot()).toEqual(finished)
+  })
+
+  it('leaves its own library in place when the other window saved one that it could not see', async () => {
+    seedOldUser()
+    const [here, there] = [await openPage(), await openPage()]
+    const { setItem } = localStorage
+    // The other window does everything between this one's look at the key and its write
+    localStorage.setItem = (key, value) => {
+      localStorage.setItem = setItem
+      there.bootData()
+      setItem(key, value)
+    }
+    expect(here.bootData()).toEqual({ status: 'ready' })
+    expect(read(LIBRARY_KEY).state.songs.map((s: { title: string }) => s.title)).toContain('Oceans')
+    expect(here.useProgramStore.getState().programs).toEqual(programs())
   })
 
   it('takes back only its own values after a failure', async () => {

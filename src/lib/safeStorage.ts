@@ -1,7 +1,9 @@
 import type { PersistStorage, StorageValue } from 'zustand/middleware'
 
 export type StorageStatus = 'saved' | 'error'
-type StorageListener = (status: StorageStatus) => void
+/** 'full' = the browser did not take it; 'refused' = the saved data cannot be read, so it stays as it is */
+export type StorageFailure = 'full' | 'refused'
+type StorageListener = (status: StorageStatus, reason?: StorageFailure) => void
 
 export type Raw = Record<string, unknown>
 export const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -21,12 +23,13 @@ interface SafeStorageOptions {
 }
 
 const listeners = new Set<StorageListener>()
-const failing = new Set<string>()
+const failing = new Map<string, StorageFailure>()
 
-function report(name: string, ok: boolean) {
-  if (ok) failing.delete(name)
-  else failing.add(name)
-  listeners.forEach((l) => l(failing.size > 0 ? 'error' : 'saved'))
+function report(name: string, failure?: StorageFailure) {
+  if (failure) failing.set(name, failure)
+  else failing.delete(name)
+  const reason = failure ?? [...failing.values()][0]
+  listeners.forEach((l) => (reason ? l('error', reason) : l('saved')))
 }
 
 /** Notified after every real write to this browser's storage, successful or not. */
@@ -78,17 +81,17 @@ export function createSafeStorage<S>({
     },
     setItem: (name, value) => {
       if (!canWrite) {
-        report(name, false)
+        report(name, 'refused')
         return
       }
       if (lastKnown !== undefined && sameFields(lastKnown, value.state)) return
       try {
         localStorage.setItem(name, JSON.stringify(value))
         lastKnown = value.state
-        report(name, true)
+        report(name)
       } catch (error) {
         console.error(`Nu s-a putut salva „${name}” pe acest dispozitiv`, error)
-        report(name, false)
+        report(name, 'full')
       }
     },
     removeItem: (name) => {

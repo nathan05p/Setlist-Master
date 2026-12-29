@@ -1,16 +1,17 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import {
-  BoardSetlistItem,
-  DEFAULT_BOARD_SETLIST,
-  useBoardSetlistStore,
-} from '@/store/useBoardSetlistStore'
+import { fetchMissingChart } from '@/data/fetchMissingChart'
+import { newSongRow } from '@/data/songRows'
+import { newId, useProgramStore } from '@/data/useProgramStore'
+import { semitonesBetween } from '@/domain/key'
+import type { SongItem } from '@/domain/model'
+import { normalizeTitle, songsForProgram, type ProgramSong } from '@/domain/program'
+import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useBoardProgram } from '@/hooks/use-board-program'
 import { useClickStore } from '@/store/useClickStore'
 import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
-import { useLibraryStore } from '@/store/useLibraryStore'
-import { usePcoStore } from '@/store/usePcoStore'
+import { newSong, useLibraryStore } from '@/store/useLibraryStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import {
   DropdownMenu,
@@ -18,8 +19,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { fetchPcoPlans, fetchPlanDetails, fetchPcoSongLyrics } from '@/lib/pcoApi'
+import { toLayoutItem } from '@/lib/boardSongs'
+import { PlanningCenterDashboard } from '@/components/ui-custom/PlanningCenterDashboard'
 import { buildBoardSongDropLayers } from '@/lib/smartChords'
+import { transposeKeyName } from '@/lib/chordEngine'
 import { auditionChordText } from '@/lib/audio/soundEngine'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
 import { applySongClick } from '@/lib/click/songClick'
@@ -64,18 +67,15 @@ export function CanvasSetlistWidget({
 }: CanvasSetlistWidgetProps) {
   const widget = useBoardSetlistStore((s) => s.byBoard[boardId] || DEFAULT_BOARD_SETLIST)
   const {
-    addItem,
-    removeItem,
-    reorderItems,
     setActiveItem,
     setPosition,
     setVisible,
     toggleCollapsed,
     toggleLocked,
-    setBoardItems,
   } = useBoardSetlistStore()
 
-  const { currentRow } = useBoardProgram()
+  const { program, rows, layoutItems, currentRow } = useBoardProgram()
+  const { programs, addItems, removeItem, moveItem } = useProgramStore()
   const {
     setBoardMusicSettings,
     setDraggingSong,
@@ -86,9 +86,8 @@ export function CanvasSetlistWidget({
     layers,
     setCurrentTool,
   } = useCanvasStore()
-  const { songs, folders } = useLibraryStore()
+  const { songs, addSong, updateSong } = useLibraryStore()
   const { setCurrentSongId, setSongPreviewOpen } = useWorkspaceStore()
-  const { plans, setPlansData } = usePcoStore()
 
   // Dragging widget position
   const [isDraggingCard, setIsDraggingCard] = useState(false)
@@ -102,20 +101,16 @@ export function CanvasSetlistWidget({
   // Manual quick-add form
   const [showAddForm, setShowAddForm] = useState(false)
   const [newTitle, setNewTitle] = useState('')
-  const [newKey, setNewKey] = useState('G')
-  const [newBpm, setNewBpm] = useState('72')
+  const [newKey, setNewKey] = useState('')
+  const [newBpm, setNewBpm] = useState('')
   const [newMeter, setNewMeter] = useState('4/4')
   const [selectedLibraryId, setSelectedLibraryId] = useState<string | null>(null)
 
-  // Predefined library setlists picker
-  const [showLibrarySetlists, setShowLibrarySetlists] = useState(false)
+  // Copying the songs of another program
+  const [showPrograms, setShowPrograms] = useState(false)
 
-  // PCO inline sync picker
-  const [showPcoPicker, setShowPcoPicker] = useState(false)
-  const [isLoadingPco, setIsLoadingPco] = useState(false)
-  const [pcoErr, setPcoErr] = useState<string | null>(null)
+  const [isPcoOpen, setIsPcoOpen] = useState(false)
   const [auditioningItemId, setAuditioningItemId] = useState<string | null>(null)
-  const updateSetlistItem = useBoardSetlistStore((s) => s.updateItem)
 
   useEffect(() => {
     if (!isDraggingCard) return
@@ -148,32 +143,41 @@ export function CanvasSetlistWidget({
 
   if (!widget.visible) return null
 
-  const syncItemToDaw = (item: BoardSetlistItem) => {
-    setActiveItem(boardId, item.id)
-    // Without a library song, the key and transpose tools act on the board
-    const match = resolveLibraryMatch(item)
-    setCurrentSongId(match?.id ?? null)
-    if (item.songKey) {
-      setBoardMusicSettings({ boardKey: item.songKey })
-    }
-    applySongClick({
-      bpm: item.bpm || match?.tempo,
-      meter: item.meter || match?.time_signature,
-    })
+  const chooseRow = (row: ProgramSong) => {
+    setActiveItem(boardId, row.item.id)
+    setCurrentSongId(row.song.id)
+    if (row.song.original_key) setBoardMusicSettings({ boardKey: row.song.original_key })
+    applySongClick(row)
   }
 
-  const handleAuditionKey = async (e: React.MouseEvent, item: BoardSetlistItem) => {
+  /** Moves a row next to another one; moments between them keep their place in the program */
+  const moveRow = (from: number, to: number) => {
+    if (!program) return
+    const indexOf = (row: ProgramSong) => program.items.findIndex((i) => i.id === row.item.id)
+    moveItem(program.id, indexOf(rows[from]), indexOf(rows[to]))
+  }
+
+  /** The first song of an empty list becomes the chosen row */
+  const addRows = (added: SongItem[]) => {
+    if (!program || added.length === 0) return
+    addItems(program.id, added)
+    if (rows.length > 0) return
+    const now = useProgramStore.getState().programs.find((p) => p.id === program.id)
+    const first = now && songsForProgram(now, useLibraryStore.getState().songs)[0]
+    if (first) chooseRow(first)
+  }
+
+  const handleAuditionKey = async (e: React.MouseEvent, row: ProgramSong) => {
     e.stopPropagation()
-    syncItemToDaw(item)
-    if (!item.songKey) return
-    setAuditioningItemId(item.id)
-    await auditionChordText(item.songKey, 4)
+    chooseRow(row)
+    setAuditioningItemId(row.item.id)
+    await auditionChordText(row.key, 4)
     setTimeout(() => setAuditioningItemId(null), 700)
   }
 
-  const handleClickBpm = (e: React.MouseEvent, item: BoardSetlistItem) => {
+  const handleClickBpm = (e: React.MouseEvent, row: ProgramSong) => {
     e.stopPropagation()
-    syncItemToDaw(item)
+    chooseRow(row)
     // If metronome isn't playing yet, start it right at this song's BPM!
     if (!clickLiveScheduler.getStatus().isPlaying) {
       const latest = useClickStore.getState().config
@@ -181,53 +185,38 @@ export function CanvasSetlistWidget({
     }
   }
 
-  const resolveLibraryMatch = (item: Pick<BoardSetlistItem, 'title' | 'librarySongId'>) => {
-    if (item.librarySongId) {
-      const byId = songs.find((s) => s.id === item.librarySongId)
-      if (byId) return byId
-    }
-    const norm = item.title.trim().toLowerCase()
-    return songs.find((s) => s.title.trim().toLowerCase() === norm) || null
-  }
-
   const openSheet = (songId: string) => {
     setCurrentSongId(songId)
     setSongPreviewOpen(true)
   }
 
-  const buildDragPayload = (item: BoardSetlistItem): DraggingSongPreview => {
-    const libMatch = resolveLibraryMatch(item)
-    return {
-      source: 'setlist',
-      title: item.title,
-      songKey: item.songKey || libMatch?.original_key,
-      bpm: item.bpm ?? libMatch?.tempo ?? null,
-      meter: item.meter || libMatch?.time_signature || '4/4',
-      lyrics: item.lyrics || libMatch?.lyrics || undefined,
-      chordChart: item.chordChart || undefined,
-      structure: item.structure ?? libMatch?.structure ?? null,
-      pcoSongId: item.pcoSongId,
-      librarySongId: libMatch?.id || item.librarySongId,
-      boardId,
-      itemId: item.id,
-    }
-  }
-
-  const handleRowDragStart = (e: React.DragEvent, item: BoardSetlistItem, idx: number) => {
+  const handleRowDragStart = (e: React.DragEvent, row: ProgramSong, idx: number) => {
     setDragRowIdx(idx)
-    const payload = buildDragPayload(item)
+    const { title, songKey, bpm, meter, chordChart, pcoSongId } = toLayoutItem(row)
+    const payload: DraggingSongPreview = {
+      source: 'setlist',
+      title,
+      songKey,
+      bpm,
+      meter,
+      chordChart,
+      pcoSongId,
+      librarySongId: row.song.id,
+      boardId,
+      itemId: row.item.id,
+    }
     setDraggingSong(payload)
 
     e.dataTransfer.effectAllowed = 'copyMove'
     e.dataTransfer.setData('application/vnd.setlistmaster.board-song', JSON.stringify(payload))
-    e.dataTransfer.setData('text/plain', item.title)
+    e.dataTransfer.setData('text/plain', row.song.title)
 
     // Create a crisp, compact floating drag pill so dragging to canvas feels effortless
     if (typeof document !== 'undefined' && e.dataTransfer.setDragImage) {
       const ghost = document.createElement('div')
       ghost.style.cssText =
         'position:fixed;top:-9999px;left:-9999px;display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:12px;background:#1F1F1D;color:#FAF9F6;font-family:inherit;font-size:12px;font-weight:700;box-shadow:0 12px 28px rgba(0,0,0,0.22);border:1px solid rgba(255,255,255,0.12);white-space:nowrap;'
-      ghost.textContent = `♪ ${item.title}${item.songKey ? `  •  ${item.songKey}` : ''}`
+      ghost.textContent = `♪ ${row.song.title}${row.key ? `  •  ${row.key}` : ''}`
       document.body.appendChild(ghost)
       e.dataTransfer.setDragImage(ghost, 20, 18)
       requestAnimationFrame(() => {
@@ -236,28 +225,14 @@ export function CanvasSetlistWidget({
     }
   }
 
-  const handleQuickDropToBoard = async (e: React.MouseEvent, item: BoardSetlistItem) => {
+  const handleQuickDropToBoard = async (e: React.MouseEvent, row: ProgramSong) => {
     e.stopPropagation()
-    syncItemToDaw(item)
-    const payload = buildDragPayload(item)
-    let lyrics = payload.lyrics
-    let chordChart = payload.chordChart
-    let structure = payload.structure
-
-    if (!lyrics && !chordChart && (!structure || structure.length === 0) && item.pcoSongId) {
-      try {
-        setDroppingItemId(item.id)
-        const res = await fetchPcoSongLyrics(item.pcoSongId)
-        chordChart = res.best?.chordChart || undefined
-        lyrics = res.best?.lyrics || undefined
-        if (chordChart || lyrics) {
-          updateSetlistItem(boardId, item.id, { chordChart, lyrics })
-        }
-      } catch {
-        // fallback to skeleton
-      } finally {
-        setDroppingItemId(null)
-      }
+    chooseRow(row)
+    const layout = toLayoutItem(row)
+    if (!row.song.chart.trim() && layout.pcoSongId) {
+      setDroppingItemId(row.item.id)
+      layout.chordChart = await fetchMissingChart(row.song.id, layout.pcoSongId)
+      setDroppingItemId(null)
     }
 
     const containerW = containerRef?.current?.clientWidth || 960
@@ -266,17 +241,7 @@ export function CanvasSetlistWidget({
     const dropY = Math.round((containerH * 0.2 - stagePosition.y) / stageScale)
 
     const created = buildBoardSongDropLayers(
-      {
-        title: item.title,
-        songKey: item.songKey,
-        bpm: item.bpm,
-        meter: item.meter,
-        lyrics,
-        chordChart,
-        structure,
-        note: item.note,
-        librarySongId: payload.librarySongId,
-      },
+      layout,
       boardId,
       Math.max(80, dropX),
       Math.max(90, dropY),
@@ -286,28 +251,30 @@ export function CanvasSetlistWidget({
     setCurrentTool('pointer')
   }
 
+  const matchedSong = selectedLibraryId
+    ? songs.find((s) => s.id === selectedLibraryId)
+    : songs.find((s) => normalizeTitle(s.title) === normalizeTitle(newTitle))
+
   const handleAddManual = () => {
     if (!newTitle.trim()) return
     const parsedBpm = parseInt(newBpm, 10)
-    const matchedSong = selectedLibraryId
-      ? songs.find((s) => s.id === selectedLibraryId)
-      : songs.find((s) => s.title.trim().toLowerCase() === newTitle.trim().toLowerCase())
+    const bpm = parsedBpm >= 20 && parsedBpm <= 300 ? parsedBpm : null
 
-    addItem(boardId, {
-      title: newTitle.trim(),
-      songKey: newKey.trim() || matchedSong?.original_key || 'G',
-      bpm:
-        !isNaN(parsedBpm) && parsedBpm >= 20 && parsedBpm <= 300
-          ? parsedBpm
-          : matchedSong?.tempo || null,
-      meter: newMeter || matchedSong?.time_signature || '4/4',
-      librarySongId: matchedSong?.id,
-      lyrics: matchedSong?.lyrics || undefined,
-      structure: matchedSong?.structure || null,
-    })
-    // The first song of an empty list becomes the chosen row
-    if (widget.items.length === 0) setCurrentSongId(matchedSong?.id ?? null)
+    if (matchedSong) {
+      const row = newSongRow(matchedSong)
+      if (newKey && !matchedSong.original_key) updateSong(matchedSong.id, { original_key: newKey })
+      else if (newKey) row.transpose = semitonesBetween(matchedSong.original_key, newKey) ?? row.transpose
+      addRows([{ ...row, bpm: bpm === matchedSong.tempo ? null : bpm }])
+    } else {
+      const id = addSong(
+        newSong({ title: newTitle.trim(), original_key: newKey, tempo: bpm, time_signature: newMeter })
+      )
+      addRows([newSongRow(useLibraryStore.getState().songs.find((s) => s.id === id)!)])
+    }
     setNewTitle('')
+    setNewKey('')
+    setNewBpm('')
+    setNewMeter('4/4')
     setSelectedLibraryId(null)
     setShowAddForm(false)
   }
@@ -319,60 +286,7 @@ export function CanvasSetlistWidget({
           .slice(0, 4)
       : []
 
-  const handleOpenPcoPicker = async () => {
-    const next = !showPcoPicker
-    setShowPcoPicker(next)
-    setPcoErr(null)
-    if (next && plans.length === 0) {
-      try {
-        setIsLoadingPco(true)
-        const data = await fetchPcoPlans()
-        setPlansData(data.serviceTypes, data.plans)
-      } catch (err: any) {
-        setPcoErr(err?.message || 'Nu am putut încărca planurile din Planning Center.')
-      } finally {
-        setIsLoadingPco(false)
-      }
-    }
-  }
-
-  const handleImportPcoPlan = async (serviceTypeId: string, planId: string, label: string) => {
-    try {
-      setIsLoadingPco(true)
-      setPcoErr(null)
-      const details = await fetchPlanDetails(serviceTypeId, planId)
-      const songsOnly = details.items.filter((i) => i.itemType === 'song')
-      if (songsOnly.length === 0) {
-        setPcoErr('Planul ales nu conține piese.')
-        return
-      }
-      setBoardItems(
-        boardId,
-        songsOnly.map((s) => ({
-          title: s.title,
-          songKey: s.songKey || 'G',
-          bpm: s.bpm || null,
-          meter: s.meter || '4/4',
-          note: s.arrangementName,
-          pcoSongId: s.songId,
-          arrangementId: s.arrangementId,
-          lyrics: s.lyrics,
-          chordChart: s.chordChart,
-        })),
-        `PCO • ${label}`
-      )
-      // Sync first song immediately to DAW bar
-      const first = songsOnly[0]
-      setCurrentSongId(resolveLibraryMatch(first)?.id ?? null)
-      if (first.songKey) setBoardMusicSettings({ boardKey: first.songKey })
-      applySongClick(first)
-      setShowPcoPicker(false)
-    } catch (err: any) {
-      setPcoErr(err?.message || 'Eroare la importul din PCO.')
-    } finally {
-      setIsLoadingPco(false)
-    }
-  }
+  const otherPrograms = programs.filter((p) => p.id !== program?.id)
 
   return (
     <div
@@ -423,9 +337,9 @@ export function CanvasSetlistWidget({
               <div className="text-xs font-extrabold leading-tight truncate tracking-tight">
                 Ordinea pieselor
               </div>
-              {widget.sourceLabel && !widget.collapsed && (
+              {program && !widget.collapsed && (
                 <div className="text-[11px] font-medium opacity-80 truncate">
-                  {widget.sourceLabel}
+                  {program.title}
                 </div>
               )}
             </div>
@@ -475,7 +389,7 @@ export function CanvasSetlistWidget({
           <div className="p-2.5 space-y-2">
             {/* Song Rows */}
             <div className="max-h-[300px] overflow-y-auto space-y-1.5 pr-0.5">
-              {widget.items.length === 0 ? (
+              {rows.length === 0 ? (
                 <div
                   className={cn(
                     'py-5 px-3 rounded-xl border border-dashed text-center space-y-1.5',
@@ -484,22 +398,26 @@ export function CanvasSetlistWidget({
                       : 'border-[#C8CBC2] text-[#6C6961]'
                   )}
                 >
-                  <p className="text-xs font-bold">Nicio piesă în ordine încă</p>
+                  <p className="text-xs font-bold">
+                    {program ? 'Nicio piesă în ordine încă' : 'Aceasta este tabla unei singure piese'}
+                  </p>
                   <p className="text-[11px] opacity-80">
-                    Importă programul din Planning Center sau adaugă manual piesele una sub alta.
+                    {program
+                      ? 'Importă programul din Planning Center sau adaugă manual piesele una sub alta.'
+                      : 'Ordinea pieselor se face într-un program. Deschide unul din Acasă.'}
                   </p>
                 </div>
               ) : (
-                widget.items.map((item, idx) => {
-                  const isActive = currentRow?.id === item.id
+                rows.map((row, idx) => {
+                  const isActive = currentRow?.item.id === row.item.id
                   const isOver = overRowIdx === idx && dragRowIdx !== idx
                   const isDraggingThis = dragRowIdx === idx
-                  const libMatch = resolveLibraryMatch(item)
+                  const { item, song } = row
                   return (
                     <div
                       key={item.id}
                       draggable
-                      onDragStart={(e) => handleRowDragStart(e, item, idx)}
+                      onDragStart={(e) => handleRowDragStart(e, row, idx)}
                       onDragOver={(e) => {
                         e.preventDefault()
                         e.stopPropagation()
@@ -512,7 +430,7 @@ export function CanvasSetlistWidget({
                         e.preventDefault()
                         e.stopPropagation()
                         if (dragRowIdx !== null && dragRowIdx !== idx) {
-                          reorderItems(boardId, dragRowIdx, idx)
+                          moveRow(dragRowIdx, idx)
                         }
                         setDragRowIdx(null)
                         setOverRowIdx(null)
@@ -523,7 +441,7 @@ export function CanvasSetlistWidget({
                         setOverRowIdx(null)
                         setDraggingSong(null)
                       }}
-                      onClick={() => syncItemToDaw(item)}
+                      onClick={() => chooseRow(row)}
                       title="Trage pe tablă pentru a plasa versurile & structura (sau trage în listă pentru reordonare)"
                       className={cn(
                         'group rounded-xl border px-2.5 py-2 transition-all duration-200 cursor-grab active:cursor-grabbing',
@@ -562,20 +480,20 @@ export function CanvasSetlistWidget({
                             aria-current={isActive}
                             onClick={(e) => {
                               e.stopPropagation()
-                              syncItemToDaw(item)
+                              chooseRow(row)
                             }}
                             className="min-w-0 truncate text-left text-[13px] font-bold"
                           >
-                            {item.title}
+                            {song.title}
                           </button>
                         </div>
 
                         <div className="-my-1 flex shrink-0 items-center">
                           <button
                             type="button"
-                            onClick={(e) => handleQuickDropToBoard(e, item)}
+                            onClick={(e) => handleQuickDropToBoard(e, row)}
                             disabled={droppingItemId === item.id}
-                            aria-label={`Plasează pe tablă ${item.title}`}
+                            aria-label={`Plasează pe tablă ${song.title}`}
                             title="Plasează piesa cu versuri și structură pe tablă"
                             className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-current/10"
                           >
@@ -589,36 +507,35 @@ export function CanvasSetlistWidget({
                           <div onClick={(e) => e.stopPropagation()}>
                             <DropdownMenu>
                               <DropdownMenuTrigger
-                                aria-label={`Opțiuni pentru ${item.title}`}
+                                aria-label={`Opțiuni pentru ${song.title}`}
                                 className="flex h-11 w-11 items-center justify-center rounded-lg hover:bg-current/10"
                               >
                                 <Ellipsis className="h-4 w-4" />
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end" className="w-52 rounded-2xl p-1.5">
                                 <DropdownMenuItem
-                                  disabled={!libMatch}
-                                  onClick={() => libMatch && openSheet(libMatch.id)}
+                                  onClick={() => openSheet(song.id)}
                                   className={MENU_ITEM}
                                 >
                                   <FileText /> Vezi foaia
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   disabled={idx === 0}
-                                  onClick={() => reorderItems(boardId, idx, idx - 1)}
+                                  onClick={() => moveRow(idx, idx - 1)}
                                   className={MENU_ITEM}
                                 >
                                   <ArrowUp /> Mută mai sus
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
-                                  disabled={idx === widget.items.length - 1}
-                                  onClick={() => reorderItems(boardId, idx, idx + 1)}
+                                  disabled={idx === rows.length - 1}
+                                  onClick={() => moveRow(idx, idx + 1)}
                                   className={MENU_ITEM}
                                 >
                                   <ArrowDown /> Mută mai jos
                                 </DropdownMenuItem>
                                 <DropdownMenuItem
                                   variant="destructive"
-                                  onClick={() => removeItem(boardId, item.id)}
+                                  onClick={() => program && removeItem(program.id, item.id)}
                                   className={MENU_ITEM}
                                 >
                                   <Trash2 /> Elimină piesa
@@ -631,11 +548,11 @@ export function CanvasSetlistWidget({
 
                       {/* Row 2: Clickable Key + BPM badges + subtle lyrics/structure hint */}
                       <div className="mt-1.5 pl-7 flex items-center gap-1.5 flex-wrap">
-                        {item.songKey && (
+                        {row.key && (
                           <button
                             type="button"
-                            onClick={(e) => handleAuditionKey(e, item)}
-                            title={`Ascultă tonalitatea ${item.songKey} și setează pe bara DAW`}
+                            onClick={(e) => handleAuditionKey(e, row)}
+                            title={`Ascultă tonalitatea ${row.key} și setează pe bara DAW`}
                             className={cn(
                               'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition-all active:scale-95',
                               auditioningItemId === item.id
@@ -646,15 +563,15 @@ export function CanvasSetlistWidget({
                             )}
                           >
                             <Volume2 className="w-2.5 h-2.5 opacity-75" />
-                            {item.songKey}
+                            {row.key}
                           </button>
                         )}
 
-                        {item.bpm && (
+                        {row.bpm && (
                           <button
                             type="button"
-                            onClick={(e) => handleClickBpm(e, item)}
-                            title={`Pornește / actualizează metronomul la ${item.bpm} BPM (${item.meter})`}
+                            onClick={(e) => handleClickBpm(e, row)}
+                            title={`Pornește / actualizează metronomul la ${row.bpm} BPM (${row.meter})`}
                             className={cn(
                               'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-semibold border transition-all active:scale-95',
                               isDarkSurface
@@ -663,8 +580,8 @@ export function CanvasSetlistWidget({
                             )}
                           >
                             <Timer className="w-2.5 h-2.5 opacity-70" />
-                            {item.bpm} BPM
-                            {item.meter && <span className="opacity-80">• {item.meter}</span>}
+                            {row.bpm} BPM
+                            <span className="opacity-80">• {row.meter}</span>
                           </button>
                         )}
 
@@ -674,66 +591,6 @@ export function CanvasSetlistWidget({
                 })
               )}
             </div>
-
-            {/* Inline PCO Quick Plan Picker */}
-            {showPcoPicker && (
-              <div
-                className={cn(
-                  'p-2.5 rounded-xl border space-y-2',
-                  isDarkSurface
-                    ? 'bg-[#181816] border-[#2E2E2B]'
-                    : 'bg-[#F4F2EC] border-[#E2E0D8]'
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
-                    Alege program din Planning Center
-                  </span>
-                  <button
-                aria-label="Închide lista de programe"
-                    type="button"
-                    onClick={() => setShowPcoPicker(false)}
-                    className="opacity-60 hover:opacity-100"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-
-                {pcoErr && <p className="text-[11px] text-[#9E473E] font-semibold">{pcoErr}</p>}
-
-                {isLoadingPco ? (
-                  <div className="flex items-center justify-center gap-2 py-3 text-xs opacity-70">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    Se încarcă planurile...
-                  </div>
-                ) : (
-                  <div className="max-h-36 overflow-y-auto space-y-1">
-                    {plans.slice(0, 10).map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        onClick={() =>
-                          handleImportPcoPlan(p.serviceTypeId, p.id, `${p.dates}`)
-                        }
-                        className={cn(
-                          'w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors flex items-center justify-between gap-2',
-                          isDarkSurface
-                            ? 'hover:bg-white/10 text-[#E6E5DF]'
-                            : 'hover:bg-white text-[#1A1A18]'
-                        )}
-                      >
-                        <span className="truncate">
-                          {p.dates} — {p.serviceTypeName}
-                        </span>
-                        <span className="text-[11px] font-mono opacity-80 shrink-0">
-                          Importă
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
 
             {/* Inline Manual Add Form */}
             {showAddForm && (
@@ -771,9 +628,9 @@ export function CanvasSetlistWidget({
                         onClick={() => {
                           setSelectedLibraryId(s.id)
                           setNewTitle(s.title)
-                          if (s.original_key) setNewKey(s.original_key)
-                          if (s.tempo) setNewBpm(String(s.tempo))
-                          if (s.time_signature) setNewMeter(s.time_signature)
+                          setNewKey(transposeKeyName(s.original_key, newSongRow(s).transpose))
+                          setNewBpm(s.tempo ? String(s.tempo) : '')
+                          setNewMeter(s.time_signature || '4/4')
                         }}
                         className="w-full px-2.5 py-1.5 text-left text-[12px] font-semibold text-[#1A1A18] hover:bg-[#F5F4F0] flex items-center justify-between gap-2"
                       >
@@ -797,6 +654,14 @@ export function CanvasSetlistWidget({
                         : 'bg-white border-[#DFDDD5] text-[#354659]'
                     )}
                   >
+                    <option value="" className="text-[#1A1A18]">
+                      Tonalitate
+                    </option>
+                    {newKey && !QUICK_KEYS.includes(newKey) && (
+                      <option value={newKey} className="text-[#1A1A18]">
+                        {newKey}
+                      </option>
+                    )}
                     {QUICK_KEYS.map((k) => (
                       <option key={k} value={k} className="text-[#1A1A18]">
                         {k}
@@ -820,6 +685,7 @@ export function CanvasSetlistWidget({
                   <select
                 aria-label="Măsură"
                     value={newMeter}
+                    disabled={!!matchedSong}
                     onChange={(e) => setNewMeter(e.target.value)}
                     className={cn(
                       'h-8 px-1.5 rounded-lg font-mono text-xs font-bold border outline-none',
@@ -856,31 +722,13 @@ export function CanvasSetlistWidget({
             )}
 
             {/* Primary Opt-in CTA: Așază piesele pe tablă */}
-            {widget.items.length > 0 && (
+            {rows.length > 0 && (
               <button
                 type="button"
                 onClick={() => {
-                  const mapped = widget.items.map((item) => {
-                    const libMatch = resolveLibraryMatch(item)
-                    return {
-                      id: item.id,
-                      title: item.title,
-                      songKey: item.songKey || libMatch?.original_key,
-                      bpm: item.bpm ?? libMatch?.tempo ?? null,
-                      meter: item.meter || libMatch?.time_signature || '4/4',
-                      lyrics: item.lyrics || libMatch?.lyrics || undefined,
-                      chordChart: item.chordChart || undefined,
-                      structure: item.structure ?? libMatch?.structure ?? null,
-                      note: item.note,
-                      pcoSongId: item.pcoSongId,
-                      librarySongId: libMatch?.id || item.librarySongId,
-                      boardId,
-                      itemId: item.id,
-                    }
-                  })
                   setPlacingSetlist({
-                    setlistName: widget.sourceLabel || 'Programul activ',
-                    songs: mapped,
+                    setlistName: program?.title || 'Programul activ',
+                    songs: layoutItems,
                     direction: 'horizontal',
                     includeFrames: true,
                     includeConnectors: true,
@@ -900,8 +748,8 @@ export function CanvasSetlistWidget({
               </button>
             )}
 
-            {/* Predefined Library Setlists Picker */}
-            {showLibrarySetlists && (
+            {/* The songs of another program */}
+            {showPrograms && (
               <div
                 className={cn(
                   'p-2.5 rounded-xl border space-y-2',
@@ -912,92 +760,61 @@ export function CanvasSetlistWidget({
               >
                 <div className="flex items-center justify-between">
                   <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#5C5A54]">
-                    Alege un program salvat
+                    Copiază piesele din
                   </span>
                   <button
                 aria-label="Închide lista de programe salvate"
                     type="button"
-                    onClick={() => setShowLibrarySetlists(false)}
+                    onClick={() => setShowPrograms(false)}
                     className="opacity-60 hover:opacity-100"
                   >
                     <X className="w-3 h-3" />
                   </button>
                 </div>
 
-                {(() => {
-                  const allLibrarySetlists = folders.flatMap((f) =>
-                    (f.setlists || []).map((sl) => ({ folderName: f.name, setlist: sl }))
-                  )
-                  if (allLibrarySetlists.length === 0) {
-                    return (
-                      <p className="text-[11px] opacity-70 py-2 text-center">
-                        Nu există programe salvate încă.
-                      </p>
-                    )
-                  }
-                  return (
-                    <div className="max-h-36 overflow-y-auto space-y-1">
-                      {allLibrarySetlists.map(({ folderName, setlist }) => {
-                        const resolved = (setlist.songIds || [])
-                          .map((id) => songs.find((s) => s.id === id))
-                          .filter((s): s is NonNullable<typeof s> => Boolean(s))
-                        return (
-                          <button
-                            key={setlist.id}
-                            type="button"
-                            disabled={resolved.length === 0}
-                            onClick={() => {
-                              setBoardItems(
-                                boardId,
-                                resolved.map((s) => ({
-                                  title: s.title,
-                                  songKey: s.original_key || 'G',
-                                  bpm: s.tempo || null,
-                                  meter: s.time_signature || '4/4',
-                                  librarySongId: s.id,
-                                  lyrics: s.lyrics || undefined,
-                                  structure: s.structure || null,
-                                })),
-                                setlist.name
-                              )
-                              const first = resolved[0]
-                              setCurrentSongId(first.id)
-                              if (first?.original_key) {
-                                setBoardMusicSettings({ boardKey: first.original_key })
-                              }
-                              applySongClick({ bpm: first.tempo, meter: first.time_signature })
-                              setShowLibrarySetlists(false)
-                            }}
-                            className={cn(
-                              'w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors flex items-center justify-between gap-2 disabled:opacity-45',
-                              isDarkSurface
-                                ? 'hover:bg-white/10 text-[#E6E5DF]'
-                                : 'hover:bg-white text-[#1A1A18]'
-                            )}
-                          >
-                            <span className="truncate">
-                              {setlist.name}{' '}
-                              <span className="opacity-80 font-normal">({folderName})</span>
-                            </span>
-                            <span className="text-[11px] font-mono opacity-80 shrink-0">
-                              {resolved.length} piese
-                            </span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  )
-                })()}
+                {otherPrograms.length === 0 ? (
+                  <p className="text-[11px] opacity-70 py-2 text-center">
+                    Nu există alt program din care să copiezi.
+                  </p>
+                ) : (
+                  <div className="max-h-36 overflow-y-auto space-y-1">
+                    {otherPrograms.map((other) => {
+                      const items = songsForProgram(other, songs).map((r) => r.item)
+                      return (
+                        <button
+                          key={other.id}
+                          type="button"
+                          disabled={items.length === 0}
+                          onClick={() => {
+                            addRows(items.map((item) => ({ ...item, id: newId(), pcoItemId: undefined })))
+                            setShowPrograms(false)
+                          }}
+                          className={cn(
+                            'w-full text-left px-2.5 py-1.5 rounded-lg text-[12px] font-semibold transition-colors flex items-center justify-between gap-2 disabled:opacity-45',
+                            isDarkSurface
+                              ? 'hover:bg-white/10 text-[#E6E5DF]'
+                              : 'hover:bg-white text-[#1A1A18]'
+                          )}
+                        >
+                          <span className="truncate">{other.title}</span>
+                          <span className="text-[11px] font-mono opacity-80 shrink-0">
+                            {items.length === 1 ? 'o piesă' : `${items.length} piese`}
+                          </span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )}
               </div>
             )}
 
             {/* Footer Action Buttons */}
+            {program && (
             <div className="grid grid-cols-3 gap-1.5 pt-0.5">
               <button
                 type="button"
                 onClick={() => {
-                  setShowPcoPicker(false)
-                  setShowLibrarySetlists(false)
+                  setShowPrograms(false)
                   setShowAddForm(!showAddForm)
                 }}
                 className={cn(
@@ -1015,8 +832,7 @@ export function CanvasSetlistWidget({
                 type="button"
                 onClick={() => {
                   setShowAddForm(false)
-                  setShowPcoPicker(false)
-                  setShowLibrarySetlists(!showLibrarySetlists)
+                  setShowPrograms(!showPrograms)
                 }}
                 className={cn(
                   'flex items-center justify-center gap-1 py-2 px-2 rounded-xl text-[11px] font-bold border transition-all active:scale-95',
@@ -1033,8 +849,8 @@ export function CanvasSetlistWidget({
                 type="button"
                 onClick={() => {
                   setShowAddForm(false)
-                  setShowLibrarySetlists(false)
-                  handleOpenPcoPicker()
+                  setShowPrograms(false)
+                  setIsPcoOpen(true)
                 }}
                 className={cn(
                   'flex items-center justify-center gap-1 py-2 px-2 rounded-xl text-[11px] font-bold border transition-all active:scale-95',
@@ -1047,9 +863,11 @@ export function CanvasSetlistWidget({
                 <span className="truncate">Din PCO</span>
               </button>
             </div>
+            )}
           </div>
         )}
       </div>
+      <PlanningCenterDashboard open={isPcoOpen} onOpenChange={setIsPcoOpen} />
     </div>
   )
 }

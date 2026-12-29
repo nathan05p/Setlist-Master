@@ -2,6 +2,7 @@ export const songsTexts = {
   title: 'Piese',
   search: 'Caută după titlu sau vers',
   noResults: 'Nicio piesă găsită.',
+  empty: 'Nu ai încă nicio piesă. O poți adăuga dintr-un program sau din Planning Center.',
   noKey: 'fără tonalitate',
   onBoard: 'Pe tablă',
   larger: 'Mărește textul',

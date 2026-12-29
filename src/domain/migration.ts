@@ -1,18 +1,52 @@
-import type { Board, Folder, Song } from '@/types/database'
 import { composeChart, type OldSection } from './chart'
 import { hasLines, ownChart, sameChart, type OldContent } from './chartMerge'
 import { semitonesBetween } from './key'
-import type { LibrarySong, Program, SongItem } from './model'
+import type { DisplayFormat, LibrarySong, Program, SongItem } from './model'
 import { pairDrawnSongs, type DrawnSong } from './pairing'
 import { normalizeTitle } from './program'
 
-export type OldSong = Song
-export type OldFolder = Folder
+export interface OldSong {
+  id: string
+  user_id: string
+  title: string
+  original_key: string
+  tempo: number | null
+  time_signature: string | null
+  lyrics: string | null
+  structure: (OldSection & { id: string })[] | null
+  has_track: boolean
+  track_url: string | null
+  created_at: string
+  updated_at: string
+  display_format?: DisplayFormat
+  transpose_steps?: number
+  theme?: string
+}
+
+export interface OldSetlist {
+  id: string
+  user_id: string
+  folder_id: string | null
+  name: string
+  event_date: string | null
+  details: string | null
+  created_at: string
+  songIds?: string[]
+}
+
+export interface OldFolder {
+  id: string
+  user_id: string
+  name: string
+  parent_id: string | null
+  created_at: string
+  setlists?: OldSetlist[]
+}
 
 export interface OldLibrary {
   songs: OldSong[]
   folders: OldFolder[]
-  boards: Board[]
+  boards: { id: string; name: string; details?: string }[]
 }
 
 export interface OldOrderItem {

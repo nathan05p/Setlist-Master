@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import {
@@ -65,16 +65,19 @@ export function SmartChordStudioModal({
   open,
   onOpenChange,
 }: SmartChordStudioModalProps) {
-  const { currentSongId, currentBoardId, currentSetlistId } = useWorkspaceStore()
+  const { currentSongId } = useWorkspaceStore()
   const { songs, updateSong } = useLibraryStore()
   const { addLayers, stagePosition, stageScale, setCurrentTool, boardKey } = useCanvasStore()
 
   const activeSong = songs.find((s) => s.id === currentSongId) || null
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
 
   const [viewMode, setViewMode] = useState<'visual' | 'text' | 'chordpro'>('visual')
   const [songTitle, setSongTitle] = useState('')
   const [selectedKey, setSelectedKey] = useState('G')
+  // The palette needs a key even when the song has none; that one must not be saved as the song's
+  const [isKeyKnown, setIsKeyKnown] = useState(true)
+  const songKey = isKeyKnown ? selectedKey : ''
   const [bpmStr, setBpmStr] = useState('')
   const [lines, setLines] = useState<SmartLine[]>([])
   const [rawTextDraft, setRawTextDraft] = useState('')
@@ -130,8 +133,9 @@ export function SmartChordStudioModal({
     const key = activeSong?.original_key || boardKey || 'G'
     setSongTitle(activeSong?.title || 'Piesă nouă')
     setSelectedKey(key)
+    setIsKeyKnown(!activeSong || !!activeSong.original_key)
     setBpmStr(activeSong?.tempo ? String(activeSong.tempo) : '')
-    const initialRaw = activeSong?.lyrics || ''
+    const initialRaw = activeSong?.chart || ''
     setRawTextDraft(initialRaw)
     const parsed = parseToSmartLines(initialRaw)
     setLines(parsed)
@@ -183,6 +187,7 @@ export function SmartChordStudioModal({
       setSongTitle(data.title || song.title)
       if (best?.chordChartKey) {
         setSelectedKey(best.chordChartKey)
+        setIsKeyKnown(true)
         const pal = getKeyPalette(best.chordChartKey)
         setActiveStamp(pal.diatonic[0]?.chord || best.chordChartKey)
       }
@@ -454,9 +459,9 @@ export function SmartChordStudioModal({
       const parsedBpm = parseInt(bpmStr, 10)
       updateSong(activeSong.id, {
         title: songTitle.trim() || activeSong.title,
-        original_key: selectedKey,
+        original_key: songKey,
         tempo: !isNaN(parsedBpm) && parsedBpm >= 20 ? parsedBpm : activeSong.tempo,
-        lyrics: finalText,
+        chart: finalText,
         updated_at: new Date().toISOString(),
       })
       showToast(`Salvat în „${songTitle || activeSong.title}” (compatibil PCO ChordPro)!`)
@@ -475,8 +480,8 @@ export function SmartChordStudioModal({
     // Also save to song if active
     if (activeSong) {
       updateSong(activeSong.id, {
-        original_key: selectedKey,
-        lyrics: serializeToChordPro(effectiveLines, normalizePco),
+        original_key: songKey,
+        chart: serializeToChordPro(effectiveLines, normalizePco),
       })
     }
 
@@ -491,7 +496,7 @@ export function SmartChordStudioModal({
       effectiveLines,
       activeBoardId,
       songTitle || activeSong?.title || 'Piesă',
-      selectedKey,
+      songKey,
       !isNaN(parsedBpm) ? parsedBpm : null,
       startX,
       startY,
@@ -567,15 +572,17 @@ export function SmartChordStudioModal({
               <span className="text-[11px] font-bold uppercase text-[#6C6961]">Gamă</span>
               <select
                 aria-label="Tonalitate"
-                value={selectedKey}
+                value={songKey}
                 onChange={(e) => {
                   const k = e.target.value
                   setSelectedKey(k)
+                  setIsKeyKnown(true)
                   const pal = getKeyPalette(k)
                   setActiveStamp(pal.diatonic[0]?.chord || k)
                 }}
                 className="font-mono text-xs font-extrabold text-[#354659] bg-transparent focus:outline-none cursor-pointer"
               >
+                {!songKey && <option value="">Alege</option>}
                 {KEYS_LIST.map((k) => (
                   <option key={k} value={k}>
                     {k}

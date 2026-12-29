@@ -3,9 +3,10 @@
 import React from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { confirmDelete, showToast } from '@/components/ui/feedback'
-import { deleteBoard } from '@/lib/deleteBoard'
-import { getBoardProgram } from '@/lib/boardSongs'
-import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
+import { deleteProgram } from '@/data/deleteProgram'
+import { useProgramStore } from '@/data/useProgramStore'
+import type { Program } from '@/domain/model'
+import { songsForProgram } from '@/domain/program'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 
@@ -16,7 +17,7 @@ interface HubBoardsProps {
 }
 
 export function HubBoards({ userName, onCreate, onOpen }: HubBoardsProps) {
-  const { boards, folders } = useLibraryStore()
+  const programs = useProgramStore((s) => s.programs)
 
   return (
     <div>
@@ -35,60 +36,38 @@ export function HubBoards({ userName, onCreate, onOpen }: HubBoardsProps) {
       </div>
 
       <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-        {boards.map((board) => (
-          <BoardCard
-            key={board.id}
-            id={board.id}
-            name={board.name}
-            details={board.details}
-            songIds={[]}
-            onOpen={() => onOpen(board.id)}
-          />
+        {programs.map((program) => (
+          <BoardCard key={program.id} program={program} onOpen={() => onOpen(program.id)} />
         ))}
-        {folders.flatMap((folder) =>
-          (folder.setlists || []).map((sl) => (
-            <BoardCard
-              key={sl.id}
-              id={sl.id}
-              name={sl.name}
-              details={sl.details || folder.name}
-              songIds={sl.songIds || []}
-              onOpen={() => onOpen(sl.id)}
-            />
-          ))
-        )}
       </ul>
     </div>
   )
 }
 
 interface BoardCardProps {
-  id: string
-  name: string
-  details?: string
-  songIds: string[]
+  program: Program
   onOpen: () => void
 }
 
 const VISIBLE_SONGS = 4
 
-function BoardCard({ id, name, details, songIds, onOpen }: BoardCardProps) {
+function BoardCard({ program, onOpen }: BoardCardProps) {
+  const { id, title, details } = program
   const songs = useLibraryStore((s) => s.songs)
-  const items = useBoardSetlistStore((s) => s.byBoard[id]?.items)
   const layerCount = useCanvasStore((s) => s.layers.filter((l) => l.song_id === id).length)
-  const program = getBoardProgram(id, items || [], songIds, songs)
-  const hidden = program.length - VISIBLE_SONGS
+  const rows = songsForProgram(program, songs)
+  const hidden = rows.length - VISIBLE_SONGS
 
   const askToDelete = () =>
     confirmDelete({
-      title: `Ștergi „${name}”?`,
+      title: `Ștergi „${title}”?`,
       description:
         layerCount > 0
           ? `Se șterg și cele ${layerCount} elemente de pe tablă. Piesele rămân în bibliotecă. Acțiunea nu poate fi anulată.`
           : 'Piesele rămân în bibliotecă. Acțiunea nu poate fi anulată.',
       onConfirm: () => {
-        deleteBoard(id)
-        showToast(`„${name}” a fost șters.`)
+        deleteProgram(id)
+        showToast(`„${title}” a fost șters.`)
       },
     })
 
@@ -100,16 +79,16 @@ function BoardCard({ id, name, details, songIds, onOpen }: BoardCardProps) {
         className="flex h-full w-full flex-col rounded-[24px] border border-[#DFDDD5] bg-[#FAF9F6] p-3 text-left transition-[border-color,box-shadow] hover:border-[#354659] hover:shadow-[0_14px_34px_-22px_rgba(26,26,24,0.4)]"
       >
         <span className="flex min-h-[172px] w-full flex-1 flex-col rounded-[16px] bg-[#ECE9E2] p-4">
-          {program.length > 0 ? (
+          {rows.length > 0 ? (
             <>
-              {program.slice(0, VISIBLE_SONGS).map((song, i) => (
+              {rows.slice(0, VISIBLE_SONGS).map(({ item, song, order, key }) => (
                 <span
-                  key={song.itemId || song.id || i}
+                  key={item.id}
                   className="flex items-baseline gap-2.5 border-b border-[#D9D5CA] py-1.5 text-[14px] last:border-0"
                 >
-                  <span className="w-4 shrink-0 tabular-nums text-[#6C6961]">{i + 1}</span>
+                  <span className="w-4 shrink-0 tabular-nums text-[#6C6961]">{order}</span>
                   <span className="min-w-0 flex-1 truncate font-semibold">{song.title}</span>
-                  <span className="shrink-0 font-bold text-[#354659]">{song.songKey}</span>
+                  <span className="shrink-0 font-bold text-[#354659]">{key}</span>
                 </span>
               ))}
               {hidden > 0 && (
@@ -127,7 +106,7 @@ function BoardCard({ id, name, details, songIds, onOpen }: BoardCardProps) {
           )}
         </span>
         <span className="block w-full px-1 pb-1 pr-12 pt-3">
-          <span className="block truncate text-[16px] font-extrabold">{name}</span>
+          <span className="block truncate text-[16px] font-extrabold">{title}</span>
           <span className="mt-0.5 block truncate text-[13px] text-[#6C6961]">
             {details || 'Program'}
           </span>
@@ -136,7 +115,7 @@ function BoardCard({ id, name, details, songIds, onOpen }: BoardCardProps) {
       <button
         type="button"
         onClick={askToDelete}
-        aria-label={`Șterge ${name}`}
+        aria-label={`Șterge ${title}`}
         className="absolute bottom-4 right-3 flex h-10 w-10 items-center justify-center rounded-xl text-[#6C6961] transition-colors hover:bg-[#F5E8E6] hover:text-[#8A3226]"
       >
         <Trash2 className="h-4 w-4" />

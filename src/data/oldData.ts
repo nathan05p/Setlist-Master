@@ -9,7 +9,6 @@ import {
 } from '@/lib/storageKeys'
 import { isSavedCanvas } from '@/store/useCanvasStore'
 import type { CanvasLayer } from '@/types/canvas'
-import type { Song } from '@/types/database'
 import { LEGACY_SAMPLES } from './legacySamples'
 
 /** Saved data that is there but cannot be understood. The message is for the user. */
@@ -80,7 +79,7 @@ interface DrawnBoard {
 function drawnBoards(layers: Raw[], library: OldLibrary | null): Map<string, DrawnBoard> {
   const songs = ((library ?? LEGACY_SAMPLES).songs as unknown[])
     .filter(isRaw)
-    .map((s) => ({ ...s, title: typeof s.title === 'string' ? s.title : '' }) as Song)
+    .map((s) => ({ id: s.id as string, title: typeof s.title === 'string' ? s.title : '' }))
   const byBoard = new Map<string, CanvasLayer[]>()
   for (const layer of layers) {
     if (typeof layer.song_id !== 'string') continue

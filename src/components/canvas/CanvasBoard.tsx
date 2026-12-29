@@ -21,7 +21,8 @@ import {
   type SetlistLayoutDirection,
   type SetlistSongLayoutItem,
 } from '@/lib/smartChords'
-import { fetchPcoSongLyrics } from '@/lib/pcoApi'
+import { fetchMissingChart } from '@/data/fetchMissingChart'
+import { chartSections } from '@/domain/chart'
 import Konva from 'konva'
 import InlineTextEditor from './InlineTextEditor'
 import { FloatingFormatMenu } from '@/components/ui-custom/FloatingFormatMenu'
@@ -575,6 +576,8 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
     }
   }
 
+  const draggedSections = chartSections(draggingSong?.chordChart ?? '').filter((s) => s.name)
+
   const commitSetlistAt = useCallback(
     async (originX: number, originY: number, autoFrameView = false) => {
       const payload = useCanvasStore.getState().placingSetlist
@@ -583,39 +586,17 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
       // Clear placement mode immediately so double-clicks cannot duplicate the batch
       setPlacingSetlist(null)
 
-      // Enrich any PCO-backed songs missing lyrics/structure cleanly in parallel
-      const needsFetch = payload.songs.some(
-        (s) => !s.lyrics && !s.chordChart && (!s.structure || s.structure.length === 0) && s.pcoSongId
-      )
-      let enrichedSongs: SetlistSongLayoutItem[] = payload.songs
-      if (needsFetch) {
+      // Songs without a chart may have one in Planning Center
+      let songsToPlace: SetlistSongLayoutItem[] = payload.songs
+      if (payload.songs.some((s) => !s.chordChart && s.librarySongId && s.pcoSongId)) {
         setIsFetchingDropLyrics(true)
         try {
-          enrichedSongs = await Promise.all(
-            payload.songs.map(async (song) => {
-              if (
-                song.lyrics ||
-                song.chordChart ||
-                (song.structure && song.structure.length > 0) ||
-                !song.pcoSongId
-              ) {
-                return song
-              }
-              try {
-                const res = await fetchPcoSongLyrics(song.pcoSongId)
-                const chordChart = res.best?.chordChart || undefined
-                const lyrics = res.best?.lyrics || undefined
-                if ((chordChart || lyrics) && song.boardId && song.itemId) {
-                  useBoardSetlistStore.getState().updateItem(song.boardId, song.itemId, {
-                    chordChart,
-                    lyrics,
-                  })
-                }
-                return { ...song, chordChart, lyrics }
-              } catch {
-                return song
-              }
-            })
+          songsToPlace = await Promise.all(
+            payload.songs.map(async (song) =>
+              song.chordChart || !song.librarySongId || !song.pcoSongId
+                ? song
+                : { ...song, chordChart: await fetchMissingChart(song.librarySongId, song.pcoSongId) }
+            )
           )
         } finally {
           setIsFetchingDropLyrics(false)
@@ -627,7 +608,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
         .layers.filter((l) => l.song_id === activeBoardId)
 
       const { layers: created, bounds } = buildStructuredSetlistLayers({
-        songs: enrichedSongs,
+        songs: songsToPlace,
         boardId: activeBoardId,
         startX: Math.round(originX),
         startY: Math.round(originY),
@@ -649,7 +630,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
           id: Date.now(),
           x: Math.max(120, Math.min(size.width - 120, screenX + 80)),
           y: Math.max(90, Math.min(size.height - 90, screenY + 40)),
-          title: `${payload.setlistName} (${enrichedSongs.length} piese)`,
+          title: `${payload.setlistName} (${songsToPlace.length} piese)`,
         })
         setTimeout(() => setDropRipple(null), 900)
 
@@ -1082,40 +1063,11 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
           }
           if (payload) {
             triggerDropRipple(payload.title)
-            let lyrics = payload.lyrics
             let chordChart = payload.chordChart
-            let structure = payload.structure
-
-            // Fallback check in Library store
-            if (!lyrics && !chordChart && (!structure || structure.length === 0)) {
-              const libSongs = useLibraryStore.getState().songs
-              const matched =
-                (payload.librarySongId && libSongs.find((s) => s.id === payload!.librarySongId)) ||
-                libSongs.find((s) => s.title.trim().toLowerCase() === payload!.title.trim().toLowerCase())
-              if (matched) {
-                lyrics = matched.lyrics || undefined
-                structure = matched.structure || null
-              }
-            }
-
-            // Lazy-fetch lyrics/chordChart from Planning Center if song came from PCO without cached lyrics
-            if (!lyrics && !chordChart && (!structure || structure.length === 0) && payload.pcoSongId) {
-              try {
-                setIsFetchingDropLyrics(true)
-                const res = await fetchPcoSongLyrics(payload.pcoSongId)
-                chordChart = res.best?.chordChart || undefined
-                lyrics = res.best?.lyrics || undefined
-                if ((chordChart || lyrics) && payload.boardId && payload.itemId) {
-                  useBoardSetlistStore.getState().updateItem(payload.boardId, payload.itemId, {
-                    chordChart,
-                    lyrics,
-                  })
-                }
-              } catch {
-                // fall back to editable skeleton
-              } finally {
-                setIsFetchingDropLyrics(false)
-              }
+            if (!chordChart && payload.librarySongId && payload.pcoSongId) {
+              setIsFetchingDropLyrics(true)
+              chordChart = await fetchMissingChart(payload.librarySongId, payload.pcoSongId)
+              setIsFetchingDropLyrics(false)
             }
 
             const newLayers = buildBoardSongDropLayers(
@@ -1124,9 +1076,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
                 songKey: payload.songKey,
                 bpm: payload.bpm,
                 meter: payload.meter,
-                lyrics,
                 chordChart,
-                structure,
                 librarySongId: payload.librarySongId,
               },
               activeBoardId,
@@ -1161,8 +1111,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
                 songKey: song.original_key,
                 bpm: song.tempo,
                 meter: song.time_signature,
-                lyrics: song.lyrics,
-                structure: song.structure,
+                chordChart: song.chart,
                 librarySongId: song.id,
               },
               activeBoardId,
@@ -1255,10 +1204,10 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
               )}
             </div>
             <div className="mt-1.5 flex flex-wrap items-center gap-1">
-              {draggingSong.structure && draggingSong.structure.length > 0 ? (
-                draggingSong.structure.slice(0, 4).map((sec, i) => (
+              {draggedSections.length > 0 ? (
+                draggedSections.slice(0, 4).map((sec, i) => (
                   <span
-                    key={sec.id || i}
+                    key={i}
                     className={cn(
                       'px-1.5 py-0.5 rounded text-[11px] font-semibold',
                       isDarkCanvas ? 'bg-white/10 text-[#C8C5BA]' : 'bg-[#EFECE6] text-[#5C5A54]'
@@ -1269,7 +1218,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
                 ))
               ) : (
                 <span className="text-[11px] opacity-80">
-                  {draggingSong.lyrics || draggingSong.chordChart
+                  {draggingSong.chordChart
                     ? 'Versuri & structură pregătite'
                     : draggingSong.pcoSongId
                     ? 'Se importă versurile & structura din PCO'

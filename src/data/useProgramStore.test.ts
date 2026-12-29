@@ -206,11 +206,11 @@ describe('saving', () => {
     vi.resetModules()
     useProgramStore = (await import('./useProgramStore')).useProgramStore
     const { subscribeToStorage: subscribe } = await import('@/lib/safeStorage')
-    const seen: string[] = []
-    subscribe((status) => seen.push(status))
+    const seen: unknown[] = []
+    subscribe((status, reason) => seen.push([status, reason]))
     await useProgramStore.persist.rehydrate()
     create(['a'])
     expect(localStorage.getItem(PROGRAMS_KEY)).toBe('{rupt')
-    expect(seen).toEqual(['error'])
+    expect(seen).toEqual([['error', 'refused']])
   })
 })

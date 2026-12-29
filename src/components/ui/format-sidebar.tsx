@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { cn } from '@/lib/utils'
 import { RightPanelChords } from './RightPanelChords'
@@ -25,7 +25,8 @@ import {
 } from 'lucide-react'
 
 export function FormatSidebar() {
-  const { mode, isRightPanelOpen, setRightPanelOpen, currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
+  const { mode, isRightPanelOpen, setRightPanelOpen } = useWorkspaceStore()
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
   const {
     layers: allLayers,
     selectedLayerIds,
@@ -41,7 +42,6 @@ export function FormatSidebar() {
 
   if (mode === 'LIVE') return null
 
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
   const boardLayers = allLayers.filter((l) => l.song_id === activeBoardId)
 
   const getLayerMeta = (layer: any) => {

@@ -3,7 +3,8 @@
 import React, { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
-import { useLibraryStore } from '@/store/useLibraryStore'
+import { createProgramFromPlan, songOfPlanItem } from '@/data/songRows'
+import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useRouter } from 'next/navigation'
 import { programHref } from '@/features/shell/routes'
@@ -87,8 +88,6 @@ export function PlanningCenterDashboard({
     setError,
   } = usePcoStore()
 
-  const { folders, addFolder, addSetlistToFolder, addSong, updateSetlistDetails } =
-    useLibraryStore()
   const router = useRouter()
   const { setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
     useWorkspaceStore()
@@ -190,9 +189,9 @@ export function PlanningCenterDashboard({
 
   const handleOpenItemInSmartChords = async (item: PcoItem) => {
     let extractedLyrics = item.chordChart || item.lyrics || ''
-    let resolvedKey = item.songKey || 'G'
-    let resolvedBpm = item.bpm || null
-    let resolvedMeter = item.meter || '4/4'
+    let resolvedKey = item.songKey
+    let resolvedBpm = item.bpm
+    let resolvedMeter = item.meter
 
     if (!extractedLyrics && item.songId) {
       try {
@@ -206,22 +205,14 @@ export function PlanningCenterDashboard({
       }
     }
 
-    const newId = addSong({
-      user_id: 'pco-import',
-      title: item.title,
-      tempo: resolvedBpm,
-      time_signature: resolvedMeter,
-      original_key: resolvedKey,
-      has_track: false,
-      theme: item.arrangementName || currentPlan?.serviceTypeName || 'Planning Center',
-      lyrics: extractedLyrics,
-      structure: null,
-      track_url: null,
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
+    const song = songOfPlanItem({
+      ...item,
+      chordChart: extractedLyrics,
+      songKey: resolvedKey,
+      bpm: resolvedBpm,
+      meter: resolvedMeter,
     })
-
-    setCurrentSongId(newId)
+    setCurrentSongId(song.id)
     onOpenChange(false)
     setSmartChordsOpen(true)
   }
@@ -234,22 +225,18 @@ export function PlanningCenterDashboard({
     try {
       const data = await fetchPcoSongLyrics(song.id)
       const best = data.best
-      const lyricsText = best?.chordChart || best?.lyrics || ''
-      const newId = addSong({
-        user_id: 'pco-catalog',
+      const added = songOfPlanItem({
         title: data.title || song.title,
-        tempo: best?.bpm || null,
-        time_signature: best?.meter || '4/4',
-        original_key: best?.chordChartKey || '',
-        has_track: false,
-        theme: best?.name || 'Planning Center',
-        lyrics: lyricsText,
-        structure: null,
-        track_url: null,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
+        songId: song.id,
+        arrangementId: best?.id,
+        arrangementName: best?.name,
+        chordChart: best?.chordChart,
+        lyrics: best?.lyrics,
+        songKey: best?.chordChartKey,
+        bpm: best?.bpm,
+        meter: best?.meter,
       })
-      setCurrentSongId(newId)
+      setCurrentSongId(added.id)
       if (openInSmartChords) {
         onOpenChange(false)
         setSmartChordsOpen(true)
@@ -310,62 +297,16 @@ export function PlanningCenterDashboard({
     setShowCustomForm(true)
   }
 
-  // 1-Click Import PCO Sunday Plan → SetlistMaster Library + Workspace
+  // 1-Click Import PCO Sunday Plan → a program of its own
   const handleImportToSetlistMaster = () => {
     if (!currentPlan) return
 
-    // Find or create "Planning Center" folder
-    let pcoFolder = folders.find((f) => f.name.toLowerCase() === 'planning center')
-    if (!pcoFolder) {
-      addFolder('Planning Center')
-      pcoFolder = useLibraryStore
-        .getState()
-        .folders.find((f) => f.name.toLowerCase() === 'planning center')
-    }
-    const targetFolderId = pcoFolder?.id || folders[0]?.id
-    if (!targetFolderId) return
+    const title = `${currentPlan.dates} — ${currentPlan.title}`.slice(0, 64)
+    const programId = createProgramFromPlan(currentPlan, songItems, title)
+    useBoardSetlistStore.getState().setVisible(programId, true)
 
-    const setlistName = `${currentPlan.dates} — ${currentPlan.title}`.slice(0, 64)
-    const newSetlistId = addSetlistToFolder(targetFolderId, setlistName)
-    updateSetlistDetails(
-      newSetlistId,
-      `Importat din Planning Center • ${currentPlan.serviceTypeName} (${songItems.length} piese)`
-    )
-
-    for (const item of songItems) {
-      const notesText = (item.notes || [])
-        .map((n) => `[${n.category}] ${n.content}`)
-        .join('\n')
-      const combinedLyrics = [
-        item.chordChart || '',
-        item.description ? `\n[Note PCO]\n${item.description}` : '',
-        notesText ? `\n[Indicații Echipă]\n${notesText}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n')
-        .trim()
-
-      addSong(
-        {
-          user_id: 'pco-import',
-          title: item.title,
-          tempo: item.bpm || null,
-          time_signature: item.meter || '4/4',
-          original_key: item.songKey || '',
-          has_track: false,
-          theme: item.arrangementName || currentPlan.serviceTypeName,
-          lyrics: combinedLyrics || '',
-          structure: null,
-          track_url: null,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        },
-        newSetlistId
-      )
-    }
-
-    router.push(programHref(newSetlistId, 'tabla'))
-    setImportedBanner(`Importat „${setlistName}” (${songItems.length} piese) în SetlistMaster!`)
+    router.push(programHref(programId, 'tabla'))
+    setImportedBanner(`Importat „${title}” (${songItems.length} piese) în SetlistMaster!`)
     setTimeout(() => {
       onOpenChange(false)
     }, 950)

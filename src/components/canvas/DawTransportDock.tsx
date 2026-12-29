@@ -73,9 +73,10 @@ export function DawTransportDock({
 
   // The click starts from the tempo, meter and key of the song being worked on
   // A row can have its own key and tempo for this program
-  const { song, currentRow } = useBoardProgram()
-  const baseKey = currentRow?.songKey || song?.original_key || (song ? 'C' : null)
-  const songKey = baseKey ? transposeKeyName(baseKey, song?.transpose_steps || 0) : null
+  const { rows, song, currentRow } = useBoardProgram()
+  const songKey =
+    currentRow?.key ||
+    (song ? transposeKeyName(song.original_key || 'C', song.transpose_steps || 0) : null)
   const songTempo = currentRow?.bpm || song?.tempo
   const songMeter = currentRow?.meter || song?.time_signature
   useEffect(() => {
@@ -471,7 +472,7 @@ export function DawTransportDock({
         >
           <ListMusic className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Piese</span>
-          {boardSetlist.items.length > 0 && (
+          {rows.length > 0 && (
             <span
               className={cn(
                 'px-1.5 py-0 rounded-md font-mono text-[11px] font-extrabold',
@@ -484,7 +485,7 @@ export function DawTransportDock({
                   : 'bg-[#1F1F1D]/10 text-[#1F1F1D]'
               )}
             >
-              {boardSetlist.items.length}
+              {rows.length}
             </span>
           )}
         </button>

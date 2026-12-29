@@ -43,8 +43,9 @@ const ownMark = () => Array.from({ length: 16 }, () => ' \t\n\r'[Math.floor(Math
 function writeAll(writes: Writes): void {
   const mark = ownMark()
   const done: { key: string; value: string; before: string | null }[] = []
-  const takeBack = () => {
+  const takeBack = (keep: (before: string | null) => boolean = () => false) => {
     for (const { key, value, before } of done) {
+      if (keep(before)) continue
       try {
         // Another window may have saved its own value since
         if (localStorage.getItem(key) !== value) continue
@@ -57,7 +58,9 @@ function writeAll(writes: Writes): void {
   }
   try {
     for (const [key, json] of writes) {
-      if (isMigrated()) return takeBack()
+      // Where nothing was before, ours may have covered what the other window saved. Without any
+      // value there, its programs could not be opened.
+      if (isMigrated()) return takeBack((before) => before === null)
       const value = json + mark
       const before = localStorage.getItem(key)
       localStorage.setItem(key, value)

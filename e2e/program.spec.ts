@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { OLD_USER, openAs } from './support'
 
+/** Where the seeded data is; the first start copies it to the new key */
 const LIBRARY = 'setlist-library-storage-v2'
 
 /** The same user with one more song, in no program. */
@@ -23,7 +24,7 @@ const songKeys = (page: Page) =>
           (s: { id: string; original_key: string }) => [s.id, s.original_key]
         )
       ),
-    LIBRARY
+    'setlist-library-v3'
   )
 
 const layerCount = (page: Page, programId: string) =>
@@ -107,16 +108,17 @@ test('a row of the song list makes its song the current one, from the keyboard t
   await expect(keyControl(page)).toHaveValue('A')
 })
 
-test('a row keeps its own key on the transport bar', async ({ page }) => {
+test('the transport bar shows the key of the chosen row', async ({ page }) => {
   await openAs(page, OLD_USER, '/program?id=b1')
   const bar = page.getByRole('combobox', { name: /Tonalitate/ })
   await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
   await expect(bar.first()).toHaveValue('A')
   await page.getByRole('button', { name: 'Oceans', exact: true }).click()
-  await expect(bar.first()).toHaveValue('E')
+  // The old row said E, but its chords were always drawn in D
+  await expect(bar.first()).toHaveValue('D')
 })
 
-test('a row that is not in the library leaves the library alone', async ({ page }) => {
+test('a row that was in no library gets a song of its own, and the others keep their keys', async ({ page }) => {
   const user = structuredClone(OLD_USER)
   user['setlist-board-order-v1'].state.byBoard.b1.items.push({
     id: 'r3',
@@ -134,8 +136,7 @@ test('a row that is not in the library leaves the library alone', async ({ page 
   await expect(keyControl(page)).toHaveValue('C')
   await keyControl(page).selectOption('B')
   await expect(keyControl(page)).toHaveValue('B')
-  await page.waitForTimeout(500)
-  expect(await songKeys(page)).toEqual({ s1: 'D', s2: 'F', s3: 'A' })
+  await expect.poll(async () => Object.values(await songKeys(page))).toEqual(['D', 'F', 'A', 'B'])
 })
 
 for (const way of ['through Acasă', 'straight'])
@@ -306,4 +307,88 @@ test('moving to a song in Live changes a running click', async ({ page }) => {
   await expect(page.getByTitle('Oprește metronomul')).toBeVisible()
   await expect(page.getByLabel('Tempo BPM')).toHaveValue('140')
   await expect.poll(() => playedBpm(page)).toBeCloseTo(140, -1)
+})
+
+/** The songs of a program with their transposition, in order, as they are saved */
+const savedRows = (page: Page, title: string) =>
+  page.evaluate((wanted) => {
+    const read = (key: string) => JSON.parse(localStorage.getItem(key)!).state
+    const { songs } = read('setlist-library-v3')
+    const program = read('setlist-programs-v1').programs.find(
+      (p: { title: string }) => p.title === wanted
+    )
+    return program?.items.map((i: { songId: string; transpose: number }) => {
+      const song = songs.find((s: { id: string }) => s.id === i.songId)
+      return [song.title, song.original_key, i.transpose].join(' ').trim()
+    })
+  }, title)
+
+test('the song list adds, copies, moves and removes songs of the open program', async ({ page }) => {
+  await openAs(page, OLD_USER, '/program?id=b1')
+  await page.getByRole('button', { name: 'Manual' }).click()
+  await page.getByLabel('Titlu piesă').fill('Cântec nou')
+  await page.getByRole('button', { name: 'Adaugă', exact: true }).click()
+  // Nobody said its key, so it has none
+  await expect
+    .poll(() => savedRows(page, 'Repetiție joi'))
+    .toEqual(['Oceans D 0', 'Cât de Mare Ești A 0', 'Cântec nou  0'])
+
+  await page.getByRole('button', { name: 'Manual' }).click()
+  await page.getByLabel('Titlu piesă').fill('Mărețul')
+  await page.getByRole('button', { name: /Din bibliotecă/ }).click()
+  await page.getByLabel('Tonalitate', { exact: true }).selectOption('G')
+  await page.getByRole('button', { name: 'Adaugă', exact: true }).click()
+  await expect.poll(async () => (await savedRows(page, 'Repetiție joi'))[3]).toBe('Mărețul Har F 2')
+
+  await page.getByRole('button', { name: 'Opțiuni pentru Cântec nou' }).click()
+  await page.getByRole('menuitem', { name: 'Mută mai sus' }).click()
+  await page.getByRole('button', { name: 'Opțiuni pentru Mărețul Har' }).click()
+  await page.getByRole('menuitem', { name: 'Elimină piesa' }).click()
+  await expect
+    .poll(() => savedRows(page, 'Repetiție joi'))
+    .toEqual(['Oceans D 0', 'Cântec nou  0', 'Cât de Mare Ești A 0'])
+
+  await page.getByRole('button', { name: 'Programe', exact: true }).click()
+  await page.getByRole('button', { name: /Duminică, 3 aug/ }).click()
+  await expect.poll(async () => (await savedRows(page, 'Repetiție joi')).length).toBe(5)
+  expect(await savedRows(page, 'Duminică, 3 aug')).toEqual(['Oceans D 0', 'Mărețul Har F 0'])
+})
+
+test('a program made from a Planning Center plan has its songs in order', async ({ page }) => {
+  const plan = {
+    id: 'pl1',
+    serviceTypeId: 'st1',
+    serviceTypeName: 'Duminică',
+    title: 'Serviciu',
+    dates: '3 ianuarie 2027',
+    sortDate: '2027-01-03T10:00:00Z',
+  }
+  const item = (id: string, title: string, more: object) => ({
+    id,
+    title,
+    itemType: 'song',
+    length: '',
+    sequence: 1,
+    ...more,
+  })
+  await page.route('**/api/pco*', (route) =>
+    route.fulfill({
+      json: route.request().url().includes('plan-details')
+        ? {
+            items: [
+              item('i1', 'Cântec din plan', { songId: '7', chordChart: '[C]Primul vers' }),
+              item('i2', 'Oceans', { songId: '8', songKey: 'E' }),
+            ],
+          }
+        : { serviceTypes: [], plans: [plan] },
+    })
+  )
+  await openAs(page, OLD_USER, '/acasa')
+  await page.getByRole('button', { name: 'Program nou' }).click()
+  await page.getByLabel('Numele programului').fill('Din plan')
+  await page.getByRole('button', { name: /Importă din Planning Center/ }).click()
+  await page.getByRole('button', { name: 'Creează din Planning Center' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Din plan')
+  await expect(row(page, 'Cântec din plan')).toHaveAttribute('aria-current', 'true')
+  expect(await savedRows(page, 'Din plan')).toEqual(['Cântec din plan  0', 'Oceans D 2'])
 })

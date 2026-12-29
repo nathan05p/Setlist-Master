@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { X, FileText, Sparkles, Layers, AlignLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -10,8 +10,7 @@ export function LyricBlockModal({ isOpen, onClose }: { isOpen: boolean; onClose:
   const [text, setText] = useState('')
   const [splitBySection, setSplitBySection] = useState(true)
   const { addLayers, layers, stagePosition, stageScale, setCurrentTool } = useCanvasStore()
-  const { currentSongId, currentSetlistId, currentBoardId } = useWorkspaceStore()
-  const activeBoardId = currentBoardId || currentSetlistId || currentSongId || 'default'
+  const activeBoardId = useWorkspaceStore(selectActiveBoardId)
 
   if (!isOpen) return null
 
