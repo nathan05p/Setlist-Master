@@ -92,6 +92,12 @@ export function getBoardSongs(layers: CanvasLayer[], songs: Song[]): BoardSong[]
   })
 }
 
+/** Left to right, then down; songs less than 160 apart in height count as one line. */
+export const inReadingOrder = (songs: BoardSong[]): BoardSong[] =>
+  [...songs].sort((a, b) =>
+    Math.abs(a.bounds.y - b.bounds.y) < 160 ? a.bounds.x - b.bounds.x : a.bounds.y - b.bounds.y
+  )
+
 /** The running order of a board: its own setlist widget first, otherwise the library setlist. */
 export function getBoardProgram(
   boardId: string,
@@ -211,22 +217,18 @@ export function buildLiveProgram(
     }
   })
   // Songs on the board that are not in the program follow it, in reading order
-  remaining
-    .sort((a, b) =>
-      Math.abs(a.bounds.y - b.bounds.y) < 160 ? a.bounds.x - b.bounds.x : a.bounds.y - b.bounds.y
-    )
-    .forEach((b) => {
-      const lib = songs.find((s) => s.id === b.songId)
-      ordered.push({
-        key: b.key,
-        title: b.title,
-        songId: b.songId,
-        songKey: lib?.original_key,
-        bpm: lib?.tempo,
-        meter: lib?.time_signature,
-        bounds: b.bounds,
-      })
+  inReadingOrder(remaining).forEach((b) => {
+    const lib = songs.find((s) => s.id === b.songId)
+    ordered.push({
+      key: b.key,
+      title: b.title,
+      songId: b.songId,
+      songKey: lib?.original_key,
+      bpm: lib?.tempo,
+      meter: lib?.time_signature,
+      bounds: b.bounds,
     })
+  })
 
   return { layers: [...layers, ...extraLayers], songs: ordered }
 }

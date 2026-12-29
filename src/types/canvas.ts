@@ -36,4 +36,6 @@ export interface CanvasLayer {
   placementId?: string
   /** Library id of the song these layers were built from */
   songRef?: string
+  /** Row of the program these layers belong to */
+  programItemId?: string
 }

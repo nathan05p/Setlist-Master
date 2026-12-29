@@ -35,20 +35,31 @@ function sameFields(a: unknown, b: unknown): boolean {
  * localStorage adapter for zustand's `persist`.
  * - Skips writes when no persisted field changed (panning the stage fires dozens of sets a second).
  * - Reports failures such as a full quota instead of throwing inside a store update.
+ * - With `readFirst`, refuses to write until the saved value has been read, and while it is damaged.
  */
-export function createSafeStorage<S>(): PersistStorage<S> {
+export function createSafeStorage<S>({ readFirst = false } = {}): PersistStorage<S> {
   let lastWritten: S | undefined
+  let canWrite = !readFirst
 
   return {
     getItem: (name) => {
+      // Another window may have changed it, so going back to that value is a change again
+      lastWritten = undefined
       try {
         const raw = localStorage.getItem(name)
-        return raw ? (JSON.parse(raw) as StorageValue<S>) : null
+        const value = raw ? (JSON.parse(raw) as StorageValue<S>) : null
+        canWrite = true
+        return value
       } catch {
+        canWrite = !readFirst
         return null
       }
     },
     setItem: (name, value) => {
+      if (!canWrite) {
+        report(name, false)
+        return
+      }
       if (lastWritten !== undefined && sameFields(lastWritten, value.state)) return
       try {
         localStorage.setItem(name, JSON.stringify(value))

@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { row } from '@/domain/testData'
+import { PROGRAMS_KEY } from '@/lib/storageKeys'
+import { installMemoryStorage, snapshot } from './memoryStorage'
+
+let useProgramStore: typeof import('./useProgramStore').useProgramStore
+
+const store = () => useProgramStore.getState()
+const get = (id: string) => store().programs.find((p) => p.id === id)!
+const items = (id: string) => get(id).items
+const ids = (id: string) => items(id).map((i) => i.id)
+const saved = () => JSON.parse(localStorage.getItem(PROGRAMS_KEY)!)
+/** Row ids; the song of row "a" is "song-a" */
+const create = (rows: string[]) =>
+  store().createProgram({ title: 'Duminică', items: rows.map((id) => row(id, `song-${id}`)) })
+
+beforeEach(async () => {
+  vi.useFakeTimers()
+  installMemoryStorage()
+  vi.resetModules()
+  useProgramStore = (await import('./useProgramStore')).useProgramStore
+  await useProgramStore.persist.rehydrate()
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+describe('programs', () => {
+  it('creates a program with everything else empty, and saves it', () => {
+    const id = store().createProgram({ title: 'Duminică' })
+    expect(get(id)).toEqual({
+      id,
+      title: 'Duminică',
+      date: null,
+      details: '',
+      items: [],
+      source: null,
+      lastView: 'fir',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      lastOpenedAt: null,
+    })
+    expect(saved()).toEqual({ state: { programs: [get(id)] }, version: 0 })
+  })
+
+  it('changes updatedAt on edits but not on opening', () => {
+    const id = create(['a'])
+    const before = get(id).updatedAt
+    vi.advanceTimersByTime(1000)
+    store().updateProgram(id, { lastOpenedAt: 'x', lastView: 'tabla' })
+    expect(get(id)).toMatchObject({ updatedAt: before, lastOpenedAt: 'x', lastView: 'tabla' })
+    store().updateItem(id, 'a', { note: 'x' })
+    const afterNote = get(id).updatedAt
+    expect(afterNote).not.toBe(before)
+    vi.advanceTimersByTime(1000)
+    store().updateProgram(id, { title: 'Alt nume' })
+    expect(get(id).updatedAt).not.toBe(afterNote)
+  })
+
+  it('removes only the program asked for', () => {
+    const [first, second] = [create(['a']), create(['b'])]
+    store().removeProgram(first)
+    expect(store().programs.map((p) => p.id)).toEqual([second])
+    expect(store().undo(first)).toBe(false)
+  })
+})
+
+describe('rows', () => {
+  it('adds songs and moments at the end and returns their ids', () => {
+    const id = create(['a'])
+    const song = store().addSong(id, 's1', 2)
+    const moment = store().addMoment(id, 'Predică', 1800)
+    store().addItems(id, [row('z', 's2')])
+    expect(items(id).slice(1)).toEqual([
+      { id: song, kind: 'song', songId: 's1', transpose: 2, bpm: null, note: '', transitionAfter: '' },
+      { id: moment, kind: 'moment', title: 'Predică', durationSec: 1800, note: '', transitionAfter: '' },
+      row('z', 's2'),
+    ])
+    expect(new Set(ids(id)).size).toBe(4)
+  })
+
+  it('leaves the other programs alone', () => {
+    const [first, second] = [create(['a', 'b']), create(['a', 'b'])]
+    const before = get(second)
+    vi.advanceTimersByTime(1000)
+    store().updateItem(first, 'a', { transpose: 3 })
+    store().moveItem(first, 0, 1)
+    store().removeItem(first, 'a')
+    expect(get(second)).toBe(before)
+  })
+
+  it('does not mark a program as edited when nothing changed', () => {
+    const id = create(['a', 'b'])
+    const before = get(id)
+    vi.advanceTimersByTime(1000)
+    store().removeItem(id, 'nu-exista')
+    store().updateItem(id, 'nu-exista', { note: 'x' })
+    store().moveItem(id, 1, 1)
+    store().moveItem(id, 0, 9)
+    expect(get(id)).toBe(before)
+    expect(store().undo(id)).toBe(false)
+  })
+
+  it('removes a song from every program, and undo does not bring it back', () => {
+    const [first, second, third] = [create(['a', 'b']), create(['b', 'a', 'c']), create(['c'])]
+    store().removeItem(first, 'a')
+    const untouched = get(third)
+    store().removeSongEverywhere('song-a')
+    expect([ids(first), ids(second), ids(third)]).toEqual([['b'], ['b', 'c'], ['c']])
+    expect(get(third)).toBe(untouched)
+    expect(store().undo(first)).toBe(false)
+  })
+})
+
+describe('undo', () => {
+  it('puts a removed row back without touching later notes', () => {
+    const id = create(['a', 'b', 'c'])
+    store().removeItem(id, 'b')
+    store().updateItem(id, 'c', { note: 'nou' })
+    expect(store().undo(id)).toBe(true)
+    expect(items(id).map((i) => [i.id, i.note])).toEqual([['a', ''], ['b', ''], ['c', 'nou']])
+    expect(store().undo(id)).toBe(false)
+  })
+
+  it('reverses a move', () => {
+    const id = create(['a', 'b', 'c'])
+    store().moveItem(id, 0, 2)
+    expect(ids(id)).toEqual(['b', 'c', 'a'])
+    store().undo(id)
+    expect(ids(id)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('goes back one step at a time, each program on its own', () => {
+    const [first, second] = [create(['a', 'b', 'c']), create(['x', 'y'])]
+    store().moveItem(first, 2, 0)
+    store().removeItem(first, 'a')
+    store().removeItem(second, 'x')
+    store().undo(first)
+    expect([ids(first), ids(second)]).toEqual([['c', 'a', 'b'], ['y']])
+    store().undo(first)
+    expect(ids(first)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('skips a move whose row is gone and never doubles a row', () => {
+    const id = create(['a', 'b'])
+    store().removeItem(id, 'a')
+    // The same row came back from another window
+    store().addItems(id, [row('a', 'song-a')])
+    expect(store().undo(id)).toBe(false)
+    expect(ids(id)).toEqual(['b', 'a'])
+  })
+
+  it('is not saved', () => {
+    const id = create(['a', 'b'])
+    store().removeItem(id, 'a')
+    expect(Object.keys(saved().state)).toEqual(['programs'])
+  })
+})
+
+describe('saving', () => {
+  it('writes nothing until the saved programs have been read', async () => {
+    localStorage.setItem(PROGRAMS_KEY, '{rupt')
+    vi.resetModules()
+    useProgramStore = (await import('./useProgramStore')).useProgramStore
+    const before = snapshot()
+    create(['a'])
+    expect(snapshot()).toEqual(before)
+  })
+
+  it('never writes over programs that cannot be read, and says it is not saving', async () => {
+    localStorage.setItem(PROGRAMS_KEY, '{rupt')
+    vi.resetModules()
+    useProgramStore = (await import('./useProgramStore')).useProgramStore
+    const { subscribeToStorage: subscribe } = await import('@/lib/safeStorage')
+    const seen: string[] = []
+    subscribe((status) => seen.push(status))
+    await useProgramStore.persist.rehydrate()
+    create(['a'])
+    expect(localStorage.getItem(PROGRAMS_KEY)).toBe('{rupt')
+    expect(seen).toEqual(['error'])
+  })
+})

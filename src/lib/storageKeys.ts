@@ -1,3 +1,13 @@
 /** Shared with the inline script in the root layout, which cannot import a store. */
 export const AUTH_STORAGE_KEY = 'setlist-auth-store-v1'
 export const WORKSPACE_STORAGE_KEY = 'setlist-workspace-v1'
+
+export const PROGRAMS_KEY = 'setlist-programs-v1'
+export const LIBRARY_KEY = 'setlist-library-v3'
+export const BOARD_WIDGET_KEY = 'setlist-board-widget-v1'
+export const PREFS_KEY = 'setlist-prefs-v1'
+export const CANVAS_KEY = 'setlist-canvas-v3'
+
+/** Read once by the migration, then kept as they were */
+export const OLD_LIBRARY_KEY = 'setlist-library-storage-v2'
+export const OLD_ORDER_KEY = 'setlist-board-order-v1'

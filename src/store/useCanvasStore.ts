@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CanvasLayer } from '@/types/canvas'
 import { createSafeStorage } from '@/lib/safeStorage'
+import { CANVAS_KEY } from '@/lib/storageKeys'
 import type { SongSection } from '@/types/database'
 import type { SetlistLayoutDirection, SetlistSongLayoutItem } from '@/lib/smartChords'
 
@@ -424,7 +425,7 @@ export const useCanvasStore = create<CanvasState>()(
         }),
     }),
     {
-      name: 'setlist-canvas-v3',
+      name: CANVAS_KEY,
       version: 3,
       storage: createSafeStorage(),
       partialize: (state) => ({

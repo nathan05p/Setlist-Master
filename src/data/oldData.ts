@@ -1,0 +1,171 @@
+import type { OldData, OldLibrary } from '@/domain/migration'
+import { getBoardSongs, inReadingOrder, type BoardSong } from '@/lib/boardSongs'
+import {
+  CANVAS_KEY,
+  OLD_LIBRARY_KEY,
+  OLD_ORDER_KEY,
+  WORKSPACE_STORAGE_KEY,
+} from '@/lib/storageKeys'
+import type { CanvasLayer } from '@/types/canvas'
+import type { Song } from '@/types/database'
+import { LEGACY_SAMPLES } from './legacySamples'
+
+export type Raw = Record<string, unknown>
+export const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** Saved data that is there but cannot be understood. The message is for the user. */
+export class UnreadableDataError extends Error {
+  constructor(what: string) {
+    super(`Nu am putut citi ${what} de pe acest dispozitiv. Datele tale nu au fost modificate.`)
+  }
+}
+
+const SONGS = 'biblioteca de piese'
+const ORDER = 'ordinea pieselor'
+const BOARDS = 'tablele'
+
+/** The value a store saved under this key; null only when there is none */
+export function readSaved(key: string, what: string): { state: Raw; version: unknown } | null {
+  const saved = localStorage.getItem(key)
+  if (saved === null) return null
+  let value: unknown
+  try {
+    value = JSON.parse(saved)
+  } catch {
+    throw new UnreadableDataError(what)
+  }
+  if (!isRaw(value) || !isRaw(value.state)) throw new UnreadableDataError(what)
+  return { state: value.state, version: value.version }
+}
+
+/** A list that is missing is empty; anything else in its place is damage */
+export function listIn(holder: Raw, field: string, what: string): unknown[] {
+  const value = holder[field] ?? []
+  if (!Array.isArray(value)) throw new UnreadableDataError(what)
+  return value
+}
+
+function readLibrary(): OldLibrary | null {
+  const saved = readSaved(OLD_LIBRARY_KEY, SONGS)
+  if (!saved) return null
+  const lists = {
+    songs: listIn(saved.state, 'songs', SONGS),
+    folders: listIn(saved.state, 'folders', SONGS),
+    boards: listIn(saved.state, 'boards', SONGS),
+  }
+  // The migration trusts no field inside them
+  return lists as OldLibrary
+}
+
+/** The widget of each board, with its songs still in it */
+function readWidgets(): [boardId: string, widget: Raw][] {
+  const byBoard = readSaved(OLD_ORDER_KEY, ORDER)?.state.byBoard ?? {}
+  if (!isRaw(byBoard)) throw new UnreadableDataError(ORDER)
+  return Object.entries(byBoard).filter((entry): entry is [string, Raw] => isRaw(entry[1]))
+}
+
+interface DrawnBoard {
+  layers: CanvasLayer[]
+  songs: BoardSong[]
+}
+
+/** Every board that has layers, with the songs on it as the app finds them today */
+function drawnBoards(layers: unknown[], library: OldLibrary | null): Map<string, DrawnBoard> {
+  const songs = ((library ?? LEGACY_SAMPLES).songs as unknown[])
+    .filter(isRaw)
+    .map((s) => ({ ...s, title: typeof s.title === 'string' ? s.title : '' }) as Song)
+  const byBoard = new Map<string, CanvasLayer[]>()
+  for (const layer of layers) {
+    if (!isRaw(layer) || typeof layer.song_id !== 'string') continue
+    const board = byBoard.get(layer.song_id) ?? []
+    board.push(layer as unknown as CanvasLayer)
+    byBoard.set(layer.song_id, board)
+  }
+  return new Map(
+    [...byBoard].map(([id, board]) => [
+      id,
+      { layers: board, songs: inReadingOrder(getBoardSongs(board, songs)) },
+    ])
+  )
+}
+
+/** Only decides which program counts as opened last, so damage here is not worth stopping for */
+function readOpenProgramId(): string | null {
+  try {
+    const state = readSaved(WORKSPACE_STORAGE_KEY, '')?.state ?? {}
+    const id = state.currentBoardId || state.currentSetlistId || state.currentSongId
+    return typeof id === 'string' ? id : null
+  } catch {
+    return null
+  }
+}
+
+/** Everything the app saved before programs existed. Throws rather than leave out damaged content. */
+export function readOldData(): OldData {
+  const library = readLibrary()
+  const layers = listIn(readSaved(CANVAS_KEY, BOARDS)?.state ?? {}, 'layers', BOARDS)
+  const order = readWidgets().map(([id, widget]) => [
+    id,
+    { ...widget, items: listIn(widget, 'items', ORDER) },
+  ])
+  const drawn = [...drawnBoards(layers, library)].map(([id, { songs }]) => [
+    id,
+    songs.map(({ key, title, songId }) => ({ key, title, songId })),
+  ])
+  return {
+    library,
+    order: Object.fromEntries(order),
+    drawn: Object.fromEntries(drawn),
+    openProgramId: readOpenProgramId(),
+  }
+}
+
+/** The chords and cues the user added to the chord panel, which the old library key also held */
+export function readCustomDraggables(): Raw {
+  const saved = readSaved(OLD_LIBRARY_KEY, SONGS)?.state.customDraggables
+  return isRaw(saved) ? saved : {}
+}
+
+/** Where each board keeps its song list and how it looks, without the songs */
+export const readBoardWidgets = (): Record<string, Raw> =>
+  Object.fromEntries(
+    readWidgets().map(([id, widget]) => {
+      const rest = { ...widget }
+      delete rest.items
+      return [id, rest]
+    })
+  )
+
+/**
+ * The saved boards with each drawing tied to its row: programId -> drawn key -> row id.
+ * Null when there is nothing to change.
+ */
+export function tieDrawingsToRows(
+  placements: Record<string, Record<string, string>>
+): { before: string; after: string } | null {
+  const before = localStorage.getItem(CANVAS_KEY)
+  const saved = readSaved(CANVAS_KEY, BOARDS)
+  if (before === null || !saved) return null
+  const layers = listIn(saved.state, 'layers', BOARDS)
+
+  const rowOf = new Map<unknown, string>()
+  for (const [boardId, board] of drawnBoards(layers, readLibrary())) {
+    for (const song of board.songs) {
+      const itemId = placements[boardId]?.[song.key]
+      if (!itemId) continue
+      board.layers.filter((l) => song.layerIds.has(l.id)).forEach((l) => rowOf.set(l, itemId))
+    }
+  }
+
+  let changed = false
+  const tied = layers.map((layer) => {
+    // A tie already there was left by a migration that did not finish
+    if (!isRaw(layer) || layer.programItemId === rowOf.get(layer)) return layer
+    changed = true
+    const next = { ...layer, programItemId: rowOf.get(layer) }
+    if (!next.programItemId) delete next.programItemId
+    return next
+  })
+  if (!changed) return null
+  return { before, after: JSON.stringify({ ...saved, state: { ...saved.state, layers: tied } }) }
+}
