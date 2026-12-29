@@ -1,12 +1,13 @@
 'use client'
 
-import { useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { FileUp, PencilLine } from 'lucide-react'
 import { confirmChange, showToast } from '@/components/ui/feedback'
 import { usePrefsStore } from '@/data/usePrefsStore'
-import { chartSections } from '@/domain/chart'
+import { chartSections, withoutDirectives } from '@/domain/chart'
 import type { LibrarySong } from '@/domain/model'
+import { dropWindowEntry } from '@/hooks/use-back-to-close'
 import { decodeText } from '@/lib/textFile'
 import { cn } from '@/lib/utils'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -41,12 +42,15 @@ interface SongChartProps {
 export function SongChart({ song, steps }: SongChartProps) {
   const id = useId()
   const format = usePrefsStore((s) => s.format)
-  const sections = chartSections(song.chart)
+  const sections = chartSections(withoutDirectives(song.chart))
   const hasChords = sections.some((s) => s.chords.length)
   const hasLines = sections.some((s) => s.lines.length)
   // Without a chart, the place to write one is what is needed
   const [view, setView] = useState<View>(() => (hasChords ? 'chords' : hasLines ? 'full' : 'write'))
   const [studio, setStudio] = useState<'unused' | 'open' | 'closed'>('unused')
+
+  // Reloading closes the studio, but leaves the step in the history it was opened with
+  useEffect(dropWindowEntry, [])
 
   return (
     <section aria-labelledby={`${id}-heading`} className="mt-9">

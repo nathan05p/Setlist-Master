@@ -1,4 +1,4 @@
-import { chartSections, isMarkedRow, lineWords, type ChartChunk } from '@/domain/chart'
+import { chartSections, isMarkedRow, lineWords, withoutDirectives, type ChartChunk } from '@/domain/chart'
 import { chordLabel } from '@/domain/key'
 import type { DisplayFormat } from '@/domain/model'
 import { cn } from '@/lib/utils'
@@ -21,7 +21,7 @@ export function ChartView({ chart, songKey, steps, format, mode, scale = 1 }: Ch
   // Where nothing is moved or renamed, a chord reads the way the user wrote it
   const label = (chord: string) =>
     steps === 0 && format === 'letters' ? chord : chordLabel(chord, songKey, steps, format)
-  const sections = chartSections(chart)
+  const sections = chartSections(withoutDirectives(chart))
 
   if (mode === 'chords') {
     const hasNames = sections.some((s) => s.name)
@@ -89,7 +89,8 @@ function Line({ line, label }: { line: ChartChunk[]; label: (chord: string) => s
           {word.map((chunk, j) => (
             <span key={j} className="inline-flex flex-col">
               {chunk.chord && <span className={cn(CHORD, 'pr-[0.35em] text-[0.94em]')}>{label(chunk.chord)}</span>}
-              <span>{chunk.text || '\u00a0'}</span>
+              {/* The space is not seen, but keeps the words apart when they are copied */}
+              <span>{(chunk.text || '\u00a0') + (j === word.length - 1 ? ' ' : '')}</span>
             </span>
           ))}
         </span>

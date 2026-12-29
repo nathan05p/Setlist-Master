@@ -1,15 +1,19 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
+import { useBackToClose } from '@/hooks/use-back-to-close'
 import { useBoardProgram } from '@/hooks/use-board-program'
+import { draftOf, dropDraft, keepDraft, type StudioEdits } from '@/data/studioDrafts'
 import { showToast as showAppToast } from '@/components/ui/feedback'
 import { KEY_CHOICES } from '@/domain/key'
+import { BPM_MAX, BPM_MIN, parseBpm } from '@/domain/tempo'
+import { counted } from '@/lib/romanian'
 import {
   SmartLine,
   SmartSectionGroup,
@@ -56,6 +60,11 @@ import { cn } from '@/lib/utils'
 
 const SECTION_TAGS = ['[Intro]', '[Verse 1]', '[Verse 2]', '[Pre-Chorus]', '[Chorus]', '[Bridge]', '[Instrumental]', '[Tag]', '[Outro]']
 
+const withPlainEnds = (chart: string) => chart.replace(/\r\n?/g, '\n')
+
+/** What can be done with the work; each one replaces the chart of the song */
+type StudioAction = 'save' | 'place' | 'send'
+
 interface SmartChordStudioModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -82,17 +91,31 @@ export function SmartChordStudioModal({
   const { currentRow } = useBoardProgram()
 
   const [viewMode, setViewMode] = useState<'visual' | 'text' | 'chordpro'>('visual')
-  const [songTitle, setSongTitle] = useState('')
-  const [selectedKey, setSelectedKey] = useState('G')
-  // The palette needs a key even when the song has none; that one must not be saved as the song's
-  const [isKeyKnown, setIsKeyKnown] = useState(true)
-  const songKey = isKeyKnown ? selectedKey : ''
-  const [bpmStr, setBpmStr] = useState('')
+  // Only what was changed here; everything else is read from the song
+  const [edits, setEdits] = useState<StudioEdits>({})
   const [lines, setLines] = useState<SmartLine[]>([])
   const [rawTextDraft, setRawTextDraft] = useState('')
-  // The chart as it was when the studio opened or last saved it
-  const [savedText, setSavedText] = useState('')
-  const [isLeaving, setIsLeaving] = useState(false)
+  // The chart the work here started from
+  const [base, setBase] = useState('')
+  // Whose work the state above is; null until it has been read
+  const [loadedId, setLoadedId] = useState<string | null>(null)
+  const [isRestored, setIsRestored] = useState(false)
+  // What Planning Center has different from the song
+  const [pcoEdits, setPcoEdits] = useState<StudioEdits | null>(null)
+  const [question, setQuestion] = useState<'leave' | StudioAction | null>(null)
+  const workRef = useRef<HTMLDivElement>(null)
+
+  // The palette needs a key even when the song has none; that one must not be saved as the song's
+  const defaultKey = (hasBoard && boardKey) || 'G'
+  const saved = {
+    title: activeSong?.title ?? 'Piesă nouă',
+    key: activeSong ? activeSong.original_key : defaultKey,
+    bpm: activeSong?.tempo?.toString() ?? '',
+  }
+  const { title: songTitle, key: songKey, bpm: bpmStr } = { ...saved, ...edits }
+  const selectedKey = songKey || defaultKey
+  // What the song already has is not judged here, only what is written
+  const writtenTempo = edits.bpm === undefined ? (activeSong?.tempo ?? null) : parseBpm(edits.bpm)
 
   // Active stamp tool (`null` = Eraser mode)
   const [activeStamp, setActiveStamp] = useState<string | null>('G')
@@ -138,40 +161,90 @@ export function SmartChordStudioModal({
     () => (viewMode === 'text' ? rawTextDraft : writeChart(lines)),
     [viewMode, rawTextDraft, lines]
   )
-  const isUnsaved = !!activeSong && currentText !== savedText
+  const savedChart = withPlainEnds(activeSong?.chart ?? '')
+  const isChartChanged = currentText !== base
+  const isUnsaved =
+    isChartChanged ||
+    (!!activeSong &&
+      (['title', 'key', 'bpm'] as const).some((f) => edits[f] !== undefined && edits[f] !== saved[f]))
   // Unchanged text goes back exactly as it came
-  const chartToSave = activeSong && !isUnsaved ? activeSong.chart : currentText
+  const chartToSave = activeSong && !isChartChanged ? activeSong.chart : currentText
   const keyChoices = KEY_CHOICES.includes(selectedKey) ? KEY_CHOICES : [selectedKey, ...KEY_CHOICES]
+  const draftId = activeSong?.id ?? `tabla:${activeBoardId}`
 
-  const close = () => {
-    if (isUnsaved) setIsLeaving(true)
-    else onOpenChange(false)
+  /** Closes for good; whatever was not saved is given up */
+  const finish = () => {
+    dropDraft(draftId)
+    onOpenChange(false)
   }
+  const close = () => {
+    if (isUnsaved) setQuestion('leave')
+    else finish()
+  }
+  const keepEditing = () => {
+    setQuestion(null)
+    workRef.current?.focus()
+  }
+
+  useBackToClose(open, () => {
+    if (isPcoUploadOpen) {
+      setIsPcoUploadOpen(false)
+      return false
+    }
+    close()
+    return !isUnsaved
+  })
 
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast((cur) => (cur === msg ? null : cur)), 2600)
   }
 
-  // Initialize from active song when opened
-  useEffect(() => {
-    if (!open) return
-    const key = activeSong?.original_key || (hasBoard && boardKey) || 'G'
-    setSongTitle(activeSong?.title || 'Piesă nouă')
-    setSelectedKey(key)
-    setIsKeyKnown(!activeSong || !!activeSong.original_key)
-    setBpmStr(activeSong?.tempo ? String(activeSong.tempo) : '')
-    const initialRaw = (activeSong?.chart || '').replace(/\r\n?/g, '\n')
-    setRawTextDraft(initialRaw)
-    setSavedText(initialRaw)
-    setIsLeaving(false)
-    const parsed = parseToSmartLines(initialRaw)
+  const loadChart = (chart: string, text = chart) => {
+    setBase(chart)
+    setRawTextDraft(text)
+    const parsed = parseToSmartLines(text)
     setLines(parsed)
-    setViewMode(parsed.length > 0 ? 'visual' : 'text')
+    return parsed
+  }
 
-    const pal = getKeyPalette(key)
-    setActiveStamp(pal.diatonic[0]?.chord || key)
-  }, [open, activeSong?.id])
+  /** Starts from the song, or from the work on it that was not saved */
+  const load = () => {
+    const draft = draftOf(draftId)
+    const parsed = loadChart(draft?.base ?? savedChart, draft?.text)
+    setViewMode(draft?.view ?? (parsed.length > 0 ? 'visual' : 'text'))
+    setEdits(draft?.edits ?? {})
+    setIsRestored(!!draft)
+    setPcoEdits(null)
+    setQuestion(null)
+    setLoadedId(draftId)
+    const key = draft?.edits.key || saved.key || defaultKey
+    setActiveStamp(getKeyPalette(key).diatonic[0]?.chord || key)
+  }
+
+  useEffect(() => {
+    if (open) load()
+    else setLoadedId(null)
+    // Only on opening and for another song: what is written elsewhere meanwhile is handled below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, draftId])
+
+  const isLoaded = open && loadedId === draftId
+
+  // With nothing changed here, the studio shows what another window writes
+  useEffect(() => {
+    if (isLoaded && activeSong && !isChartChanged && savedChart !== base) loadChart(savedChart)
+  }, [isLoaded, activeSong, isChartChanged, savedChart, base])
+
+  useEffect(() => {
+    if (!isLoaded) return
+    if (isUnsaved) {
+      keepDraft(draftId, { base, text: currentText, view: viewMode === 'text' ? 'text' : 'visual', edits })
+    } else dropDraft(draftId)
+  }, [isLoaded, isUnsaved, draftId, base, currentText, viewMode, edits])
+
+  // Whoever goes on working has answered
+  useEffect(() => setQuestion(null), [currentText, edits, viewMode, activeStamp])
 
   // Debounced live search across the church's Planning Center song catalog
   useEffect(() => {
@@ -212,14 +285,20 @@ export function SmartChordStudioModal({
       }
 
       const parsed = parseToSmartLines(extractedText)
-      setSongTitle(data.title || song.title)
-      if (best?.chordChartKey) {
-        setSelectedKey(best.chordChartKey)
-        setIsKeyKnown(true)
-        const pal = getKeyPalette(best.chordChartKey)
-        setActiveStamp(pal.diatonic[0]?.chord || best.chordChartKey)
+      const brought: StudioEdits = {
+        title: data.title || song.title,
+        ...(best?.chordChartKey && { key: best.chordChartKey }),
+        ...(best?.bpm && { bpm: String(Math.round(best.bpm)) }),
       }
-      if (best?.bpm) setBpmStr(String(best.bpm))
+      // It fills what the song does not have; what the user has already written stays until they choose
+      const now = { title: activeSong ? songTitle : '', key: activeSong ? songKey : '', bpm: bpmStr }
+      const pick = (isWanted: (field: keyof StudioEdits) => boolean) =>
+        Object.fromEntries(Object.entries(brought).filter(([f]) => isWanted(f as keyof StudioEdits))) as StudioEdits
+      const missing = pick((f) => !now[f])
+      const different = pick((f) => !!now[f] && now[f] !== brought[f])
+      setEdits((prev) => ({ ...prev, ...missing }))
+      if (missing.key) setActiveStamp(getKeyPalette(missing.key).diatonic[0]?.chord || missing.key)
+      setPcoEdits(Object.keys(different).length ? different : null)
       setLines(parsed)
       setRawTextDraft(extractedText)
       setViewMode('visual')
@@ -383,7 +462,7 @@ export function SmartChordStudioModal({
       return
     }
     setLines(updated)
-    showToast(`Acordurile din ${group.header} au fost copiate pe încă ${updatedCount} secțiuni!`)
+    showToast(`Acordurile din ${group.header} au fost copiate pe încă ${counted(updatedCount, 'secțiune', 'secțiuni')}!`)
   }
 
   const handleClearSectionChords = (group: SmartSectionGroup) => {
@@ -482,31 +561,42 @@ export function SmartChordStudioModal({
     }
   }
 
-  const handleSaveToSong = () => {
-    if (activeSong && !hasBoard) {
-      // The sheet the studio was opened from has the title, key and tempo
-      updateSong(activeSong.id, { chart: chartToSave, updated_at: new Date().toISOString() })
-      onOpenChange(false)
-      showAppToast('Acordurile au fost salvate.')
-      return
+  /** Writes the changes into the song; false when one of them cannot be saved */
+  const saveSong = (): boolean => {
+    if (writtenTempo === undefined) {
+      showToast(`Scrie un tempo între ${BPM_MIN} și ${BPM_MAX}.`)
+      return false
     }
-    const finalText = chartToSave
-    if (activeSong) {
-      const parsedBpm = parseInt(bpmStr, 10)
+    if (activeSong && isUnsaved) {
+      const title = songTitle.trim()
       updateSong(activeSong.id, {
-        title: songTitle.trim() || activeSong.title,
-        original_key: songKey,
-        tempo: !isNaN(parsedBpm) && parsedBpm >= 20 ? parsedBpm : activeSong.tempo,
-        chart: finalText,
+        ...(isChartChanged && { chart: currentText }),
+        ...(edits.title !== undefined && title && { title }),
+        ...(edits.key !== undefined && { original_key: edits.key }),
+        ...(edits.bpm !== undefined && { tempo: writtenTempo }),
         updated_at: new Date().toISOString(),
       })
-      setSavedText(currentText)
-      setIsLeaving(false)
-      showToast(`Salvat în „${songTitle || activeSong.title}” (compatibil PCO ChordPro)!`)
+    }
+    return true
+  }
+
+  const handleSave = (): boolean => {
+    if (!saveSong()) return false
+    if (!hasBoard) {
+      finish()
+      showAppToast('Acordurile au fost salvate.')
+      return true
+    }
+    setBase(currentText)
+    setIsRestored(false)
+    if (activeSong) {
+      setEdits({})
+      showToast(`Salvat în „${songTitle.trim() || activeSong.title}”!`)
     } else {
-      navigator.clipboard?.writeText(finalText).catch(() => {})
+      navigator.clipboard?.writeText(currentText).catch(() => {})
       showToast('Formatul ChordPro a fost copiat în clipboard!')
     }
+    return true
   }
 
   const handleDropToWhiteboard = () => {
@@ -516,37 +606,44 @@ export function SmartChordStudioModal({
       showToast('Adaugă versuri înainte de a pune pe tablă.')
       return
     }
-    // Also save to song if active
-    const chart = chartToSave
-    if (activeSong) updateSong(activeSong.id, { original_key: songKey, chart })
+    if (!saveSong()) return
 
     const existing = useCanvasStore
       .getState()
       .layers.filter((l) => l.song_id === activeBoardId)
     const startX = Math.round(-stagePosition.x / stageScale + 120)
     const startY = Math.round(-stagePosition.y / stageScale + 95)
-    const parsedBpm = parseInt(bpmStr, 10)
 
     const created = buildCanvasLayersFromSmartLines(
       effectiveLines,
       activeBoardId,
-      songTitle || activeSong?.title || 'Piesă',
+      songTitle.trim() || activeSong?.title || 'Piesă',
       songKey,
-      !isNaN(parsedBpm) ? parsedBpm : null,
+      writtenTempo ?? null,
       startX,
       startY,
       existing.length + 1,
-      activeSong ? placementTags({ chart, songRef: activeSong.id, itemId: currentRow?.item.id }) : undefined
+      activeSong
+        ? placementTags({ chart: chartToSave, songRef: activeSong.id, itemId: currentRow?.item.id })
+        : undefined
     )
 
     addLayers(created)
     setCurrentTool('pointer')
-    onOpenChange(false)
+    finish()
   }
 
-  const handleSendToPco = () => {
-    handleSaveToSong()
-    setIsPcoUploadOpen(true)
+  const run = (action: StudioAction) => {
+    setQuestion(null)
+    if (action === 'place') handleDropToWhiteboard()
+    else if (handleSave() && action === 'send') setIsPcoUploadOpen(true)
+  }
+
+  /** Nothing written elsewhere since the work began is replaced before the user says so */
+  const ask = (action: StudioAction) => {
+    const isNewer = !!activeSong && isChartChanged && savedChart !== base && savedChart !== currentText
+    if (isNewer) setQuestion(action)
+    else run(action)
   }
 
   const totalStampedChords = useMemo(
@@ -570,18 +667,14 @@ export function SmartChordStudioModal({
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                {hasBoard ? (
-                  <input aria-label="Titlu piesă"
-                    value={songTitle}
-                    onChange={(e) => setSongTitle(e.target.value)}
-                    className="bg-transparent font-extrabold text-sm sm:text-base text-[#1A1A18] focus:outline-none border-b border-transparent focus:border-[#354659] max-w-[240px] truncate"
-                    placeholder="Titlu piesă..."
-                  />
-                ) : (
-                  <p className="max-w-[240px] truncate text-base font-extrabold">{activeSong?.title}</p>
-                )}
+                <input aria-label="Titlu piesă"
+                  value={songTitle}
+                  onChange={(e) => setEdits((prev) => ({ ...prev, title: e.target.value }))}
+                  className="bg-transparent font-extrabold text-sm sm:text-base text-[#1A1A18] focus:outline-none border-b border-transparent focus:border-[#354659] max-w-[240px] truncate"
+                  placeholder="Titlu piesă..."
+                />
                 <span className="px-2 py-0.5 rounded-full bg-[#EFF1F4] text-[#354659] font-mono text-[11px] font-extrabold">
-                  {totalStampedChords} acorduri
+                  {counted(totalStampedChords, 'acord', 'acorduri')}
                 </span>
               </div>
               <p className="text-[12px] text-[#6C6961] hidden sm:block">
@@ -615,8 +708,7 @@ export function SmartChordStudioModal({
                 value={songKey}
                 onChange={(e) => {
                   const k = e.target.value
-                  setSelectedKey(k)
-                  setIsKeyKnown(true)
+                  setEdits((prev) => ({ ...prev, key: k }))
                   const pal = getKeyPalette(k)
                   setActiveStamp(pal.diatonic[0]?.chord || k)
                 }}
@@ -629,18 +721,14 @@ export function SmartChordStudioModal({
                   </option>
                 ))}
               </select>
-              {hasBoard && (
-                <>
-                  <div className="w-px h-4 bg-[#DFDDD5]" />
-                  <input aria-label="BPM"
-                    type="number"
-                    value={bpmStr}
-                    onChange={(e) => setBpmStr(e.target.value)}
-                    placeholder="BPM"
-                    className="w-12 font-mono text-xs font-bold text-[#6E5A28] bg-transparent focus:outline-none text-center"
-                  />
-                </>
-              )}
+              <div className="w-px h-4 bg-[#DFDDD5]" />
+              <input aria-label="BPM"
+                type="number"
+                value={bpmStr}
+                onChange={(e) => setEdits((prev) => ({ ...prev, bpm: e.target.value }))}
+                placeholder="BPM"
+                className="w-12 [@media(pointer:coarse)]:h-11 font-mono text-xs font-bold text-[#6E5A28] bg-transparent focus:outline-none text-center"
+              />
             </div>
 
             {/* Mode Switcher */}
@@ -679,6 +767,39 @@ export function SmartChordStudioModal({
             </button>
           </div>
         </div>
+
+        {isRestored && (
+          <Notice text="Am păstrat modificările nesalvate de data trecută.">
+            <button
+              type="button"
+              onClick={() => {
+                dropDraft(draftId)
+                load()
+              }}
+              className={NOTICE_BUTTON}
+            >
+              Renunță la ele
+            </button>
+          </Notice>
+        )}
+        {pcoEdits && (
+          <Notice text={`În Planning Center: ${describeEdits(pcoEdits)}.`}>
+            <button
+              type="button"
+              onClick={() => {
+                setEdits((prev) => ({ ...prev, ...pcoEdits }))
+                if (pcoEdits.key) setActiveStamp(getKeyPalette(pcoEdits.key).diatonic[0]?.chord || pcoEdits.key)
+                setPcoEdits(null)
+              }}
+              className={NOTICE_BUTTON}
+            >
+              Folosește-le
+            </button>
+            <button type="button" onClick={() => setPcoEdits(null)} className={NOTICE_BUTTON}>
+              Păstrează ce am
+            </button>
+          </Notice>
+        )}
 
         {/* ==================== COLLAPSIBLE PCO LYRICS EXTRACTOR DRAWER ==================== */}
         {showPcoExtractor && (
@@ -908,7 +1029,12 @@ export function SmartChordStudioModal({
         )}
 
         {/* ==================== MAIN WORKSPACE AREA ==================== */}
-        <div className="flex-1 overflow-y-auto p-5 max-sm:p-3 bg-[#F5F4F0]">
+        <div
+          ref={workRef}
+          tabIndex={-1}
+          onClickCapture={() => setQuestion(null)}
+          className="flex-1 overflow-y-auto p-5 max-sm:p-3 bg-[#F5F4F0] outline-none"
+        >
           {/* MODE 1: VISUAL TAP-TO-STAMP */}
           {viewMode === 'visual' && (
             <div className="max-w-4xl mx-auto space-y-4">
@@ -945,7 +1071,7 @@ export function SmartChordStudioModal({
                             {group.header}
                           </span>
                           <span className="text-[12px] text-[#6C6961] font-medium">
-                            {group.lyricLineIndices.length} rânduri
+                            {counted(group.lyricLineIndices.length, 'rând', 'rânduri')}
                           </span>
                         </div>
 
@@ -1238,10 +1364,50 @@ export function SmartChordStudioModal({
         )}
 
         {/* ==================== DUAL OUTPUT FOOTER ==================== */}
+        {question && question !== 'leave' && (
+          <div role="alert" className="shrink-0 space-y-3 border-t border-[#DFDDD5] bg-[#ECE9E2] px-5 py-3.5">
+            <p className="text-[14px] font-bold">
+              Foaia piesei s-a schimbat între timp în altă parte. Dacă salvezi, foaia de aici îi ia locul.
+            </p>
+            <details className="text-[14px]">
+              <summary className="flex min-h-11 w-fit cursor-pointer items-center font-bold text-[#354659] underline underline-offset-4">
+                Vezi foaia nouă
+              </summary>
+              <pre className="max-h-[24vh] overflow-auto whitespace-pre-wrap rounded-xl border border-[#DFDDD5] bg-white p-3 font-mono text-[13px] leading-relaxed">
+                {savedChart || '(goală)'}
+              </pre>
+            </details>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" autoFocus onClick={keepEditing} className={cn(FOOTER_BUTTON, 'hover:bg-[#354659]')}>
+                Continuă editarea
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  loadChart(savedChart)
+                  keepEditing()
+                }}
+                className={cn(FOOTER_BUTTON, 'border-[#DFDDD5] bg-white')}
+              >
+                Ia foaia nouă
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => run(question)}
+                className={cn(FOOTER_BUTTON, 'border-[#DFDDD5] bg-white text-[#A33E2F]')}
+              >
+                Înlocuiește cu a mea
+              </Button>
+            </div>
+          </div>
+        )}
+        {(!question || question === 'leave') && (
         <div className="px-5 py-3.5 bg-[#ECE9E2] border-t border-[#DFDDD5] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          {isLeaving ? (
+          {question === 'leave' ? (
             <p role="alert" className="text-[14px] font-bold text-[#1A1A18]">
-              Ai acorduri nesalvate.
+              Ai modificări nesalvate.
             </p>
           ) : (
             hasBoard && (
@@ -1252,21 +1418,31 @@ export function SmartChordStudioModal({
           )}
 
           <div className="flex items-center gap-2 flex-wrap ml-auto">
-            {isLeaving && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => onOpenChange(false)}
-                className="h-11 rounded-xl bg-white border-[#DFDDD5] px-4 text-[14px] font-bold"
-              >
-                Ieși fără să salvezi
-              </Button>
+            {question === 'leave' && (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={keepEditing}
+                  className={cn(FOOTER_BUTTON, 'border-[#DFDDD5] bg-white')}
+                >
+                  Continuă editarea
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={finish}
+                  className={cn(FOOTER_BUTTON, 'border-[#DFDDD5] bg-white text-[#A33E2F]')}
+                >
+                  Ieși fără să salvezi
+                </Button>
+              </>
             )}
             {!hasBoard && (
               <Button
                 type="button"
-                onClick={handleSaveToSong}
-                className="h-11 rounded-xl px-5 text-[14px] font-bold hover:bg-[#354659]"
+                onClick={() => ask('save')}
+                className={cn(FOOTER_BUTTON, 'px-5 hover:bg-[#354659]')}
               >
                 Salvează acordurile
               </Button>
@@ -1276,7 +1452,7 @@ export function SmartChordStudioModal({
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={handleSaveToSong}
+                  onClick={() => ask('save')}
                   className="h-9 rounded-xl bg-white border-[#DFDDD5] text-xs font-bold flex items-center gap-1.5"
                 >
                   <Save className="w-3.5 h-3.5 text-[#4A4944]" />
@@ -1285,7 +1461,7 @@ export function SmartChordStudioModal({
 
                 <Button
                   type="button"
-                  onClick={handleSendToPco}
+                  onClick={() => ask('send')}
                   className="h-9 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-xs font-bold flex items-center gap-1.5"
                 >
                   <CalendarCheck2 className="w-3.5 h-3.5 text-[#D9CCA8]" />
@@ -1294,7 +1470,7 @@ export function SmartChordStudioModal({
 
                 <Button
                   type="button"
-                  onClick={handleDropToWhiteboard}
+                  onClick={() => ask('place')}
                   className="h-9 px-4 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
                 >
                   <Layers className="w-3.5 h-3.5" />
@@ -1304,6 +1480,7 @@ export function SmartChordStudioModal({
             )}
           </div>
         </div>
+        )}
       </DialogContent>
 
       <PcoChordUploadModal
@@ -1313,3 +1490,20 @@ export function SmartChordStudioModal({
     </Dialog>
   )
 }
+
+const FOOTER_BUTTON = 'h-11 rounded-xl px-4 text-[14px] font-bold'
+const NOTICE_BUTTON = 'h-11 shrink-0 rounded-xl px-3 font-bold text-[#354659] underline underline-offset-4 hover:bg-white/60'
+
+function Notice({ text, children }: { text: string; children: React.ReactNode }) {
+  return (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 border-b border-[#D9CCA8] bg-[#F9F4E6] px-5 py-1 text-[14px]">
+      <p role="status" className="min-w-0 py-1.5 font-semibold [overflow-wrap:anywhere]">
+        {text}
+      </p>
+      {children}
+    </div>
+  )
+}
+
+const describeEdits = ({ title, key, bpm }: StudioEdits) =>
+  [title && `„${title}”`, key && `tonalitatea ${key}`, bpm && `${bpm} BPM`].filter(Boolean).join(', ')

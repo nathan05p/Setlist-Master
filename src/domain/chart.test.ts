@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartSections, composeChart, isMarkedRow, lineWords } from './chart'
+import { chartSections, composeChart, isMarkedRow, lineWords, withoutDirectives } from './chart'
 
 describe('chartSections', () => {
   it('reads inline chords and chords written above the words', () => {
@@ -155,5 +155,11 @@ describe('a line laid out on the screen', () => {
     ['Lampa', false],
   ])('%s is a row of chords: %s', (chart, isRow) =>
     expect(isMarkedRow(chartSections(chart)[0].lines[0])).toBe(isRow)
+  )
+})
+
+it('leaves the directives of a ChordPro file out of what is read', () => {
+  expect(withoutDirectives('{title: Lampa}\r\n G   D\n  {c:încet}  \nLampa arde {tare}\n{soc}')).toBe(
+    ' G   D\nLampa arde {tare}'
   )
 })

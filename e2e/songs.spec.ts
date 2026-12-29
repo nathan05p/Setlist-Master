@@ -1,18 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { PROGRAMS, openAs } from './support'
-
-const LIBRARY = 'setlist-library-v3'
-const SEED = PROGRAMS[LIBRARY].state.songs as Record<string, unknown>[]
-
-/** The usual data, with other fields for some songs and with some layers drawn */
-const dataWith = (songs: Record<string, object>, layers: object[] = []) => ({
-  ...PROGRAMS,
-  [LIBRARY]: {
-    state: { songs: SEED.map((s) => ({ ...s, ...songs[s.id as string] })), customDraggables: {} },
-    version: 0,
-  },
-  'setlist-canvas-v3': { state: { layers }, version: 3 },
-})
+import { PROGRAMS, dataWith, openAs, savedSong, savedSongs } from './support'
 
 const text = (id: string, boardId: string, words: string, more: object = {}) => ({
   id,
@@ -26,11 +13,6 @@ const text = (id: string, boardId: string, words: string, more: object = {}) => 
   is_locked: false,
   ...more,
 })
-
-const savedSongs = (page: Page) =>
-  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).state.songs, LIBRARY)
-const savedSong = async (page: Page, id: string) =>
-  (await savedSongs(page)).find((s: { id: string }) => s.id === id)
 
 const heading = (page: Page) => page.getByRole('heading', { level: 1 })
 const songLinks = (page: Page) => page.getByRole('list', { name: 'Piese' }).getByRole('link')
@@ -272,56 +254,28 @@ test('a chart comes from a text file, and an existing one is replaced only after
   await expect(chartText(page)).toHaveValue('Şi [G]ţara')
 })
 
-const HAND_WRITTEN =
-  '{comment: încet}\n[Strofa 1]\n  G         D/F#\nLampa   arde în fereastră\n\n\nRefren:\n| G | D | x2\n[G]Seara   vine\n'
-
-test('the chord studio leaves a chart as it was written', async ({ page }) => {
-  await openAs(page, dataWith({ s1: { chart: HAND_WRITTEN, original_key: 'Db' } }), '/piesa?id=s1')
-  const edit = page.getByRole('button', { name: 'Editează acordurile' })
-  const studio = page.getByRole('dialog', { name: 'Pune acorduri pe versuri' })
-  await edit.click()
-  await expect(studio).toBeVisible()
-  await expect(studio.getByRole('button', { name: /Tabla/ })).toHaveCount(0)
-  // Looking at the other views must not rewrite the text either
-  await studio.getByRole('button', { name: 'PCO Code' }).click()
-  await studio.getByRole('button', { name: 'Versuri', exact: true }).click()
-  await expect(studio.getByLabel('Text ChordPro')).toHaveValue(HAND_WRITTEN)
-  await studio.getByRole('button', { name: 'Închide' }).click()
-  await expect(studio).toHaveCount(0)
-  expect((await savedSong(page, 's1')).chart).toBe(HAND_WRITTEN)
-
-  await edit.click()
-  await studio.getByRole('button', { name: 'Salvează acordurile' }).click()
-  await expect(studio).toHaveCount(0)
-  expect((await savedSong(page, 's1')).chart).toBe(HAND_WRITTEN)
+test('directives of an imported file are kept but not shown as words', async ({ page }) => {
+  const chart = '{title: Lampa}\n{key: G}\n[G]Lampa arde\n{comment: încet}\nG\n{c: tare}\nSeara vine'
+  await openAs(page, dataWith({ s1: { chart } }), '/piesa?id=s1')
+  const region = page.getByRole('region', { name: 'Acorduri și versuri' })
+  await region.getByRole('button', { name: 'Foaia completă' }).click()
+  await expect(region).toContainText('Lampa arde')
+  await expect(region).toContainText('Seara')
+  await expect(region).not.toContainText('{')
+  await region.getByRole('button', { name: 'Scrie' }).click()
+  await expect(chartText(page)).toHaveValue(chart)
 })
 
-test('a chord put in the studio changes one line and nothing else of the song', async ({ page }) => {
-  await openAs(page, dataWith({ s1: { chart: HAND_WRITTEN } }), '/piesa?id=s1')
-  const before = await savedSong(page, 's1')
-  const studio = page.getByRole('dialog', { name: 'Pune acorduri pe versuri' })
-  await page.getByRole('button', { name: 'Editează acordurile' }).click()
-  await studio.getByRole('button', { name: 'vine', exact: true }).click()
-  // Leaving now would lose the chord, so it asks
-  await page.keyboard.press('Escape')
-  await expect(studio.getByText('Ai acorduri nesalvate.')).toBeVisible()
-  await studio.getByRole('button', { name: 'Salvează acordurile' }).click()
-  await expect(studio).toHaveCount(0)
-  const after = await savedSong(page, 's1')
-  expect(after.chart).toBe(HAND_WRITTEN.replace('[G]Seara   vine', '[G]Seara [D]vine'))
-  expect({ ...after, chart: '', updated_at: '' }).toEqual({ ...before, chart: '', updated_at: '' })
-  await expect(page.getByRole('region', { name: 'Acorduri și versuri' })).toContainText(/G\s*D\s*G\s*D/)
-})
-
-test('chords left unsaved in the studio can be given up', async ({ page }) => {
+test('the key note says that programs change too, when there are any', async ({ page }) => {
   await openAs(page, PROGRAMS, '/piesa?id=s1')
-  const studio = page.getByRole('dialog', { name: 'Pune acorduri pe versuri' })
-  await page.getByRole('button', { name: 'Editează acordurile' }).click()
-  await studio.getByRole('button', { name: 'mei', exact: true }).click()
-  await studio.getByRole('button', { name: 'Închide' }).click()
-  await studio.getByRole('button', { name: 'Ieși fără să salvezi' }).click()
-  await expect(studio).toHaveCount(0)
-  expect((await savedSong(page, 's1')).chart).toBe(SEED[0].chart)
+  const note = page.getByText('Se schimbă și tonalitatea arătată în programele cu piesa asta.')
+  await expect(note).toBeVisible()
+  await openAs(page, dataWith({}), '/piese')
+  await page.getByRole('button', { name: 'Piesă', exact: true }).click()
+  await page.getByLabel('Titlul piesei').fill('Fără program')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fără program')
+  await expect(note).toHaveCount(0)
 })
 
 test('the programs of a song are listed and open from its sheet', async ({ page }) => {

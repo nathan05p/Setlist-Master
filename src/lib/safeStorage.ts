@@ -20,6 +20,8 @@ interface SafeStorageOptions {
   readFirst?: boolean
   /** With `readFirst`: whether the store can use this value. One it cannot use counts as damaged. */
   accepts?: (value: SavedValue) => boolean
+  /** Asked on every use, because the server has no storage */
+  area?: () => Storage
 }
 
 const listeners = new Set<StorageListener>()
@@ -52,13 +54,14 @@ function sameFields(a: unknown, b: unknown): boolean {
 }
 
 /**
- * localStorage adapter for zustand's `persist`.
+ * Browser storage adapter for zustand's `persist`; localStorage unless told otherwise.
  * - Skips writes when no persisted field changed (panning the stage fires dozens of sets a second).
  * - Reports failures such as a full quota instead of throwing inside a store update.
  */
 export function createSafeStorage<S>({
   readFirst = false,
   accepts = () => true,
+  area = () => localStorage,
 }: SafeStorageOptions = {}): PersistStorage<S> {
   // The state in storage as this window last wrote or read it
   let lastKnown: S | undefined
@@ -69,7 +72,7 @@ export function createSafeStorage<S>({
       lastKnown = undefined
       canWrite = !readFirst
       try {
-        const raw = localStorage.getItem(name)
+        const raw = area().getItem(name)
         const value: unknown = raw === null ? null : JSON.parse(raw)
         if (readFirst && raw !== null && !(isSavedValue(value) && accepts(value))) return null
         canWrite = true
@@ -86,7 +89,7 @@ export function createSafeStorage<S>({
       }
       if (lastKnown !== undefined && sameFields(lastKnown, value.state)) return
       try {
-        localStorage.setItem(name, JSON.stringify(value))
+        area().setItem(name, JSON.stringify(value))
         lastKnown = value.state
         report(name)
       } catch (error) {
@@ -97,7 +100,7 @@ export function createSafeStorage<S>({
     removeItem: (name) => {
       lastKnown = undefined
       try {
-        localStorage.removeItem(name)
+        area().removeItem(name)
       } catch {
         // Storage is unavailable, so there is nothing to remove
       }

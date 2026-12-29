@@ -211,6 +211,11 @@ describe('a chart saved from the chord studio', () => {
     expect(writeChart(parseToSmartLines(HAND_WRITTEN))).toBe(HAND_WRITTEN)
   })
 
+  it('keeps the empty rows above a first line that was changed', () => {
+    expect(writeChart(withoutChords('\n  \n[G]Lampa   arde\nSeara', 'Lampa'))).toBe('\n  \nLampa arde\nSeara')
+    expect(writeChart(withoutChords('\n\nG   D\nLampa arde', 'Lampa'))).toBe('\n\nLampa arde')
+  })
+
   it('changes only the line that was changed', () => {
     const rows = HAND_WRITTEN.split('\n')
     rows[11] = 'Seara vine, iar'

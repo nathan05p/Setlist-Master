@@ -310,15 +310,18 @@ const isAsWritten = (line: SmartLine) =>
  * the user wrote it: section names, spaces, empty rows and text the studio only passes along.
  */
 export function writeChart(lines: SmartLine[]): string {
+  const rewritten = (line: SmartLine) =>
+    // The empty rows at the top of a chart belong to its first line
+    `${line.kind === 'blank' ? '' : (line.source?.match(/^(?:[^\S\n]*\n)+/)?.[0] ?? '')}${serializeToChordPro([line])}`
   const textOf = (line: SmartLine) =>
-    line.source !== undefined && isAsWritten(line) ? line.source : serializeToChordPro([line])
+    line.source !== undefined && isAsWritten(line) ? line.source : rewritten(line)
   return lines
     .map((line, i) => {
       const next = lines[i + 1]
       const text = textOf(line)
       if (!next || isAsWritten(next) || !isRowOfChords(line)) return text
       // Words that have just lost their chords must not take those of the row above them
-      return parseToSmartLines(`${text}\n${textOf(next)}`).length > 1 ? text : serializeToChordPro([line])
+      return parseToSmartLines(`${text}\n${textOf(next)}`).length > 1 ? text : rewritten(line)
     })
     .join('\n')
 }

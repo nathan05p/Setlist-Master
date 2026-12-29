@@ -324,3 +324,21 @@ export const LONG_PROGRAM = saved(
     ),
   ]
 )
+
+export const LIBRARY = 'setlist-library-v3'
+export const SONGS = PROGRAMS[LIBRARY].state.songs as Record<string, unknown>[]
+
+/** The usual data, with other fields for some songs and with some layers drawn */
+export const dataWith = (songs: Record<string, object>, layers: object[] = []) => ({
+  ...PROGRAMS,
+  [LIBRARY]: {
+    state: { songs: SONGS.map((s) => ({ ...s, ...songs[s.id as string] })), customDraggables: {} },
+    version: 0,
+  },
+  'setlist-canvas-v3': { state: { layers }, version: 3 },
+})
+
+export const savedSongs = (page: Page) =>
+  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).state.songs, LIBRARY)
+export const savedSong = async (page: Page, id: string) =>
+  (await savedSongs(page)).find((s: { id: string }) => s.id === id)

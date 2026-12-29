@@ -46,6 +46,7 @@ export const songsTexts = {
 export const sheetTexts = {
   key: 'Tonalitate originală',
   keyNote: 'Aici corectezi doar numele tonalității: acordurile scrise nu se mută.',
+  keyInPrograms: 'Se schimbă și tonalitatea arătată în programele cu piesa asta.',
   bpm: 'Tempo (BPM)',
   bpmWrong: `Scrie un tempo între ${BPM_MIN} și ${BPM_MAX}.`,
   tap: 'Bate ritmul',

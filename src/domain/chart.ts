@@ -105,6 +105,15 @@ export function lineWords(line: ChartChunk[]): ChartChunk[][] {
   return words
 }
 
+const DIRECTIVE_RE = /^\s*\{[^{}]*\}\s*$/
+
+/** The chart without the rows a ChordPro file keeps for programs, such as {title: ...} or {comment: ...} */
+export const withoutDirectives = (chart: string): string =>
+  chart
+    .split(/\r?\n/)
+    .filter((row) => !DIRECTIVE_RE.test(row))
+    .join('\n')
+
 export function chartSections(chart: string): ChartSection[] {
   const sections: ChartSection[] = []
   const rows = chart.split(/\r?\n/).map((r) => r.trimEnd())

@@ -2,7 +2,9 @@
 
 import { useId, useRef, useState } from 'react'
 import { FileAudio } from 'lucide-react'
+import { useProgramStore } from '@/data/useProgramStore'
 import type { LibrarySong } from '@/domain/model'
+import { programsUsing } from '@/domain/program'
 import { bpmOfTaps, parseBpm } from '@/domain/tempo'
 import { cn } from '@/lib/utils'
 import { FIELD, LABEL, QUIET_BUTTON } from './field'
@@ -17,6 +19,8 @@ const THEMES = ['Închinare', 'Laudă', 'Adorație', 'Imn', 'Acustic', 'Ritm']
 export function SongBasics({ song }: { song: LibrarySong }) {
   const id = useId()
   const meter = song.time_signature ?? ''
+  const isUsed = useProgramStore((s) => programsUsing(s.programs, song.id).length > 0)
+  const hasChart = !!song.chart.trim()
 
   return (
     <>
@@ -49,7 +53,11 @@ export function SongBasics({ song }: { song: LibrarySong }) {
           </select>
         </div>
       </div>
-      {song.chart.trim() && <p className="mt-2.5 text-[14px] text-[#5C5A54]">{t.keyNote}</p>}
+      {(hasChart || isUsed) && (
+        <p className="mt-2.5 text-[14px] text-[#5C5A54]">
+          {hasChart && t.keyNote} {isUsed && t.keyInPrograms}
+        </p>
+      )}
     </>
   )
 }
