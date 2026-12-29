@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AMAZING_GRACE } from '@/data/amazingGrace'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -124,7 +125,7 @@ export function PcoChordUploadModal({
             setTargetPlanId(data.plans[0].id)
           }
         })
-        .catch(() => {})
+        .catch((err) => setFeedback({ type: 'err', text: err?.message || 'Eroare la încărcarea planurilor.' }))
         .finally(() => setIsLoadingPlans(false))
     } else if (!targetPlanId) {
       setTargetPlanId(currentPlanId || plans[0].id)
@@ -424,14 +425,14 @@ export function PcoChordUploadModal({
                   Format PCO ChordPro (editabil live)
                 </span>
                 <span className="text-[11px] font-mono text-[#6C6961]">
-                  Acorduri între [ ], ex: [G]Doamne [C/E]Numele-Ți
+                  Acorduri între [ ], ex: A[G]mazing [C]grace
                 </span>
               </div>
               <textarea aria-label="Conținut ChordPro"
                 value={chordPro}
                 onChange={(e) => setChordPro(e.target.value)}
                 spellCheck={false}
-                placeholder={`Verse 1\n[G]Doamne, Numele-[C]Ți înalț\n[D]Doamne, laudă-[C]Ți cânt Ție`}
+                placeholder={AMAZING_GRACE.chart}
                 className="flex-1 w-full p-3.5 rounded-2xl bg-[#1D1F1B] text-[#F2F1EC] font-mono text-xs leading-relaxed border border-[#383B33] focus:outline-none focus:border-[#8BA5BE] resize-none"
               />
             </div>

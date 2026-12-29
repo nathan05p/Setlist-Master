@@ -4,25 +4,13 @@ import { songsWithRecordings } from '@/lib/audio/audioStorage'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { newSong, useLibraryStore } from '@/store/useLibraryStore'
 import type { Song } from '@/types/database'
+import { AMAZING_GRACE } from './amazingGrace'
 import { newSongRow } from './songRows'
 import { newId, useProgramStore } from './useProgramStore'
 
 const EXAMPLE_TITLE = 'Exemplu: program de duminică'
 
-/** Both songs are in the public domain */
-const AMAZING_GRACE = {
-  title: 'Amazing Grace',
-  original_key: 'G',
-  tempo: 72,
-  time_signature: '3/4',
-  notes: 'John Newton, 1779',
-  chart: `[Verse 1]
-A[G]mazing grace, how [C]sweet the [G]sound
-That saved a wretch like [D]me
-I [G]once was lost, but [C]now am [G]found
-Was blind, but [D]now I [G]see`,
-}
-
+/** In the public domain, like Amazing Grace */
 const CE_VESTE_MINUNATA = {
   title: 'O, ce veste minunată',
   original_key: 'D',

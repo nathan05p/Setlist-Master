@@ -45,6 +45,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react'
+import { planningCenterTexts as t } from '@/features/planning-center/texts'
 import { cn } from '@/lib/utils'
 
 interface PlanningCenterDashboardProps {
@@ -114,7 +115,9 @@ export function PlanningCenterDashboard({
   const [isChordUploadOpen, setIsChordUploadOpen] = useState(false)
   const [uploadTargetItem, setUploadTargetItem] = useState<PcoItem | null>(null)
 
-  const isConnected = (serverConnected || !!(appId && appSecret)) && !showCustomForm
+  const [access, setAccess] = useState<'checking' | 'open' | 'disabled'>('checking')
+  const isConnected =
+    access !== 'disabled' && (serverConnected || !!(appId && appSecret)) && !showCustomForm
   const currentPlan = useMemo(
     () => plans.find((p) => p.id === currentPlanId) || null,
     [plans, currentPlanId]
@@ -137,6 +140,12 @@ export function PlanningCenterDashboard({
         setError(null)
         const status = await checkPcoStatus()
         if (cancelled) return
+        if (status.source === 'disabled') {
+          // What was saved here stays: it is still good for the version on the user's computer
+          setAccess('disabled')
+          return
+        }
+        setAccess('open')
         if (status.configured) {
           setServerStatus(status.source === 'server', status.orgName || null)
           if (plans.length === 0) {
@@ -147,7 +156,9 @@ export function PlanningCenterDashboard({
           if (status.error) setError(status.error)
         }
       } catch (err: any) {
-        if (!cancelled) setError(err?.message || 'Nu s-a putut verifica conexiunea PCO.')
+        if (cancelled) return
+        setAccess('open')
+        setError(err?.message || 'Nu s-a putut verifica conexiunea PCO.')
       }
     }
 
@@ -472,7 +483,7 @@ export function PlanningCenterDashboard({
             <button
               type="button"
               onClick={() => onOpenChange(false)}
-              className="w-8 h-8 flex items-center justify-center rounded-xl bg-[#282622] hover:bg-[#36332D] text-[#B8B4AA] hover:text-white transition-colors"
+              className="w-11 h-11 flex items-center justify-center rounded-xl bg-[#282622] hover:bg-[#36332D] text-[#B8B4AA] hover:text-white transition-colors"
               title="Închide"
             >
               <X className="w-4 h-4" />
@@ -481,7 +492,13 @@ export function PlanningCenterDashboard({
         </div>
 
         {/* ==================== AUTH FORM (if not connected or switching account) ==================== */}
-        {!isConnected ? (
+        {!isConnected && access !== 'open' && !showCustomForm ? (
+          <div role="status" className="flex flex-1 items-center justify-center bg-[#181714] p-6">
+            <p className="max-w-[44ch] text-center text-[16px] leading-relaxed text-[#F1EFEA]">
+              {t[access]}
+            </p>
+          </div>
+        ) : !isConnected ? (
           <div className="flex-1 flex items-center justify-center bg-[#181714] p-4">
             <div className="max-w-md w-full bg-[#201E1A] p-7 rounded-2xl border border-[#33302A] shadow-xl">
               <h2 className="text-xl font-extrabold mb-1.5 text-[#FAF9F6]">

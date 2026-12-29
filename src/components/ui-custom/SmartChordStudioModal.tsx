@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { AMAZING_GRACE } from '@/data/amazingGrace'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
@@ -150,6 +151,7 @@ export function SmartChordStudioModal({
   const [pcoResults, setPcoResults] = useState<PcoCatalogSong[]>([])
   const [pcoTotalCount, setPcoTotalCount] = useState<number>(0)
   const [isSearchingPco, setIsSearchingPco] = useState(false)
+  const [pcoError, setPcoError] = useState<string | null>(null)
   const [extractingSongId, setExtractingSongId] = useState<string | null>(null)
   const [lyricsOnlyMode, setLyricsOnlyMode] = useState(false)
 
@@ -260,9 +262,10 @@ export function SmartChordStudioModal({
         if (!cancelled) {
           setPcoResults(res.songs)
           setPcoTotalCount(res.totalCount)
+          setPcoError(null)
         }
       } catch (err: any) {
-        if (!cancelled) showToast(err?.message || 'Nu am putut căuta în Planning Center.')
+        if (!cancelled) setPcoError(err?.message || 'Nu am putut căuta în Planning Center.')
       } finally {
         if (!cancelled) setIsSearchingPco(false)
       }
@@ -844,6 +847,8 @@ export function SmartChordStudioModal({
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 Se caută în catalogul Planning Center...
               </div>
+            ) : pcoError ? (
+              <p role="alert" className="text-sm text-[#1A1A18] py-2">{pcoError}</p>
             ) : pcoResults.length === 0 ? (
               <p className="text-xs text-[#4A4944] py-2">
                 Nicio piesă găsită pentru „{pcoQuery}”.
@@ -1319,7 +1324,7 @@ export function SmartChordStudioModal({
               <textarea aria-label="Text ChordPro"
                 value={rawTextDraft}
                 onChange={(e) => setRawTextDraft(e.target.value)}
-                placeholder={`[Verse 1]\nEu nu mă tem de niciun rău\nCăci Tu ești lângă mine...\n\n[Chorus]\nTu ești stânca mea...`}
+                placeholder={AMAZING_GRACE.chart}
                 className="w-full h-[54vh] p-4 rounded-2xl bg-white border border-[#DFDDD5] text-sm text-[#1A1A18] leading-relaxed focus:outline-none focus:border-[#354659] resize-none shadow-xs"
               />
             </div>

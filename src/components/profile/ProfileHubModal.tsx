@@ -85,7 +85,8 @@ export function ProfileHubModal({
     completeSetup,
   } = useProfileStore()
   const { appId, appSecret, serverConnected, orgName, setServerStatus } = usePcoStore()
-  const isPcoConnected = serverConnected || !!(appId && appSecret)
+  const [isPcoDisabled, setIsPcoDisabled] = useState(false)
+  const isPcoConnected = !isPcoDisabled && (serverConnected || !!(appId && appSecret))
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const [uploadError, setUploadError] = useState<string | null>(null)
@@ -97,6 +98,7 @@ export function ProfileHubModal({
     if (!open) return
     checkPcoStatus()
       .then((res) => {
+        setIsPcoDisabled(res.source === 'disabled')
         if (res.configured) {
           setServerStatus(true, res.orgName || null)
         }

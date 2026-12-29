@@ -1,4 +1,8 @@
+import { getCloudflareContext } from '@opennextjs/cloudflare'
 import { NextRequest, NextResponse } from 'next/server'
+import { AI_HISTORY, AI_PICTURE_HISTORY, MAX_AI_BODY, MAX_AI_TEXT } from '@/lib/ai/limits'
+import { checkAiLimit } from '@/lib/ai/rateLimit'
+import { isRaw } from '@/lib/safeStorage'
 
 export type AiModelKey = 'llama70b' | 'mistral' | 'fast'
 export type AiMode = 'creative' | 'help'
@@ -92,12 +96,13 @@ function buildSystemPrompt(
   hasImages = false
 ): string {
   const ctxLines: string[] = []
-  if (context?.setlistName) ctxLines.push(`Program activ (Setlist): ${context.setlistName}`)
-  if (context?.songTitle) ctxLines.push(`Piesă activă: ${context.songTitle}`)
-  if (context?.songKey) ctxLines.push(`Tonalitate (Gamă): ${context.songKey}`)
-  if (context?.bpm) ctxLines.push(`Tempo: ${context.bpm} BPM`)
+  const short = (value: unknown) => String(value).slice(0, 200)
+  if (context?.setlistName) ctxLines.push(`Program activ: ${short(context.setlistName)}`)
+  if (context?.songTitle) ctxLines.push(`Piesă activă: ${short(context.songTitle)}`)
+  if (context?.songKey) ctxLines.push(`Tonalitate (Gamă): ${short(context.songKey)}`)
+  if (context?.bpm) ctxLines.push(`Tempo: ${short(context.bpm)} BPM`)
   if (Array.isArray(context?.setlistSongs) && context.setlistSongs.length > 0) {
-    ctxLines.push(`Piesele din setlist: ${(context.setlistSongs as string[]).join(', ')}`)
+    ctxLines.push(`Piesele din program: ${context.setlistSongs.slice(0, 60).map(short).join(', ')}`)
   }
 
   const contextBlock =
@@ -129,16 +134,17 @@ Utilizatorul ți-a atașat una sau mai multe fotografii (foaie cu versuri, acord
     return `Ești asistentul oficial al aplicației **SetlistMaster** (workspace vizual pentru muzicieni și Music Directors).
 Răspunde concis, prietenos și clar în limba română (cu pași scurți și bullet points).
 
-Funcționalitățile reale ale aplicației SetlistMaster pe care trebuie să le explici precis:
-- **Tabla (Canvas):** Panoramare cu scroll/drag, zoom cu Ctrl+Scroll. Modul **Vizualizare (Mână)** se activează cu tasta **H** sau ținând apăsat **Space** (mută tabla fără să atingi niciun element). Dublu-click pe orice vers/text îl editează direct.
-- **Bara flotantă (SmartDock):** Poate fi trasă oriunde pe tablă; trasă spre marginea stângă/dreaptă se transformă automat în bară verticală; are buton de **Lock/Unlock** și setări de fundal (**Linen Grid**, **Hârtie**, **Espresso Dark**, **Studio Slate**).
-- **Panoul Stânga (Librărie):** Programe (Setlists), Toate Piesele (cu Gamă, BPM, Multi-Track) și Table (Boards). Click pe o piesă deschide inspectorul cu editare rapidă și butoane de adăugare pe secțiuni pe tablă; poți și trage piesa direct pe tablă.
-- **Panoul Dreapta (Organize & Straturi):** Tonalitate originală, Transpunere în semitonuri, Afișaj Canvas (**Litere / Nashville / Solfegiu**), Chords Preset, Paletă Inteligentă diatonică, Cue-uri și tab **Straturi** (reordonare, blocare, duplicare, ștergere).
-- **Sound Palette („Ascultă”):** Claviatură de pian interactivă locală (Tone.js + Tonal) pentru a asculta note, game, acorduri (inclusiv slash chords ex: G/B) și arpegii fără instrument. Poți apăsa și **Ascultă** direct pe orice acord selectat de pe tablă.
-- **Generator Click / Metronom:** Metronom precis live + export offline în **WAV** (16/24-bit) și **MP4/M4A**, cu măsuri personalizate (inclusiv 7/8, 6/8), accente pe fiecare timp, subdiviziuni, swing, count-in și accelerando.
-- **Audio pe Tablă:** Poți înregistra audio (chitară/voce) direct în aplicație sau încărca WAV/MP3/M4A/MP4, tăia (trim), normaliza și plasa ca player interactiv direct pe tablă (fix și sigur în Modul Live).
-- **Modul Live:** Comutator Sus-Stânga (**Edit / Live**), ieșire cu **ESC**, navigare piese cu săgețile ←/→, transpunere rapidă, temă Dark/Light și **Auto-Scroll**.
-- **Fotografii în AI Chat:** Poți face poză cu camera sau încărca/lipi (Ctrl+V) imagini cu programe, versuri sau acorduri pentru transcriere automată și adăugare rapidă pe tablă sau în librărie.
+Ecranele de azi ale aplicației, pe care trebuie să le explici precis:
+- **Meniul:** Acasă, Piese și Mai multe (în stânga pe ecran mare, jos pe telefon).
+- **Acasă:** programul următor și celelalte programe. „Adaugă program” creează unul nou, cu nume și dată sau din Planning Center (importul merge doar din versiunea pornită pe calculatorul utilizatorului).
+- **Program:** un program are două vederi, **Fir** și **Tablă**, și butonul **Live**.
+- **Fir:** ordinea programului, cu piese și momente (predică, rugăciune, anunțuri). Rândurile se trag ca să le muți; fiecare piesă are tonalitatea, tempoul, clickul, notița și tranziția ei. Din meniul programului: PDF, Partajează, Duplică, Șterge.
+- **Tablă:** foaia liberă a programului. Zoom cu Ctrl+Scroll; tasta **H** sau **Space** ținut apăsat mută tabla fără să atingă elementele; dublu-click pe un text îl editează. Uneltele stau în bara flotantă, iar panoul din dreapta are tonalitatea, afișarea acordurilor (litere, Nashville, solfegiu) și straturile.
+- **Live:** programul pe scenă. Se pornește cu butonul **Live** din program; săgețile ←/→ schimbă piesa, iar **ESC** iese.
+- **Piese:** toate piesele, cu căutare. Fișa unei piese are acordurile, tonalitatea, tempoul și programele în care apare.
+- **Mai multe:** Partituri, Audio, Documente, Generator click (metronom și export WAV sau MP4), OpenDAW și Setări.
+- **Fotografii în AI Chat:** poți face o poză sau încărca ori lipi (Ctrl+V) imagini cu programe, versuri sau acorduri, pentru transcriere și adăugare pe tablă sau în Piese.
+Dacă nu știi sigur unde este ceva, spune asta; nu inventa butoane.
 ${contextBlock}${visionInstructions}`
   }
 
@@ -153,9 +159,42 @@ Poți include 1–3 astfel de linii [CHORDS: ...] dacă propui variante (ex: Var
 Oferă și indicații scurte de dinamică (Soft, Build, Diamonds, Swell, Pad) și explicații armonice pe scurt.`
 }
 
-export async function POST(req: NextRequest) {
+type RateLimiter = Parameters<typeof checkAiLimit>[0]
+
+function findLimiter(): RateLimiter {
   try {
-    const body = await req.json()
+    // Not the async form: outside Cloudflare that one starts wrangler to imitate it
+    return (getCloudflareContext().env as { AI_RATE_LIMIT?: RateLimiter }).AI_RATE_LIMIT
+  } catch {
+    return undefined
+  }
+}
+
+const refuse = (error: string, status: number) => NextResponse.json({ error }, { status })
+const TOO_LONG = 'Mesajul este prea lung pentru asistent. Trimite-l pe bucăți.'
+
+export async function POST(req: NextRequest) {
+  const isProduction = process.env.NODE_ENV === 'production'
+  const limit = await checkAiLimit(
+    isProduction ? findLimiter() : undefined,
+    req.headers.get('cf-connecting-ip'),
+    isProduction
+  )
+  if (limit === 'limited') return refuse('Prea multe cereri. Încearcă din nou peste un minut.', 429)
+  if (limit === 'unavailable') return refuse('Asistentul AI nu este disponibil acum.', 503)
+
+  if (Number(req.headers.get('content-length')) > MAX_AI_BODY) return refuse(TOO_LONG, 413)
+  let body: unknown
+  try {
+    const text = await req.text()
+    if (text.length > MAX_AI_BODY) return refuse(TOO_LONG, 413)
+    body = JSON.parse(text)
+  } catch {
+    body = null
+  }
+  if (!isRaw(body)) return refuse('Cererea către asistent nu a putut fi citită.', 400)
+
+  try {
     const {
       messages = [],
       mode = 'creative',
@@ -168,14 +207,17 @@ export async function POST(req: NextRequest) {
       context?: Record<string, unknown>
     }
 
-    const recentMessages = Array.isArray(messages) ? messages.slice(-10) : []
+    const recentMessages = Array.isArray(messages) ? messages.filter(isRaw).slice(-AI_HISTORY) : []
+    const newest = recentMessages.at(-1)?.content
+    if (typeof newest === 'string' && newest.length > MAX_AI_TEXT) return refuse(TOO_LONG, 413)
+
     const normalizedMessages = recentMessages.map((m, idx) => {
-      // Only attach images for the most recent 2 user messages to keep payload fast & lean
-      const allowImages = idx >= recentMessages.length - 3 && m.role === 'user'
+      const role: IncomingMessage['role'] = m.role === 'assistant' ? 'assistant' : 'user'
+      const allowImages = idx >= recentMessages.length - AI_PICTURE_HISTORY && role === 'user'
       const safeImages = allowImages ? sanitizeImages(m.images) : []
       return {
-        role: m.role,
-        text: typeof m.content === 'string' ? m.content : '',
+        role,
+        text: typeof m.content === 'string' ? m.content.slice(0, MAX_AI_TEXT) : '',
         images: safeImages,
       }
     })
@@ -196,8 +238,8 @@ export async function POST(req: NextRequest) {
     ).filter((m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx)
 
     const systemPrompt = buildSystemPrompt(mode, context, hasImages)
-    let lastError = 'Nu am putut obține răspuns de la NVIDIA API.'
-    let lastStatus = 500
+    let lastError = 'Asistentul AI nu a răspuns. Încearcă din nou.'
+    let lastStatus = 502
 
     for (const cfg of fallbackOrder) {
       const apiKey =
@@ -208,8 +250,8 @@ export async function POST(req: NextRequest) {
         process.env.NVIDIA_API_KEY
 
       if (!apiKey) {
-        lastError =
-          'Cheia NVIDIA API lipsește din variabilele de mediu. Verifică NVIDIA_API_KEY_MISTRAL / NVIDIA_API_KEY_LLAMA / NVIDIA_API_KEY_FAST.'
+        console.error(`[AI] Lipsește ${cfg.envKey}`)
+        lastError = 'Asistentul AI nu este configurat pe acest server.'
         continue
       }
 
@@ -261,16 +303,22 @@ export async function POST(req: NextRequest) {
           body: JSON.stringify(payload),
           signal: AbortSignal.timeout(hasImages ? 35000 : 18000),
         })
-      } catch (fetchErr: any) {
-        lastError = `NVIDIA API (${cfg.label}) a expirat sau nu a răspuns: ${fetchErr?.message || 'timeout'}`
+      } catch {
+        console.error(`[AI] ${cfg.label}: fără răspuns`)
+        lastError = 'Asistentul AI nu a răspuns la timp. Încearcă din nou.'
         lastStatus = 504
         continue
       }
 
       if (!response.ok) {
         const errText = await response.text().catch(() => '')
-        lastStatus = response.status
-        lastError = `NVIDIA API (${cfg.label}) a returnat eroarea ${response.status}: ${errText.slice(0, 260)}`
+        // Only the status: what the service writes may quote the request
+        console.error(`[AI] ${cfg.label}: ${response.status}`)
+        const isBusy = response.status === 429
+        lastStatus = isBusy ? 429 : 502
+        lastError = isBusy
+          ? 'Asistentul AI este ocupat. Încearcă din nou peste un minut.'
+          : 'Asistentul AI nu a putut răspunde. Încearcă din nou.'
         const isImageRejection =
           response.status === 400 &&
           hasImages &&
@@ -281,7 +329,7 @@ export async function POST(req: NextRequest) {
         ) {
           continue
         }
-        return NextResponse.json({ error: lastError }, { status: response.status })
+        return refuse(lastError, lastStatus)
       }
 
       const data = await response.json()
@@ -292,7 +340,7 @@ export async function POST(req: NextRequest) {
         ''
 
       if (!reply) {
-        lastError = `NVIDIA API (${cfg.label}) a returnat un răspuns gol.`
+        lastError = 'Asistentul AI a trimis un răspuns gol. Încearcă din nou.'
         continue
       }
 
@@ -304,11 +352,8 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    return NextResponse.json({ error: lastError }, { status: lastStatus })
-  } catch (err: any) {
-    return NextResponse.json(
-      { error: err?.message || 'Eroare internă la conectarea cu NVIDIA AI.' },
-      { status: 500 }
-    )
+    return refuse(lastError, lastStatus)
+  } catch {
+    return refuse('Asistentul AI nu a putut răspunde. Încearcă din nou.', 500)
   }
 }
