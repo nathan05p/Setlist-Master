@@ -1137,6 +1137,12 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
             addLayers(newLayers)
             if (payload.boardId && payload.itemId) {
               useBoardSetlistStore.getState().setActiveItem(payload.boardId, payload.itemId)
+              // Fetching the lyrics takes a while; another program may be open by now
+              const workspace = useWorkspaceStore.getState()
+              if (selectActiveBoardId(workspace) === payload.boardId) {
+                const dropped = songs.find((s) => s.id === payload.librarySongId)
+                workspace.setCurrentSongId(dropped?.id ?? null)
+              }
             }
             setCurrentTool('pointer')
           }

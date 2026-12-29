@@ -70,10 +70,12 @@ export function DawTransportDock({
   }, [config.bpm])
 
   // The click starts from the tempo, meter and key of the song being worked on
-  const { song } = useBoardProgram()
-  const songKey = song ? transposeKeyName(song.original_key || 'C', song.transpose_steps || 0) : null
-  const songTempo = song?.tempo
-  const songMeter = song?.time_signature
+  // A row can have its own key and tempo for this program
+  const { song, currentRow } = useBoardProgram()
+  const baseKey = currentRow?.songKey || song?.original_key || (song ? 'C' : null)
+  const songKey = baseKey ? transposeKeyName(baseKey, song?.transpose_steps || 0) : null
+  const songTempo = currentRow?.bpm || song?.tempo
+  const songMeter = currentRow?.meter || song?.time_signature
   useEffect(() => {
     const [num, den] = (songMeter || '').split('/').map(Number)
     if (num && den) {

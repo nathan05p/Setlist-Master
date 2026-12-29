@@ -7,30 +7,12 @@ import { SongPreviewDrawer } from '@/components/ui-custom/SongPreviewDrawer'
 import { WorkspaceHeader } from '@/components/ui-custom/WorkspaceHeader'
 import { MissingMessage } from '@/features/shell/MissingMessage'
 import { HOME_HREF, programHref } from '@/features/shell/routes'
-import { getBoardProgram } from '@/lib/boardSongs'
-import { clickLiveScheduler } from '@/lib/click/liveScheduler'
-import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
+import { closeProgram, followSelection, openProgram } from './programSession'
 import { programTexts as t } from './texts'
 
 const CanvasWrapper = dynamic(() => import('@/components/canvas/CanvasWrapper'), { ssr: false })
-
-/** Points the board tools at the program from the address, whatever was open before. */
-function openProgram(id: string) {
-  const { songs, folders } = useLibraryStore.getState()
-  const setlist = folders.flatMap((f) => f.setlists || []).find((sl) => sl.id === id)
-  const workspace = useWorkspaceStore.getState()
-  if (setlist) workspace.setCurrentSetlistId(id)
-  else workspace.setCurrentBoardId(id)
-  workspace.setSongPreviewOpen(false)
-
-  const items = useBoardSetlistStore.getState().byBoard[id]?.items || []
-  const program = getBoardProgram(id, items, setlist?.songIds || [], songs)
-  if (!program.some((s) => s.librarySongId === workspace.currentSongId)) {
-    workspace.setCurrentSongId(program.find((s) => s.librarySongId)?.librarySongId ?? null)
-  }
-}
 
 export function ProgramScreen() {
   const router = useRouter()
@@ -48,6 +30,9 @@ export function ProgramScreen() {
     (s) => (s.currentBoardId || s.currentSetlistId) === id && (s.mode === 'LIVE') === isLive
   )
 
+  // Also when another program opens in its place; Edit and Live share one program
+  useLayoutEffect(() => closeProgram, [id])
+
   useLayoutEffect(() => {
     if (id && exists) openProgram(id)
   }, [id, exists])
@@ -56,16 +41,7 @@ export function ProgramScreen() {
     useWorkspaceStore.getState().setMode(isLive ? 'LIVE' : 'EDIT')
   }, [isLive])
 
-  useEffect(
-    () => () => {
-      // Nothing outside the board shows that the click is still running
-      clickLiveScheduler.stop()
-      const workspace = useWorkspaceStore.getState()
-      workspace.setClickModalOpen(false)
-      workspace.setSongPreviewOpen(false)
-    },
-    []
-  )
+  useEffect(followSelection, [])
 
   // Leaving Live goes back to the board it was opened from, so it adds nothing to the history
   const boardBehind = useRef<string | null>(null)
@@ -100,7 +76,7 @@ export function ProgramScreen() {
       {!isLive && <WorkspaceHeader liveHref={programHref(id, 'live')} />}
       <main className="relative min-h-0 flex-1 overflow-hidden">
         <SongPreviewDrawer />
-        <CanvasWrapper onExitLive={exitLive} />
+        <CanvasWrapper key={id} onExitLive={exitLive} />
       </main>
     </div>
   )

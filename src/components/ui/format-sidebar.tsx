@@ -92,7 +92,13 @@ export function FormatSidebar() {
   }
 
   return (
-    <div className="relative h-full flex-shrink-0 z-30">
+    <div
+      className={cn(
+        'relative h-full flex-shrink-0 z-30',
+        // Over the board on a small screen, so the board's own bars must not cover it
+        isRightPanelOpen && 'max-lg:z-[55]'
+      )}
+    >
       {/* Edge-Docked Directional Toggle Handle (Right Side) */}
       <button
         type="button"

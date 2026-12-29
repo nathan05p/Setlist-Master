@@ -10,7 +10,9 @@ export function useBoardProgram() {
   const boardId = useWorkspaceStore(selectActiveBoardId)
   const { currentBoardId, currentSetlistId, currentSongId } = useWorkspaceStore()
   const { folders, boards, songs } = useLibraryStore()
-  const items = useBoardSetlistStore((s) => (s.byBoard[boardId] || DEFAULT_BOARD_SETLIST).items)
+  const { items, activeItemId } = useBoardSetlistStore(
+    (s) => s.byBoard[boardId] || DEFAULT_BOARD_SETLIST
+  )
 
   const board = boards.find((b) => b.id === currentBoardId)
   const setlist = currentBoardId
@@ -22,11 +24,16 @@ export function useBoardProgram() {
     [boardId, items, setlist?.songIds, songs]
   )
 
-  // The last song picked elsewhere in the app may not belong to this board
-  const songId = program.some((p) => p.librarySongId === currentSongId)
-    ? currentSongId
-    : program.find((p) => p.librarySongId)?.librarySongId
-  const song = songs.find((s) => s.id === songId)
+  const song = songs.find((s) => s.id === currentSongId)
+
+  // The chosen row counts while it agrees with the current song, which is empty for a row that is
+  // not in the library. Otherwise the song was chosen elsewhere, and its first row is meant.
+  const activeRow = program.find((p) => p.id === activeItemId)
+  const activeRowSong = songs.find((s) => s.id === activeRow?.librarySongId)
+  const currentRow =
+    activeRow && activeRowSong?.id === song?.id
+      ? activeRow
+      : song && program.find((p) => p.librarySongId === song.id)
 
   const buildProgram = useCallback(
     (): LiveProgram =>
@@ -44,6 +51,7 @@ export function useBoardProgram() {
     board,
     setlist,
     song,
+    currentRow,
     songs,
     program,
     title: board?.name || setlist?.name || song?.title || 'SetlistMaster',

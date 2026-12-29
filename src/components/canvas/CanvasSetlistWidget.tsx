@@ -6,6 +6,7 @@ import {
   DEFAULT_BOARD_SETLIST,
   useBoardSetlistStore,
 } from '@/store/useBoardSetlistStore'
+import { useBoardProgram } from '@/hooks/use-board-program'
 import { useClickStore } from '@/store/useClickStore'
 import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -73,6 +74,7 @@ export function CanvasSetlistWidget({
     setBoardItems,
   } = useBoardSetlistStore()
 
+  const { currentRow } = useBoardProgram()
   const { updateConfig, setNumerator } = useClickStore()
   const {
     setBoardMusicSettings,
@@ -85,6 +87,7 @@ export function CanvasSetlistWidget({
     setCurrentTool,
   } = useCanvasStore()
   const { songs, folders } = useLibraryStore()
+  const { setCurrentSongId, setSongPreviewOpen } = useWorkspaceStore()
   const { plans, setPlansData } = usePcoStore()
 
   // Dragging widget position
@@ -147,6 +150,8 @@ export function CanvasSetlistWidget({
 
   const syncItemToDaw = (item: BoardSetlistItem) => {
     setActiveItem(boardId, item.id)
+    // Without a library song, the key and transpose tools act on the board
+    setCurrentSongId(resolveLibraryMatch(item)?.id ?? null)
     if (item.songKey) {
       setBoardMusicSettings({ boardKey: item.songKey })
     }
@@ -190,7 +195,7 @@ export function CanvasSetlistWidget({
     }
   }
 
-  const resolveLibraryMatch = (item: BoardSetlistItem) => {
+  const resolveLibraryMatch = (item: Pick<BoardSetlistItem, 'title' | 'librarySongId'>) => {
     if (item.librarySongId) {
       const byId = songs.find((s) => s.id === item.librarySongId)
       if (byId) return byId
@@ -200,7 +205,6 @@ export function CanvasSetlistWidget({
   }
 
   const openSheet = (songId: string) => {
-    const { setCurrentSongId, setSongPreviewOpen } = useWorkspaceStore.getState()
     setCurrentSongId(songId)
     setSongPreviewOpen(true)
   }
@@ -315,6 +319,8 @@ export function CanvasSetlistWidget({
       lyrics: matchedSong?.lyrics || undefined,
       structure: matchedSong?.structure || null,
     })
+    // The first song of an empty list becomes the chosen row
+    if (widget.items.length === 0) setCurrentSongId(matchedSong?.id ?? null)
     setNewTitle('')
     setSelectedLibraryId(null)
     setShowAddForm(false)
@@ -371,6 +377,7 @@ export function CanvasSetlistWidget({
       )
       // Sync first song immediately to DAW bar
       const first = songsOnly[0]
+      setCurrentSongId(resolveLibraryMatch(first)?.id ?? null)
       if (first.songKey) setBoardMusicSettings({ boardKey: first.songKey })
       if (first.bpm) updateConfig({ bpm: first.bpm })
       setShowPcoPicker(false)
@@ -498,7 +505,7 @@ export function CanvasSetlistWidget({
                 </div>
               ) : (
                 widget.items.map((item, idx) => {
-                  const isActive = widget.activeItemId === item.id
+                  const isActive = currentRow?.id === item.id
                   const isOver = overRowIdx === idx && dragRowIdx !== idx
                   const isDraggingThis = dragRowIdx === idx
                   const libMatch = resolveLibraryMatch(item)
@@ -968,6 +975,7 @@ export function CanvasSetlistWidget({
                                 setlist.name
                               )
                               const first = resolved[0]
+                              setCurrentSongId(first.id)
                               if (first?.original_key) {
                                 setBoardMusicSettings({ boardKey: first.original_key })
                               }

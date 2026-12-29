@@ -11,6 +11,8 @@ import {
 
 const normalize = (title: string) => title.trim().toLowerCase().replace(/\s+/g, ' ')
 
+export const isSameTitle = (a: string, b: string) => normalize(a) === normalize(b)
+
 /** One song as it sits on a board: its layers and the area they cover. */
 export interface BoardSong {
   key: string
