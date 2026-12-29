@@ -342,3 +342,24 @@ export const savedSongs = (page: Page) =>
   page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).state.songs, LIBRARY)
 export const savedSong = async (page: Page, id: string) =>
   (await savedSongs(page)).find((s: { id: string }) => s.id === id)
+
+/** Notes when each click sound is due, to tell what is really playing. */
+export const listen = (page: Page) =>
+  page.addInitScript(() => {
+    const due: number[] = []
+    ;(window as unknown as { clickTimes: number[] }).clickTimes = due
+    for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
+      const start = proto.start
+      proto.start = function (this: AudioScheduledSourceNode, when = 0, ...rest: []) {
+        if (!due.length || when - due[due.length - 1] > 0.1) due.push(when)
+        return start.call(this, when, ...rest)
+      }
+    }
+  })
+
+/** The tempo of the last two beats. A busy page can delay one, so poll and compare loosely. */
+export const playedBpm = (page: Page) =>
+  page.evaluate(() => {
+    const due = (window as unknown as { clickTimes: number[] }).clickTimes
+    return due.length < 2 ? 0 : Math.round(60 / (due[due.length - 1] - due[due.length - 2]))
+  })

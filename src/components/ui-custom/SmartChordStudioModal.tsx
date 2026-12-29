@@ -72,6 +72,8 @@ interface SmartChordStudioModalProps {
   songId?: string
   /** Where the song can be placed; `null` = nowhere, so only its chart is worked on */
   boardId?: string | null
+  /** Says in which key the chords are written, where the song is heard in another one */
+  keyNote?: string
 }
 
 export function SmartChordStudioModal({
@@ -79,6 +81,7 @@ export function SmartChordStudioModal({
   onOpenChange,
   songId,
   boardId,
+  keyNote,
 }: SmartChordStudioModalProps) {
   const { currentSongId } = useWorkspaceStore()
   const { songs, updateSong } = useLibraryStore()
@@ -677,6 +680,7 @@ export function SmartChordStudioModal({
                   {counted(totalStampedChords, 'acord', 'acorduri')}
                 </span>
               </div>
+              {keyNote && <p className="mt-0.5 text-[14px] font-semibold text-[#354659]">{keyNote}</p>}
               <p className="text-[12px] text-[#6C6961] hidden sm:block">
                 Click pe orice cuvânt ca să pui acordul (taste 1–6) • Sincronizare secțiuni{hasBoard && <> • Compatibil PCO &amp; Tablă Smart</>}
               </p>

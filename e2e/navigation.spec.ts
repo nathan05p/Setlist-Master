@@ -56,7 +56,7 @@ test('signing in leads from the landing page to Acasă, signing out leads back',
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
-test('Live opens from its address, survives a reload and returns to the board', async ({ page }) => {
+test('Live opens from its address, survives a reload and returns to the last view', async ({ page }) => {
   await openAs(page, OLD_USER, '/program?id=sl1&view=live')
   const leave = page.getByRole('button', { name: 'Ieși din Live' })
   await expect(leave).toBeVisible()
@@ -64,7 +64,7 @@ test('Live opens from its address, survives a reload and returns to the board', 
   await page.reload()
   await expect(leave).toBeVisible()
   await leave.click()
-  await expect(page).toHaveURL('/program?id=sl1&view=tabla')
+  await expect(page).toHaveURL('/program?id=sl1&view=fir')
   await expect(page.getByRole('heading', { level: 1, name: 'Duminică, 3 aug' })).toBeVisible()
 })
 
@@ -112,7 +112,7 @@ test('a song has an address, and a missing one says so', async ({ page }) => {
 })
 
 test('the song sheet opens from the row menu on the board', async ({ page }) => {
-  await openAs(page, OLD_USER, '/program?id=b1')
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
   await page.getByRole('button', { name: 'Opțiuni pentru Cât de Mare Ești' }).click()
   await page.getByRole('menuitem', { name: 'Vezi foaia' }).click()
   await expect(page.getByLabel('Versurile piesei')).toHaveValue(/Stele multe s-au aprins/)

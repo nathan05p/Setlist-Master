@@ -60,11 +60,11 @@ export function confirmChange(request: Omit<ConfirmRequest, 'isDanger'>) {
   useFeedbackStore.setState({ confirm: { ...request, isDanger: false }, isConfirmOpen: true })
 }
 
-/** Shows a short message; errors stay until they are dismissed. */
+/** Shows a short message; errors stay until they are dismissed. Returns its id. */
 export function showToast(
   text: string,
   options: { tone?: ToastMessage['tone']; action?: ToastMessage['action'] } = {}
-) {
+): number {
   const { tone = 'success', action } = options
   clearTimeout(toastTimer)
   toastSeq += 1
@@ -72,9 +72,12 @@ export function showToast(
   if (tone === 'success') {
     toastTimer = setTimeout(dismissToast, action ? 8000 : 4000)
   }
+  return toastSeq
 }
 
-function dismissToast() {
+export const isToastShown = (id: number) => useFeedbackStore.getState().toast?.id === id
+
+export function dismissToast() {
   clearTimeout(toastTimer)
   useFeedbackStore.setState({ toast: null })
 }
@@ -122,7 +125,7 @@ export function FeedbackHost() {
           <div
             key={toast.id}
             className={cn(
-              'pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl py-2 pl-4 pr-2 text-sm font-medium text-[#FAF9F6] shadow-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-200',
+              'pointer-events-auto flex max-w-md items-center gap-3 rounded-2xl py-1 pl-4 pr-1 text-sm font-medium text-[#FAF9F6] shadow-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-200',
               toast.tone === 'error' ? 'bg-[#8A3226]' : 'bg-[#1F1F1D]'
             )}
           >
@@ -136,10 +139,11 @@ export function FeedbackHost() {
               <button
                 type="button"
                 onClick={() => {
-                  toast.action?.onClick()
+                  // First, because the action can have a message of its own
                   dismissToast()
+                  toast.action?.onClick()
                 }}
-                className="h-9 shrink-0 rounded-xl px-3 font-bold underline underline-offset-4 hover:bg-white/10"
+                className="h-11 shrink-0 rounded-xl px-3 font-bold underline underline-offset-4 hover:bg-white/10"
               >
                 {toast.action.label}
               </button>
@@ -148,7 +152,7 @@ export function FeedbackHost() {
               type="button"
               aria-label="Închide mesajul"
               onClick={dismissToast}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl hover:bg-white/10"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl hover:bg-white/10"
             >
               <X className="h-4 w-4" />
             </button>

@@ -115,6 +115,8 @@ test('a new user starts empty, and every place works without songs', async ({ pa
   await page.getByLabel('Numele programului').fill('Primul')
   await page.getByRole('button', { name: 'Creează' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Primul')
+  await expect(page.getByRole('heading', { name: 'Programul începe cu o piesă' })).toBeVisible()
+  await page.getByRole('link', { name: 'Tablă', exact: true }).click()
   await expect(page.locator('canvas').first()).toBeVisible()
   await page.getByRole('link', { name: 'Live' }).click()
   await expect(page.getByRole('button', { name: 'Ieși din Live' })).toBeVisible()

@@ -11,6 +11,7 @@ import { FIELD, LABEL, QUIET_BUTTON } from './field'
 import { KeyPicker } from './KeyPicker'
 import { saveSong } from './saveSong'
 import { sheetTexts as t } from './texts'
+import { useDraft } from './useDraft'
 
 const METERS = ['4/4', '3/4', '6/8', '2/4', '12/8', '5/4', '7/8']
 const THEMES = ['Închinare', 'Laudă', 'Adorație', 'Imn', 'Acustic', 'Ritm']
@@ -64,23 +65,12 @@ export function SongBasics({ song }: { song: LibrarySong }) {
 
 function Tempo({ song }: { song: LibrarySong }) {
   const id = useId()
-  // What is written, while it differs from what is saved: a tempo is typed digit by digit
-  const [draft, setDraft] = useState<string | null>(null)
-  const [isLeft, setIsLeft] = useState(false)
   const taps = useRef<number[]>([])
-  const saved = song.tempo?.toString() ?? ''
-  const isWrong = isLeft && draft !== null && parseBpm(draft) === undefined
-
-  const write = (text: string) => {
-    const tempo = parseBpm(text)
-    setDraft(text)
-    setIsLeft(false)
+  const { text, isWrong, write, leave, reset } = useDraft(song.tempo?.toString() ?? '', (written) => {
+    const tempo = parseBpm(written)
     if (tempo !== undefined) saveSong(song.id, { tempo })
-  }
-  const leave = () => {
-    setIsLeft(true)
-    if (draft !== null && parseBpm(draft) !== undefined) setDraft(null)
-  }
+    return tempo !== undefined
+  })
   const tap = () => {
     const now = performance.now()
     const last = taps.current[taps.current.length - 1] ?? 0
@@ -88,7 +78,7 @@ function Tempo({ song }: { song: LibrarySong }) {
     taps.current = [...(now - last < 3000 ? taps.current : []), now].slice(-8)
     const tempo = bpmOfTaps(taps.current)
     if (!tempo) return
-    setDraft(null)
+    reset()
     saveSong(song.id, { tempo })
   }
 
@@ -102,7 +92,7 @@ function Tempo({ song }: { song: LibrarySong }) {
           id={`${id}-bpm`}
           inputMode="numeric"
           autoComplete="off"
-          value={draft ?? saved}
+          value={text}
           onChange={(e) => write(e.target.value)}
           onBlur={leave}
           aria-invalid={isWrong}

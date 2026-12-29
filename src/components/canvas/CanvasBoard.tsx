@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Stage, Layer, Transformer } from 'react-konva'
-import { isKeyboardFocused } from '@/lib/keyboard'
+import { isKeyboardFocused, isTypingTarget } from '@/lib/keyboard'
 import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -275,12 +275,6 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
 
   // Comprehensive, safe Keyboard Shortcuts (never hijacks typing in inputs/textareas!)
   useEffect(() => {
-    const isTypingTarget = (target: EventTarget | null) => {
-      if (!target || !(target instanceof HTMLElement)) return false
-      const tag = target.tagName
-      return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable
-    }
-
     const handleKeyDown = (e: KeyboardEvent) => {
       if (editingLayerId || isTypingTarget(e.target)) return
 

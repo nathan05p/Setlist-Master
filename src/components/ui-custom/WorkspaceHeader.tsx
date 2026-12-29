@@ -2,11 +2,8 @@
 
 import React, { useState } from 'react'
 import dynamic from 'next/dynamic'
-import Link from 'next/link'
 import {
-  ChevronLeft,
   Minus,
-  Play,
   Plus,
   Undo2,
   Redo2,
@@ -23,10 +20,8 @@ import {
 } from 'lucide-react'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useProgramStore } from '@/data/useProgramStore'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { Input } from '@/components/ui/input'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -42,19 +37,16 @@ import { ProfileHubModal } from '@/components/profile/ProfileHubModal'
 import { MusicianAvatar } from '@/components/profile/MusicianCharacterSvg'
 import { useProfileStore } from '@/store/useProfileStore'
 import { usePcoStore } from '@/store/usePcoStore'
-import { HOME_HREF } from '@/features/shell/routes'
+import { BackLink, LiveLink, ProgramTitle, ViewSwitch } from '@/features/program/ProgramHeader'
 
 const ExportPdfDialog = dynamic(() => import('@/components/export/ExportPdfDialog'), { ssr: false })
 
 interface WorkspaceHeaderProps {
-  /** Without it there is no Live, as on the board of a single song */
-  liveHref?: string
+  /** Where the board of a single song leads back to; a program leads to Acasă */
   back?: { href: string; label: string }
 }
 
-const HOME = { href: HOME_HREF, label: 'Acasă' }
-
-export function WorkspaceHeader({ liveHref, back = HOME }: WorkspaceHeaderProps) {
+export function WorkspaceHeader({ back }: WorkspaceHeaderProps) {
   const {
     isRightPanelOpen,
     toggleRightPanel,
@@ -70,8 +62,7 @@ export function WorkspaceHeader({ liveHref, back = HOME }: WorkspaceHeaderProps)
 
   const { stageScale, setStageConfig, resetView } = useCanvasStore()
   const { undo, redo, canUndo, canRedo } = useBoardHistory()
-  const updateProgram = useProgramStore((s) => s.updateProgram)
-  const { program, title, details } = useBoardProgram()
+  const { program, title } = useBoardProgram()
 
   const [isShareOpen, setIsShareOpen] = useState(false)
   const [isExportOpen, setIsExportOpen] = useState(false)
@@ -94,31 +85,21 @@ export function WorkspaceHeader({ liveHref, back = HOME }: WorkspaceHeaderProps)
     >
       {/* Row 1: Way back, title and Live */}
       <div className="flex h-[60px] items-center justify-between gap-2 border-b border-[#EAE8E1] px-2 sm:gap-3 sm:px-4">
-        <Link
-          href={back.href}
-          className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl pl-1.5 pr-3 text-[14px] font-bold text-[#354659] transition-colors hover:bg-[#F0EDE6]"
-        >
-          <ChevronLeft aria-hidden="true" className="h-4 w-4" />
-          {back.label}
-        </Link>
+        <BackLink {...back} />
 
-        <div className="flex min-w-0 flex-1 flex-col justify-center">
-          <h1 className="truncate text-[17px] font-extrabold leading-tight tracking-tight text-[#1A1A18] sm:text-lg">
-            {title}
-          </h1>
-          {program && (
-            <Input
-              aria-label="Detalii despre program"
-              value={details}
-              onChange={(e) => updateProgram(program.id, { details: e.target.value })}
-              placeholder="Adaugă detalii"
-              className="-ml-2 hidden h-6 w-full max-w-[420px] rounded-lg border-transparent bg-transparent px-2 text-[13px] text-ellipsis text-[#5C5A54] shadow-none transition-colors placeholder:text-[#706E67] hover:border-[#DFDDD5] focus:border-[#354659] focus:bg-white sm:block"
-            />
+        <div className="flex min-w-0 flex-1">
+          {program ? (
+            <ProgramTitle program={program} />
+          ) : (
+            <h1 className="truncate px-2 text-[17px] font-extrabold leading-tight tracking-tight text-[#1A1A18] sm:text-lg">
+              {title}
+            </h1>
           )}
         </div>
 
         {/* Right Utility Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
+          {program && <ViewSwitch programId={program.id} view="tabla" />}
           {/* Reflects real writes to this browser's storage */}
           <div
             role="status"
@@ -144,26 +125,18 @@ export function WorkspaceHeader({ liveHref, back = HOME }: WorkspaceHeaderProps)
             </span>
           </div>
 
-          {/* Musician Profile & Planning Center Trigger */}
+          {/* Musician Profile & Planning Center Trigger; on a phone it is in Mai multe */}
           <button
             type="button"
             onClick={() => setIsProfileHubOpen(true)}
-            className="group relative rounded-full p-0.5 hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-[#1F1F1D]/30"
+            className="group relative hidden rounded-full p-0.5 sm:block hover:scale-105 active:scale-95 transition-all focus:outline-none focus:ring-2 focus:ring-[#1F1F1D]/30"
             title={`${profileName || 'Profil'} (${profileRole}): profil și Planning Center`}
           >
             <MusicianAvatar size="sm" className="w-8 h-8 ring-2 ring-[#DFDDD5] group-hover:ring-[#1F1F1D]" />
             <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#556654] border-[1.5px] border-[#FDFCFA]" />
           </button>
 
-          {liveHref && (
-            <Link
-              href={liveHref}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1F1F1D] px-4 text-[14px] font-bold text-[#FAF9F6] transition-colors hover:bg-[#354659]"
-            >
-              <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />
-              Live
-            </Link>
-          )}
+          {program && <LiveLink programId={program.id} isShort />}
         </div>
       </div>
 

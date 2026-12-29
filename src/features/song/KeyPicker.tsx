@@ -18,11 +18,14 @@ interface KeyPickerProps {
   onPick: (key: string) => void
   /** What this key is, for the name of the button and of its window */
   label: string
+  /** Only these, where the song can be moved but not turned from major to minor */
+  keys?: string[]
 }
 
-/** A button with the key on it that opens all 24 keys. */
-export function KeyPicker({ value, onPick, label }: KeyPickerProps) {
+/** A button with the key on it that opens all 24 keys, or the ones given. */
+export function KeyPicker({ value, onPick, label, keys: only }: KeyPickerProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const groups = only ? [{ name: '', keys: only }] : GROUPS
 
   return (
     <Popover.Root open={isOpen} onOpenChange={setIsOpen}>
@@ -40,11 +43,13 @@ export function KeyPicker({ value, onPick, label }: KeyPickerProps) {
         <Popover.Positioner sideOffset={8} align="start" collisionPadding={12} className="z-50">
           <Popover.Popup className="w-[340px] max-w-[calc(100vw-24px)] origin-[var(--transform-origin)] rounded-2xl border border-[#DFDDD5] bg-[#FAF9F6] p-3 text-[#1A1A18] shadow-apple-card outline-none transition-[transform,opacity] duration-200 data-[ending-style]:scale-95 data-[starting-style]:scale-95 data-[ending-style]:opacity-0 data-[starting-style]:opacity-0 motion-reduce:transition-none">
             <Popover.Title className="sr-only">{label}</Popover.Title>
-            {GROUPS.map(({ name, keys }) => (
-              <div key={name} role="group" aria-label={name} className="mt-3 first-of-type:mt-0">
-                <p aria-hidden="true" className="mb-1.5 px-1 text-[13px] font-semibold text-[#5C5A54]">
-                  {name}
-                </p>
+            {groups.map(({ name, keys }) => (
+              <div key={name} role="group" aria-label={name || label} className="mt-3 first-of-type:mt-0">
+                {name && (
+                  <p aria-hidden="true" className="mb-1.5 px-1 text-[13px] font-semibold text-[#5C5A54]">
+                    {name}
+                  </p>
+                )}
                 <div className="grid grid-cols-6 gap-1.5">
                   {keys.map((key) => {
                     // The same key can be written in two ways, as C# and Db

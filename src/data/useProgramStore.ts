@@ -38,31 +38,52 @@ interface ProgramStore {
   addMoment: (programId: string, title: string, durationSec: number | null) => string
   addItems: (programId: string, items: ProgramItem[]) => void
   updateItem: (programId: string, itemId: string, patch: ItemPatch) => void
-  removeItem: (programId: string, itemId: string) => void
-  moveItem: (programId: string, from: number, to: number) => void
+  /** Returns what was done, for taking it back later; null when nothing was */
+  removeItem: (programId: string, itemId: string) => RowChange | null
+  moveItem: (programId: string, from: number, to: number) => RowChange | null
   removeSongEverywhere: (songId: string) => void
-  /** Takes back the last removal or move of a row; false when there is none or it no longer applies */
-  undo: (programId: string) => boolean
+  /**
+   * Takes back the last removal or move of a row, or the one asked for; false when there is none or
+   * it no longer applies
+   */
+  undo: (programId: string, changeId?: string) => boolean
+  /** Does again what was last taken back */
+  redo: (programId: string) => boolean
+  /** What `undo` or `redo` would act on */
+  lastChange: (programId: string, direction?: 'undo' | 'redo') => RowChange | undefined
+  canUndo: (programId: string, changeId: string) => boolean
 }
 
-type Change =
-  | { kind: 'remove'; item: ProgramItem; index: number }
-  | { kind: 'move'; itemId: string; from: number }
+/** A row that was removed or moved. `above` = the rows it was under, the nearest first. */
+export type RowChange = { id: string; item: ProgramItem; above: string[] } & (
+  | { kind: 'remove' }
+  | { kind: 'move'; from: number; to: number }
+)
+
+interface History {
+  done: RowChange[]
+  undone: RowChange[]
+}
+const EMPTY: History = { done: [], undone: [] }
 
 /** Returns the same list when the change no longer applies */
-function takeBack(items: ProgramItem[], change: Change): ProgramItem[] {
-  if (change.kind === 'move') {
-    const now = items.findIndex((i) => i.id === change.itemId)
-    return moveItem(items, now, Math.min(change.from, items.length - 1))
-  }
-  const { item } = change
-  if (items.some((i) => i.id === item.id)) return items
+function takeBack(items: ProgramItem[], { kind, item, above }: RowChange): ProgramItem[] {
+  const at = items.findIndex((i) => i.id === item.id)
+  if ((at === -1) !== (kind === 'remove')) return items
   // Without its song the row could not be shown
   if (item.kind === 'song' && !useLibraryStore.getState().songs.some((s) => s.id === item.songId)) return items
-  const next = [...items]
-  next.splice(change.index, 0, item)
-  return next
+  const others = items.filter((i) => i.id !== item.id)
+  const neighbour = above.find((id) => others.some((i) => i.id === id))
+  const place = others.findIndex((i) => i.id === neighbour) + 1
+  if (place === at) return items
+  return [...others.slice(0, place), at === -1 ? item : items[at], ...others.slice(place)]
 }
+
+const rowsAbove = (items: ProgramItem[], index: number) =>
+  items
+    .slice(0, index)
+    .map((i) => i.id)
+    .reverse()
 
 /** Same lists stay the same objects, so that only an edited program gets a new `updatedAt` */
 const editItems = (
@@ -80,13 +101,28 @@ export const useProgramStore = create<ProgramStore>()(
   persist(
     (set, get) => {
       // Last change at the end. Not saved: a new session has nothing to take back
-      const changes = new Map<string, Change[]>()
-      const remember = (programId: string, change: Change) =>
-        changes.set(programId, [...(changes.get(programId) ?? []), change])
+      const histories = new Map<string, History>()
+      const historyOf = (programId: string) => histories.get(programId) ?? EMPTY
 
       const itemsOf = (programId: string) => get().programs.find((p) => p.id === programId)?.items ?? []
       const edit = (programId: string, change: (items: ProgramItem[]) => ProgramItem[]) =>
         set((state) => ({ programs: editItems(state.programs, (p) => p.id === programId, change) }))
+      /** The parts of a change that say where the row is now */
+      const placeOf = (items: ProgramItem[], index: number) => ({
+        id: newId(),
+        item: items[index],
+        above: rowsAbove(items, index),
+      })
+      // Known before the rows change, so that whoever is told of that change can ask about it
+      const act = (programId: string, change: RowChange, undone: RowChange[]) => {
+        histories.set(programId, { done: [...historyOf(programId).done, change], undone })
+        edit(programId, (items) =>
+          change.kind === 'move'
+            ? moveItem(items, change.from, change.to)
+            : items.filter((i) => i.id !== change.item.id)
+        )
+        return change
+      }
       const append = (programId: string, added: ProgramItem[]) =>
         edit(programId, (items) => (added.length ? [...items, ...added] : items))
 
@@ -124,7 +160,7 @@ export const useProgramStore = create<ProgramStore>()(
         },
 
         removeProgram: (id) => {
-          changes.delete(id)
+          histories.delete(id)
           set((state) => ({ programs: state.programs.filter((p) => p.id !== id) }))
         },
 
@@ -156,25 +192,22 @@ export const useProgramStore = create<ProgramStore>()(
         removeItem: (programId, itemId) => {
           const items = itemsOf(programId)
           const index = items.findIndex((i) => i.id === itemId)
-          if (index === -1) return
-          remember(programId, { kind: 'remove', item: items[index], index })
-          edit(programId, (current) => current.filter((i) => i.id !== itemId))
+          if (index === -1) return null
+          return act(programId, { kind: 'remove', ...placeOf(items, index) }, [])
         },
 
         moveItem: (programId, from, to) => {
           const items = itemsOf(programId)
-          if (moveItem(items, from, to) === items) return
-          remember(programId, { kind: 'move', itemId: items[from].id, from })
-          edit(programId, (current) => moveItem(current, from, to))
+          if (moveItem(items, from, to) === items) return null
+          return act(programId, { kind: 'move', from, to, ...placeOf(items, from) }, [])
         },
 
         removeSongEverywhere: (songId) => {
           const uses = (i: ProgramItem) => i.kind === 'song' && i.songId === songId
-          const rows = new Set(get().programs.flatMap((p) => p.items.filter(uses).map((i) => i.id)))
           // There is no row left to bring back or to move
-          for (const [programId, list] of changes) {
-            const left = list.filter((c) => (c.kind === 'remove' ? !uses(c.item) : !rows.has(c.itemId)))
-            changes.set(programId, left)
+          const left = (list: RowChange[]) => list.filter((c) => !uses(c.item))
+          for (const [programId, { done, undone }] of histories) {
+            histories.set(programId, { done: left(done), undone: left(undone) })
           }
           set((state) => ({
             programs: editItems(
@@ -185,16 +218,47 @@ export const useProgramStore = create<ProgramStore>()(
           }))
         },
 
-        undo: (programId) => {
-          const list = changes.get(programId) ?? []
-          const change = list.at(-1)
-          if (!change || !get().programs.some((p) => p.id === programId)) return false
-          changes.set(programId, list.slice(0, -1))
+        undo: (programId, changeId) => {
+          const { done, undone } = historyOf(programId)
+          const change = changeId ? done.find((c) => c.id === changeId) : done.at(-1)
+          if (!change) return false
+          const isPossible = get().canUndo(programId, change.id)
+          histories.set(programId, {
+            done: done.filter((c) => c !== change),
+            undone: isPossible ? [...undone, change] : undone,
+          })
+          if (isPossible) edit(programId, (items) => takeBack(items, change))
+          return isPossible
+        },
+
+        redo: (programId) => {
+          const { done, undone } = historyOf(programId)
+          const change = undone.at(-1)
+          if (!change) return false
+          const rest = undone.slice(0, -1)
           const items = itemsOf(programId)
-          const next = takeBack(items, change)
-          if (next === items) return false
-          edit(programId, () => next)
+          const at = items.findIndex((i) => i.id === change.item.id)
+          const to = change.kind === 'move' ? Math.min(change.to, items.length - 1) : at
+          if (at === -1 || (change.kind === 'move' && at === to)) {
+            histories.set(programId, { done, undone: rest })
+            return false
+          }
+          const now = placeOf(items, at)
+          act(programId, change.kind === 'move' ? { kind: 'move', from: at, to, ...now } : { kind: 'remove', ...now }, rest)
           return true
+        },
+
+        lastChange: (programId, direction = 'undo') =>
+          historyOf(programId)[direction === 'undo' ? 'done' : 'undone'].at(-1),
+
+        canUndo: (programId, changeId) => {
+          const { done } = historyOf(programId)
+          const at = done.findIndex((c) => c.id === changeId)
+          if (at === -1) return false
+          // Taking back an older move would also take back the newer one of the same row
+          if (done.slice(at + 1).some((c) => c.item.id === done[at].item.id)) return false
+          const items = itemsOf(programId)
+          return get().programs.some((p) => p.id === programId) && takeBack(items, done[at]) !== items
         },
       }
     },

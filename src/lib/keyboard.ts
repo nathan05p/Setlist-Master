@@ -1,3 +1,8 @@
+/** True for a field that keeps its own undo and takes every letter */
+export const isTypingTarget = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)
+
 const INTERACTIVE =
   'a[href], button, input, select, textarea, summary, [role="button"], [role="menuitem"], [role="tab"], [role="slider"], [role="switch"], [contenteditable="true"]'
 

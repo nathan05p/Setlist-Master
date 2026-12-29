@@ -57,6 +57,9 @@ export const sheetTexts = {
   myNotes: 'Notițele mele',
   songNotes: 'La piesă',
   notesExample: 'ex: Intru singur, tobele de la refren',
+  dayNote: 'Doar duminica asta',
+  addDayNote: '+ doar duminica asta',
+  dayNoteExample: 'ex: Fără tobe',
 
   chart: 'Acorduri și versuri',
   views: 'Cum se vede foaia',
@@ -66,6 +69,8 @@ export const sheetTexts = {
   editChords: 'Editează acordurile',
   noChart: 'Piesa nu are încă acorduri sau versuri. Le poți scrie sau lipi la „Scrie”.',
   onlyWords: 'Foaia are doar versuri. Pune acordurile cu „Editează acordurile”.',
+  writtenIn: (key: string) =>
+    key ? `Aici scrii în tonalitatea originală, ${key}` : 'Aici scrii acordurile originale, nemutate',
   text: 'Foaia piesei',
   textHint:
     'Lipește sau scrie. Numele secțiunii stă singur pe rând, iar acordurile deasupra versului sau între paranteze drepte: [G]. Se salvează pe măsură ce scrii.',

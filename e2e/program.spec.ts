@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { OLD_USER, openAs } from './support'
+import { listen, OLD_USER, openAs, playedBpm } from './support'
 
 /** Where the seeded data is; the first start copies it to the new key */
 const LIBRARY = 'setlist-library-storage-v2'
@@ -62,6 +62,7 @@ test('a song in no program stays the current one on its new board', async ({ pag
   await page.getByRole('link', { name: /Vrednic Ești/ }).click()
   await page.getByRole('button', { name: 'Fă un program cu ea' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vrednic Ești')
+  await page.getByRole('link', { name: 'Tablă', exact: true }).click()
   await openPanel(page)
   await expect(keyControl(page)).toHaveValue('E')
   await keyControl(page).selectOption('A')
@@ -71,7 +72,7 @@ test('a song in no program stays the current one on its new board', async ({ pag
 })
 
 test('clicking a song on the board makes it the current one', async ({ page }) => {
-  await openAs(page, OLD_USER, '/program?id=sl1')
+  await openAs(page, OLD_USER, '/program?id=sl1&view=tabla')
   await placeWholeProgram(page)
   // The second song is below the edge at full size
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Micșorează' }).click()
@@ -85,7 +86,7 @@ test('clicking a song on the board makes it the current one', async ({ page }) =
 })
 
 test('choosing a song in the layer list makes it the current one', async ({ page }) => {
-  await openAs(page, OLD_USER, '/program?id=sl1')
+  await openAs(page, OLD_USER, '/program?id=sl1&view=tabla')
   await placeWholeProgram(page)
   await openPanel(page)
   await expect(keyControl(page)).toHaveValue('D')
@@ -98,7 +99,7 @@ test('choosing a song in the layer list makes it the current one', async ({ page
 test('a row of the song list makes its song the current one, from the keyboard too', async ({
   page,
 }) => {
-  await openAs(page, OLD_USER, '/program?id=b1')
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
   const first = page.getByRole('button', { name: 'Oceans', exact: true })
   const second = page.getByRole('button', { name: 'Cât de Mare Ești', exact: true })
   await expect(first).toHaveAttribute('aria-current', 'true')
@@ -114,7 +115,7 @@ test('the transport bar shows the key of the chosen row', async ({ page }) => {
   const user = structuredClone(OLD_USER)
   const { songs } = user[LIBRARY].state
   songs[2] = { ...songs[2], transpose_steps: 2 } as (typeof songs)[number]
-  await openAs(page, user, '/program?id=b1')
+  await openAs(page, user, '/program?id=b1&view=tabla')
   const bar = page.getByRole('combobox', { name: /Tonalitate/ })
   await page.getByRole('button', { name: 'Cât de Mare Ești', exact: true }).click()
   await expect(bar.first()).toHaveValue('B')
@@ -155,7 +156,7 @@ test('a transposed board keeps its chords when its songs were in no library, and
     },
     version: 3,
   }
-  await openAs(page, user, '/program?id=b2')
+  await openAs(page, user, '/program?id=b2&view=tabla')
   await expect(page.locator('canvas').first()).toBeVisible()
   await expect.poll(() => textOnBoard(page, 'Doar pe tablă')).not.toBeNull()
   await page.waitForTimeout(300)
@@ -179,7 +180,7 @@ test('a row that was in no library gets a song of its own, and the others keep t
     meter: '4/4',
     librarySongId: '',
   })
-  await openAs(page, user, '/program?id=b1')
+  await openAs(page, user, '/program?id=b1&view=tabla')
   const row = page.getByRole('button', { name: 'Cântec din Planning Center', exact: true })
   await row.click()
   await expect(row).toHaveAttribute('aria-current', 'true')
@@ -195,6 +196,7 @@ for (const way of ['through Acasă', 'straight'])
   test(`an armed placement does not survive to another program, ${way}`, async ({ page }) => {
     await openAs(page, OLD_USER, '/acasa')
     await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
+    await page.getByRole('link', { name: 'Tablă', exact: true }).click()
     await page.getByRole('button', { name: /Așază tot programul pe tablă/ }).click()
     await expect(page.getByText('dă click oriunde pe tablă')).toBeVisible()
     if (way === 'straight') {
@@ -204,6 +206,7 @@ for (const way of ['through Acasă', 'straight'])
     } else {
       await page.goBack()
       await page.getByRole('link', { name: 'Repetiție joi' }).click()
+      await page.getByRole('link', { name: 'Tablă', exact: true }).click()
     }
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Repetiție joi')
     await expect(page.getByRole('button', { name: 'Oceans', exact: true })).toBeVisible()
@@ -216,6 +219,7 @@ for (const way of ['through Acasă', 'straight'])
 test('an open window does not survive to another program', async ({ page }, info) => {
   await openAs(page, OLD_USER, '/acasa')
   await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
+  await page.getByRole('link', { name: 'Tablă', exact: true }).click()
   if (info.project.name === 'telefon') {
     await page.getByRole('button', { name: 'Mai multe unelte' }).click()
     await page.getByRole('menuitem', { name: 'Audio pe tablă' }).click()
@@ -225,6 +229,7 @@ test('an open window does not survive to another program', async ({ page }, info
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.goBack()
   await page.getByRole('link', { name: 'Repetiție joi' }).click()
+  await page.getByRole('link', { name: 'Tablă', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Oceans', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
@@ -245,7 +250,7 @@ const clickText = async (page: Page, text: string) => {
 }
 
 test('clicking a song that is still selected makes it the current one again', async ({ page }) => {
-  await openAs(page, withRoomOnBoard(), '/program?id=b1')
+  await openAs(page, withRoomOnBoard(), '/program?id=b1&view=tabla')
   await page.getByRole('button', { name: 'Plasează pe tablă Cât de Mare Ești' }).click()
   await clickText(page, 'Stele multe')
   await row(page, 'Oceans').click()
@@ -258,7 +263,7 @@ test('clicking a song that is still selected makes it the current one again', as
 })
 
 test('a layer that is still selected in the list makes its song current again', async ({ page }) => {
-  await openAs(page, withRoomOnBoard(), '/program?id=b1')
+  await openAs(page, withRoomOnBoard(), '/program?id=b1&view=tabla')
   await page.getByRole('button', { name: 'Plasează pe tablă Cât de Mare Ești' }).click()
   const pickLayer = async () => {
     await openPanel(page)
@@ -273,27 +278,6 @@ test('a layer that is still selected in the list makes its song current again', 
   await expect(row(page, 'Cât de Mare Ești')).toHaveAttribute('aria-current', 'true')
 })
 
-/** Notes when each click sound is due, to tell what is really playing. */
-const listen = (page: Page) =>
-  page.addInitScript(() => {
-    const due: number[] = []
-    ;(window as unknown as { clickTimes: number[] }).clickTimes = due
-    for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
-      const start = proto.start
-      proto.start = function (this: AudioScheduledSourceNode, when = 0, ...rest: []) {
-        if (!due.length || when - due[due.length - 1] > 0.1) due.push(when)
-        return start.call(this, when, ...rest)
-      }
-    }
-  })
-
-/** The tempo of the last two beats. A busy page can delay one, so poll and compare loosely. */
-const playedBpm = (page: Page) =>
-  page.evaluate(() => {
-    const due = (window as unknown as { clickTimes: number[] }).clickTimes
-    return due.length < 2 ? 0 : Math.round(60 / (due[due.length - 1] - due[due.length - 2]))
-  })
-
 test('a running click keeps its tempo when a layer is selected, not when a row is chosen', async ({
   page,
 }) => {
@@ -303,7 +287,7 @@ test('a running click keeps its tempo when a layer is selected, not when a row i
   user[LIBRARY].state.songs[2].tempo = 140
   user[LIBRARY].state.songs[2].time_signature = '3/4'
   Object.assign(user['setlist-board-order-v1'].state.byBoard.b1.items[1], { bpm: null, meter: '' })
-  await openAs(page, user, '/program?id=b1')
+  await openAs(page, user, '/program?id=b1&view=tabla')
   const tempo = page.getByLabel('Tempo BPM')
   const meter = page.getByLabel('Măsură (Time Signature)')
   await page.getByRole('button', { name: 'Plasează pe tablă Cât de Mare Ești' }).click()
@@ -333,7 +317,7 @@ test('a running click keeps its tempo when a layer is selected, not when a row i
 })
 
 test('stopping the click keeps a tempo set by hand', async ({ page }) => {
-  await openAs(page, withRoomOnBoard(), '/program?id=b1')
+  await openAs(page, withRoomOnBoard(), '/program?id=b1&view=tabla')
   const tempo = page.getByLabel('Tempo BPM')
   await expect(tempo).toHaveValue('66')
   await page.getByTitle('+1 BPM').click()
@@ -376,7 +360,7 @@ const savedRows = (page: Page, title: string) =>
   }, title)
 
 test('the song list adds, copies, moves and removes songs of the open program', async ({ page }) => {
-  await openAs(page, OLD_USER, '/program?id=b1')
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
   await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Titlu piesă').fill('Cântec nou')
   await page.getByRole('button', { name: 'Adaugă', exact: true }).click()
@@ -460,7 +444,7 @@ test('a song brought from the Planning Center catalog is called new only when it
     }
     return route.fulfill({ json: answers[url.searchParams.get('action')!] })
   })
-  await openAs(page, OLD_USER, '/program?id=b1')
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
   await page.getByRole('button', { name: 'Din PCO' }).click()
   await page.getByRole('button', { name: /^Catalog PCO/ }).click()
   const take = page.getByRole('button', { name: 'Extrage în Bibliotecă' })
@@ -473,7 +457,7 @@ test('a song brought from the Planning Center catalog is called new only when it
 })
 
 test('a minor key asked for a major song stays written on its row', async ({ page }) => {
-  await openAs(page, OLD_USER, '/program?id=b1')
+  await openAs(page, OLD_USER, '/program?id=b1&view=tabla')
   await page.getByRole('button', { name: 'Manual' }).click()
   await page.getByLabel('Titlu piesă').fill('Mărețul')
   await page.getByRole('button', { name: /Din bibliotecă/ }).click()

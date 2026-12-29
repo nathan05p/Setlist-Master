@@ -36,11 +36,14 @@ interface SongChartProps {
   song: LibrarySong
   /** How far the song is moved where it is shown */
   steps: number
+  /** Among the rows of a program, where there is no room for a heading */
+  isInRow?: boolean
 }
 
 /** The chart to read by section or whole, to write as text, or to work on in the chord studio. */
-export function SongChart({ song, steps }: SongChartProps) {
+export function SongChart({ song, steps, isInRow = false }: SongChartProps) {
   const id = useId()
+  const Heading = isInRow ? 'h3' : 'h2'
   const format = usePrefsStore((s) => s.format)
   const sections = chartSections(withoutDirectives(song.chart))
   const hasChords = sections.some((s) => s.chords.length)
@@ -48,15 +51,17 @@ export function SongChart({ song, steps }: SongChartProps) {
   // Without a chart, the place to write one is what is needed
   const [view, setView] = useState<View>(() => (hasChords ? 'chords' : hasLines ? 'full' : 'write'))
   const [studio, setStudio] = useState<'unused' | 'open' | 'closed'>('unused')
+  // The chart belongs to the song, so it is written as it is, not as it is heard here
+  const keyNote = steps ? t.writtenIn(song.original_key) : undefined
 
   // Reloading closes the studio, but leaves the step in the history it was opened with
   useEffect(dropWindowEntry, [])
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="mt-9">
-      <h2 id={`${id}-heading`} className="mb-3 text-[17px] font-extrabold">
+    <section aria-labelledby={`${id}-heading`} className={cn(!isInRow && 'mt-9')}>
+      <Heading id={`${id}-heading`} className={isInRow ? 'sr-only' : 'mb-3 text-[17px] font-extrabold'}>
         {t.chart}
-      </h2>
+      </Heading>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div role="group" aria-label={t.views} className="flex w-full rounded-full bg-[#ECE9E2] p-1 sm:w-auto">
           {VIEWS.map(({ id: viewId, label }) => (
@@ -86,7 +91,10 @@ export function SongChart({ song, steps }: SongChartProps) {
 
       <div className="mt-5">
         {view === 'write' ? (
-          <ChartText song={song} />
+          <>
+            {keyNote && <p className="mb-3 text-[15px] font-semibold text-[#354659]">{keyNote}</p>}
+            <ChartText song={song} />
+          </>
         ) : !hasLines ? (
           <p className="text-[15px] text-[#5C5A54]">{t.noChart}</p>
         ) : view === 'chords' && !hasChords ? (
@@ -102,6 +110,7 @@ export function SongChart({ song, steps }: SongChartProps) {
           onOpenChange={(open) => setStudio(open ? 'open' : 'closed')}
           songId={song.id}
           boardId={null}
+          keyNote={keyNote}
         />
       )}
     </section>

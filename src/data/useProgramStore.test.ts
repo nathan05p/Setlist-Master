@@ -184,10 +184,88 @@ describe('undo', () => {
     expect(ids(id)).toEqual(['a', moment])
   })
 
+  it('takes back one action by its id, also after others followed', () => {
+    const id = create(['a', 'b', 'c', 'x'])
+    const removed = store().removeItem(id, 'b')!
+    const moved = store().moveItem(id, 2, 0)!
+    expect(ids(id)).toEqual(['x', 'a', 'c'])
+    expect(store().undo(id, removed.id)).toBe(true)
+    // Next to the row it was under, not at the place with the same number
+    expect(ids(id)).toEqual(['x', 'a', 'b', 'c'])
+    // It is taken back once; what is left is the move
+    expect(store().canUndo(id, removed.id)).toBe(false)
+    expect(store().undo(id, removed.id)).toBe(false)
+    expect(store().lastChange(id)).toBe(moved)
+    store().undo(id)
+    expect(ids(id)).toEqual(['a', 'b', 'c', 'x'])
+  })
+
+  it('no longer takes back a move of a row that was moved again or is gone', () => {
+    const id = create(['a', 'b', 'c'])
+    const first = store().moveItem(id, 0, 1)!
+    expect(store().canUndo(id, first.id)).toBe(true)
+    const second = store().moveItem(id, 1, 2)!
+    expect(store().canUndo(id, first.id)).toBe(false)
+    expect(store().undo(id, first.id)).toBe(false)
+    expect(ids(id)).toEqual(['b', 'c', 'a'])
+    store().removeItem(id, 'a')
+    expect(store().canUndo(id, second.id)).toBe(false)
+  })
+
+  it('tells that a removal can no longer be taken back once its song or program is gone', () => {
+    const id = create(['a', 'b'])
+    const removed = store().removeItem(id, 'a')!
+    expect(store().canUndo(id, removed.id)).toBe(true)
+    const { songs } = useLibraryStore.getState()
+    useLibraryStore.setState({ songs: songs.filter((s) => s.id !== 'song-a') })
+    expect(store().canUndo(id, removed.id)).toBe(false)
+    useLibraryStore.setState({ songs })
+    store().removeProgram(id)
+    expect(store().canUndo(id, removed.id)).toBe(false)
+  })
+
   it('is not saved', () => {
     const id = create(['a', 'b'])
     store().removeItem(id, 'a')
     expect(Object.keys(saved().state)).toEqual(['programs'])
+  })
+})
+
+describe('redo', () => {
+  it('does again what was taken back, and undo still works after it', () => {
+    const id = create(['a', 'b', 'c'])
+    store().moveItem(id, 0, 2)
+    store().removeItem(id, 'b')
+    store().undo(id)
+    store().updateItem(id, 'b', { note: 'nou' })
+    store().undo(id)
+    expect(ids(id)).toEqual(['a', 'b', 'c'])
+    expect(store().redo(id)).toBe(true)
+    expect(ids(id)).toEqual(['b', 'c', 'a'])
+    expect(store().redo(id)).toBe(true)
+    expect(ids(id)).toEqual(['c', 'a'])
+    expect(store().redo(id)).toBe(false)
+    store().undo(id)
+    // As it was when it was removed the second time
+    expect(items(id)[0]).toMatchObject({ id: 'b', note: 'nou' })
+  })
+
+  it('forgets what was taken back once something new is done', () => {
+    const id = create(['a', 'b', 'c'])
+    store().removeItem(id, 'a')
+    store().undo(id)
+    store().moveItem(id, 0, 1)
+    expect(store().redo(id)).toBe(false)
+    expect(ids(id)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('skips a row that is gone', () => {
+    const id = create(['a', 'b'])
+    store().removeItem(id, 'a')
+    store().undo(id)
+    store().removeSongEverywhere('song-a')
+    expect(store().redo(id)).toBe(false)
+    expect(ids(id)).toEqual(['b'])
   })
 })
 
