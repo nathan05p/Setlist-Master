@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, Link2Off } from 'lucide-react'
 import { LiveStage } from '@/components/canvas/LiveStage'
-import type { LiveSong } from '@/lib/boardSongs'
+import { rowOfLive } from '@/lib/boardSongs'
+import { normalizeSteps } from '@/domain/key'
 import { decodeShared, type SharedProgram } from '@/lib/shareLink'
 import { HOME_HREF } from '@/features/shell/routes'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -39,9 +40,9 @@ export function SharedStage() {
     return () => window.removeEventListener('hashchange', read)
   }, [load])
 
-  const updateSongs = (change: (song: SharedProgram['songs'][number]) => SharedProgram['songs'][number]) =>
+  const updateShared = (change: (shared: SharedProgram) => Partial<SharedProgram>) =>
     setState((s) =>
-      s.status === 'ready' ? { ...s, shared: { ...s.shared, songs: s.shared.songs.map(change) } } : s
+      s.status === 'ready' ? { ...s, shared: { ...s.shared, ...change(s.shared) } } : s
     )
 
   const openApp = useCallback(
@@ -105,21 +106,25 @@ export function SharedStage() {
   }
 
   const { shared } = state
-  const songOf = (song: LiveSong | undefined) => shared.songs.find((s) => s.id === song?.songId)
-
   return (
     <LiveStage
       title={shared.title}
       program={shared.program}
       songs={shared.songs}
-      transpose={(song) => songOf(song)?.transpose_steps || 0}
+      rows={shared.rows}
+      transpose={(song) => rowOfLive(song, shared.rows)?.steps ?? 0}
       onTranspose={(song, delta) =>
-        updateSongs((s) =>
-          s.id === song?.songId ? { ...s, transpose_steps: (s.transpose_steps || 0) + delta } : s
-        )
+        updateShared(({ rows }) => {
+          const row = rowOfLive(song, rows)
+          return {
+            rows: rows.map((r) => (r === row ? { ...r, steps: normalizeSteps(r.steps + delta) } : r)),
+          }
+        })
       }
       format={shared.songs[0]?.display_format || shared.format}
-      onFormatChange={(display_format) => updateSongs((s) => ({ ...s, display_format }))}
+      onFormatChange={(display_format) =>
+        updateShared(({ songs }) => ({ songs: songs.map((s) => ({ ...s, display_format })) }))
+      }
       onExit={openApp}
       exitLabel="Deschide aplicația"
       exitOnEscape={false}

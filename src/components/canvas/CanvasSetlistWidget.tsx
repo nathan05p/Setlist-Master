@@ -1,9 +1,10 @@
 'use client'
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { fetchMissingChart } from '@/data/fetchMissingChart'
-import { newSongRow, rowInKey } from '@/data/songRows'
+import { newSongRow, rowInChosenKey } from '@/data/songRows'
 import { newId, useProgramStore } from '@/data/useProgramStore'
+import { KEY_CHOICES } from '@/domain/key'
 import type { SongItem } from '@/domain/model'
 import { normalizeTitle, songsForProgram, type ProgramSong } from '@/domain/program'
 import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
@@ -18,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { toLayoutItem } from '@/lib/boardSongs'
+import { getBoardSongs, pairWithRows, toLayoutItem } from '@/lib/boardSongs'
 import { PlanningCenterDashboard } from '@/components/ui-custom/PlanningCenterDashboard'
 import { buildBoardSongDropLayers } from '@/lib/smartChords'
 import { transposeKeyName } from '@/lib/chordEngine'
@@ -26,6 +27,7 @@ import { auditionChordText } from '@/lib/audio/soundEngine'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
 import { applySongClick } from '@/lib/click/songClick'
 import { cn } from '@/lib/utils'
+import { askToRebuild } from './rebuildSong'
 import {
   ArrowDown,
   ArrowRightFromLine,
@@ -42,14 +44,13 @@ import {
   Loader2,
   Lock,
   Plus,
+  RefreshCw,
   Timer,
   Trash2,
   Unlock,
   Volume2,
   X,
 } from 'lucide-react'
-
-const QUICK_KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Am', 'Bm', 'Cm', 'Dm', 'Em', 'F#m', 'Gm']
 
 const MENU_ITEM = 'min-h-11 gap-2.5 rounded-xl px-3 text-[13px] font-semibold'
 
@@ -73,7 +74,7 @@ export function CanvasSetlistWidget({
     toggleLocked,
   } = useBoardSetlistStore()
 
-  const { program, rows, layoutItems, currentRow } = useBoardProgram()
+  const { program, rows, keyRows, layoutItems, currentRow } = useBoardProgram()
   const { programs, addItems, removeItem, moveItem } = useProgramStore()
   const {
     setBoardMusicSettings,
@@ -85,7 +86,7 @@ export function CanvasSetlistWidget({
     layers,
     setCurrentTool,
   } = useCanvasStore()
-  const { songs, addSong, updateSong } = useLibraryStore()
+  const { songs, addSong } = useLibraryStore()
   const { setCurrentSongId, setSongPreviewOpen } = useWorkspaceStore()
 
   // Dragging widget position
@@ -110,6 +111,12 @@ export function CanvasSetlistWidget({
 
   const [isPcoOpen, setIsPcoOpen] = useState(false)
   const [auditioningItemId, setAuditioningItemId] = useState<string | null>(null)
+
+  // The rows that have a drawing on the board, which can be drawn again
+  const drawnRows = useMemo(
+    () => pairWithRows(getBoardSongs(layers.filter((l) => l.song_id === boardId), songs), keyRows).byItem,
+    [layers, boardId, songs, keyRows]
+  )
 
   useEffect(() => {
     if (!isDraggingCard) return
@@ -260,9 +267,7 @@ export function CanvasSetlistWidget({
     const bpm = parsedBpm >= 20 && parsedBpm <= 300 ? parsedBpm : null
 
     if (matchedSong) {
-      let row = newSongRow(matchedSong)
-      if (newKey && !matchedSong.original_key) updateSong(matchedSong.id, { original_key: newKey })
-      else row = rowInKey(row, matchedSong, newKey)
+      const row = rowInChosenKey(newSongRow(matchedSong), matchedSong, newKey)
       addRows([{ ...row, bpm: bpm === matchedSong.tempo ? null : bpm }])
     } else {
       const id = addSong(
@@ -289,7 +294,8 @@ export function CanvasSetlistWidget({
 
   return (
     <div
-      className="absolute z-30 pointer-events-auto select-none max-w-[calc(100%-24px)]"
+      // Where the update notice would cover the list, the list makes room for it
+      className="absolute z-30 pointer-events-auto select-none max-w-[calc(100%-24px)] max-lg:[.board-notice_+_&]:mt-14"
       style={{
         left: `${widget.position.x}px`,
         top: `${widget.position.y}px`,
@@ -532,6 +538,22 @@ export function CanvasSetlistWidget({
                                 >
                                   <ArrowDown /> Mută mai jos
                                 </DropdownMenuItem>
+                                {program && drawnRows.has(item.id) && song.chart.trim() && (
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      askToRebuild({
+                                        programId: program.id,
+                                        boardId,
+                                        itemIds: [item.id],
+                                        title: song.title,
+                                        confirmLabel: 'Reașază piesa',
+                                      })
+                                    }
+                                    className={MENU_ITEM}
+                                  >
+                                    <RefreshCw /> Reașază piesa
+                                  </DropdownMenuItem>
+                                )}
                                 <DropdownMenuItem
                                   variant="destructive"
                                   onClick={() => program && removeItem(program.id, item.id)}
@@ -656,12 +678,12 @@ export function CanvasSetlistWidget({
                     <option value="" className="text-[#1A1A18]">
                       Tonalitate
                     </option>
-                    {newKey && !QUICK_KEYS.includes(newKey) && (
+                    {newKey && !KEY_CHOICES.includes(newKey) && (
                       <option value={newKey} className="text-[#1A1A18]">
                         {newKey}
                       </option>
                     )}
-                    {QUICK_KEYS.map((k) => (
+                    {KEY_CHOICES.map((k) => (
                       <option key={k} value={k} className="text-[#1A1A18]">
                         {k}
                       </option>

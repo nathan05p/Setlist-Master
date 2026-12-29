@@ -29,7 +29,7 @@ type State =
   | { status: 'ready'; code: string; url: string; isReachable: boolean; songCount: number; hasAudio: boolean }
 
 export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
-  const { title, details, songs, song, buildProgram } = useBoardProgram()
+  const { title, details, songs, song, keyRows, buildProgram } = useBoardProgram()
   const boardFormat = useCanvasStore((s) => s.boardDisplayFormat)
   const [state, setState] = useState<State>({ status: 'loading' })
   const [copied, setCopied] = useState<'yes' | 'failed' | null>(null)
@@ -46,7 +46,14 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
       setState({ status: 'empty' })
       return
     }
-    encodeShared({ title, details, program, songs, format: song?.display_format || boardFormat })
+    encodeShared({
+      title,
+      details,
+      program,
+      rows: keyRows,
+      songs,
+      format: song?.display_format || boardFormat,
+    })
       .then((code) => {
         if (cancelled) return
         const { origin, isReachable } = getShareOrigin()

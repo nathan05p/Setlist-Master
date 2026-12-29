@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Program, SongItem } from '@/domain/model'
+import { songsForProgram } from '@/domain/program'
 import { row as songRow } from '@/domain/testData'
 import { buildStructuredSetlistLayers } from '@/lib/smartChords'
 import {
@@ -12,8 +13,6 @@ import {
   PROGRAMS_KEY,
   WORKSPACE_STORAGE_KEY,
 } from '@/lib/storageKeys'
-import type { CanvasLayer } from '@/types/canvas'
-import type { Song } from '@/types/database'
 import { failOn, installMemoryStorage, snapshot, writtenKeys } from './memoryStorage'
 
 const NEW_KEYS = [PROGRAMS_KEY, LIBRARY_KEY, BOARD_WIDGET_KEY]
@@ -238,6 +237,13 @@ describe('first start of an existing user', () => {
     expect(savedTies()).toBe(6)
   })
 
+  // Read with the code from before the rows had their own keys
+  const READ_BEFORE = {
+    letters: ['p3-ch: E', 'p2-ch: F', 'p1-ch: D', 'p4-ch: E', 'loose1: G#m/B', 'p5-ch: E', 'loose2: C', 'loose3: b5', 'p6-ch: D', 'loose4: G'],
+    nashville: ['p3-ch: b7', 'p2-ch: 1', 'p1-ch: D', 'p4-ch: b7', 'loose1: 2m/4', 'p5-ch: b7', 'loose2: b5', 'loose3: b5', 'p6-ch: D', 'loose4: G'],
+    solfege: ['p3-ch: Mi', 'p2-ch: Fa', 'p1-ch: D', 'p4-ch: Mi', 'loose1: Sol#m/Si', 'p5-ch: Mi', 'loose2: Do', 'loose3: b5', 'p6-ch: D', 'loose4: G'],
+  }
+
   it.each(['letters', 'nashville', 'solfege'] as const)('shows every chord as before, in %s', async (boardDisplayFormat) => {
     seedOldUser()
     const library = read(OLD_LIBRARY_KEY).state
@@ -262,39 +268,31 @@ describe('first start of an existing user', () => {
     ]
     const board = { boardKey: 'E', boardTranspose: 2, boardDisplayFormat }
     save(CANVAS_KEY, { layers, ...board }, 3)
-    // What was current on each board: a row outside the library left no song current
-    const activeBefore: Record<string, string | null> = { sl1: null, b9: null, sl2: 's2' }
 
     const page = await openPage()
-    const [{ createChordLabeler }, { openProgram }, { useWorkspaceStore }, { useLibraryStore }] = await Promise.all([
+    const [{ createChordLabeler, keyRowsOf }, { openProgram }, { useWorkspaceStore }, { useLibraryStore }] = await Promise.all([
       import('@/lib/boardSongs'),
       import('@/features/program/programSession'),
       import('@/store/useWorkspaceStore'),
       import('@/store/useLibraryStore'),
     ])
-    const labels = (all: CanvasLayer[], songs: Song[], activeOn: (id: string) => string | null, look: typeof board) =>
-      ['sl1', 'b9', 'sl2'].flatMap((id) => {
-        const onBoard = all.filter((l) => l.song_id === id)
-        const label = createChordLabeler(onBoard, songs, activeOn(id), look)
-        return onBoard.filter((l) => l.type === 'CHORD').map((l) => `${l.id}: ${label(l)}`)
-      })
-    const before = labels(layers as unknown as CanvasLayer[], library.songs, (id) => activeBefore[id], board)
-
     expect(page.bootData()).toEqual({ status: 'ready' })
     const canvas = page.useCanvasStore.getState()
     const songs = useLibraryStore.getState().songs
-    const activeAfter = (id: string) => {
+    const labels = ['sl1', 'b9', 'sl2'].flatMap((id) => {
       openProgram(id)
-      // The row that was chosen on the first board
-      if (id === 'sl1') return songRows('sl1')[2].songId
-      return useWorkspaceStore.getState().currentSongId
-    }
-    expect(labels(canvas.layers, songs, activeAfter, canvas)).toEqual(before)
-    if (boardDisplayFormat === 'letters') {
-      expect(before).toEqual(
-        expect.arrayContaining(['p2-ch: F', 'p1-ch: D', 'p4-ch: E', 'loose1: G#m/B', 'p5-ch: E', 'loose2: C', 'loose4: G'])
-      )
-    }
+      const program = programs().find((p) => p.id === id)!
+      const onBoard = canvas.layers.filter((l) => l.song_id === id)
+      const label = createChordLabeler(onBoard, {
+        songs,
+        rows: keyRowsOf(songsForProgram(program, songs)),
+        // The row that was chosen on the first board
+        activeSongId: id === 'sl1' ? songRows('sl1')[2].songId : useWorkspaceStore.getState().currentSongId,
+        board: canvas,
+      })
+      return onBoard.filter((l) => l.type === 'CHORD').map((l) => `${l.id}: ${label(l)}`)
+    })
+    expect(labels).toEqual(READ_BEFORE[boardDisplayFormat])
   })
 
   it('does not rewrite boards that have no songs on them', async () => {

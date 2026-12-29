@@ -30,4 +30,11 @@ describe('pairDrawnSongs', () => {
       [{ itemId: 'r1', songId: 'a', title: 'Har' }, { itemId: 'r2', songId: 'b', title: 'Har' }])
     expect([...byItem].map(([id, d]) => [id, d.key]).sort()).toEqual([['r1', 'ka'], ['r2', 'kb']])
   })
+  it('does not hand a second drawing of one row to another row', () => {
+    const { byItem, extras } = pairDrawnSongs(
+      [{ key: 'k1', title: 'Har', songId: 'a', programItemId: 'r1' }, { key: 'k2', title: 'Har', songId: 'a', programItemId: 'r1' }],
+      [{ itemId: 'r1', songId: 'a', title: 'Har' }, { itemId: 'r2', songId: 'a', title: 'Har' }])
+    expect([...byItem].map(([id, d]) => [id, d.key])).toEqual([['r1', 'k1']])
+    expect(extras.map((d) => d.key)).toEqual(['k2'])
+  })
 })

@@ -19,7 +19,7 @@ import { useCanvasStore } from '@/store/useCanvasStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useWakeLock } from '@/hooks/use-wake-lock'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
-import type { LiveProgram, LiveSong } from '@/lib/boardSongs'
+import type { KeyRow, LiveProgram, LiveSong } from '@/lib/boardSongs'
 import { transposeKeyName } from '@/lib/chordEngine'
 import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
 import type { Song } from '@/types/database'
@@ -40,6 +40,8 @@ interface LiveStageProps {
   title: string
   program: LiveProgram
   songs: Song[]
+  /** The key each row of the program is in */
+  rows: KeyRow[]
   /** The program row to open first, or else the library song */
   initialItemId?: string | null
   initialSongId?: string | null
@@ -60,6 +62,7 @@ export function LiveStage({
   title,
   program,
   songs,
+  rows,
   initialItemId,
   initialSongId,
   transpose,
@@ -255,7 +258,7 @@ export function LiveStage({
       <div className="absolute inset-0 z-10">
         <CanvasBoard
           isDarkSurface={isDark}
-          presentation={{ layers: program.layers, songs }}
+          presentation={{ layers: program.layers, songs, rows, current }}
         />
       </div>
       {children}

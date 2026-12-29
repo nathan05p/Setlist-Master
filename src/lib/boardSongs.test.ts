@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { program, row, song } from '@/domain/testData'
 import { songsForProgram } from '@/domain/program'
 import type { CanvasLayer } from '@/types/canvas'
-import { buildLiveProgram, getBoardSongs, toLayoutItem } from './boardSongs'
+import { buildLiveProgram, createChordLabeler, getBoardSongs, toLayoutItem } from './boardSongs'
+import { board, chord, key, place, songs as placedSongs, strip } from './testData'
 
 /** A title and one chord, the way the board places a song */
 const drawn = (key: string, title: string, x: number, over: Partial<CanvasLayer> = {}): CanvasLayer[] => {
@@ -104,5 +105,78 @@ describe('toLayoutItem', () => {
       bpm: 70,
       meter: '4/4',
     })
+  })
+})
+
+describe('createChordLabeler', () => {
+  type Context = Parameters<typeof createChordLabeler>[1]
+  const labeler = (layers: CanvasLayer[], over: Partial<Context> = {}) =>
+    createChordLabeler(layers, { songs: placedSongs, rows: [], activeSongId: null, board, ...over })
+  const firstChord = (layers: CanvasLayer[], itemId: string | null, label: (l: CanvasLayer) => string) =>
+    label(layers.find((l) => l.type === 'CHORD' && (!itemId || l.programItemId === itemId))!)
+  const titleOf = (layers: CanvasLayer[], label: (l: CanvasLayer) => string) =>
+    label(layers.find((l) => l.id.endsWith('-title'))!)
+
+  it('gives each placement of the same song the key of its own row', () => {
+    const layers = [...place('s1', 'r1', { x: 0 }), ...place('s1', 'r2', { x: 2000 })]
+    const label = labeler(layers, { rows: [key('r1', 's1', 0), key('r2', 's1', 2)] })
+    expect(firstChord(layers, 'r1', label)).toBe('D')
+    expect(firstChord(layers, 'r2', label)).toBe('E')
+  })
+
+  it('finds the row of layers placed before stage 1', () => {
+    const old = strip(place('s1', 'r1', { x: 0 }))
+    expect(firstChord(old, null, labeler(old, { rows: [key('r1', 's1', 2)] }))).toBe('E')
+  })
+
+  it('pairs untied placements with the rows one to one, then takes the first row of the song', () => {
+    const layers = [0, 2000, 4000].flatMap((x) => strip(place('s1', 'r', { x })))
+    const label = labeler(layers, { rows: [key('r1', 's1', 0), key('r2', 's1', 2)] })
+    const chords = layers.filter((l) => l.type === 'CHORD' && l.content.chord === 'D')
+    expect(chords.map(label)).toEqual(['D', 'E', 'D'])
+  })
+
+  it('moves the old drawing of a row that has a separate arrangement', () => {
+    const layers = strip(place('s1', 'r1')).map((l) => ({ ...l, programItemId: 'r1' }))
+    const songs = [...placedSongs, { ...placedSongs[0], id: 'n1', original_key: 'G' }]
+    const rows = [{ ...key('r1', 's1', 2), songId: 'n1' }]
+    expect(firstChord(layers, 'r1', labeler(layers, { songs, rows }))).toBe('E')
+  })
+
+  it('follows the song itself where there is no program or no row', () => {
+    const layers = place('s1', 'r1')
+    const songs = [{ ...placedSongs[0], transpose_steps: 3 }, placedSongs[1]]
+    expect(firstChord(layers, null, labeler(layers, { songs }))).toBe('F')
+    expect(firstChord(layers, null, labeler(layers, { songs, rows: [key('r9', 's2', 1)] }))).toBe('F')
+  })
+
+  it('reads a loose chord with the chosen row, then the current song, then the board', () => {
+    const layers = [chord('c1', 'C')]
+    const rows = [key('r1', 's1', 1), key('r2', 's1', 2)]
+    const moved = { ...board, boardTranspose: 5 }
+    const read = (over: Partial<Context>) => labeler(layers, { board: moved, ...over })(layers[0])
+    expect(read({ rows, activeSongId: 's1', activeItemId: 'r2' })).toBe('D')
+    expect(read({ rows, activeSongId: 's1' })).toBe('Db')
+    expect(read({ rows, activeSongId: 's2' })).toBe('C')
+    expect(read({ rows })).toBe('F')
+  })
+
+  it('writes in the title the key that is heard, and leaves old titles as they were', () => {
+    const layers = place('s1', 'r1')
+    const rows = [key('r1', 's1', 2)]
+    expect(titleOf(layers, labeler(layers, { rows }))).toBe('Oceans  (E)  •  66 BPM')
+    expect(titleOf(layers, labeler(layers, { rows: [key('r1', 's1', 0)] }))).toBe('Oceans  (D)  •  66 BPM')
+    const old = layers.map((l) => ({ ...l, content: { ...l.content, songKey: undefined } }))
+    expect(titleOf(old, labeler(old, { rows }))).toBe('Oceans  (D)  •  66 BPM')
+  })
+})
+
+describe('a song drawn twice for one row', () => {
+  it('leaves the other row its own sheet, and both drawings the key of their row', () => {
+    const layers = [...place('s1', 'r1', { x: 0 }), ...place('s1', 'r1', { x: 2000 })]
+    const live = buildLiveProgram('p', layers, rowsOf(row('r1', 's1'), row('r2', 's1', { transpose: 2 })), songs)
+    expect(live.songs.map((s) => s.itemId)).toEqual(['r1', 'r2', 'r1'])
+    expect(live.layers.filter((l) => l.programItemId === 'r2')).not.toEqual([])
+    expect(new Set(live.songs.map((s) => s.key)).size).toBe(3)
   })
 })

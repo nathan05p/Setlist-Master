@@ -1,6 +1,6 @@
 import { useProgramStore } from '@/data/useProgramStore'
 import { songsForProgram } from '@/domain/program'
-import { getBoardSongs, pairWithRows } from '@/lib/boardSongs'
+import { getBoardSongs, keyRowsOf, rowsOfDrawings } from '@/lib/boardSongs'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
@@ -73,10 +73,8 @@ export function followSelection() {
     if (picked.length !== 1) return
 
     const [song] = picked
-    const rows = rowsOf(boardId)
-    const { byItem } = pairWithRows(onBoard, rows)
-    const row = rows.find((r) => byItem.get(r.item.id)?.key === song.key)
-    if (row) useBoardSetlistStore.getState().setActiveItem(boardId, row.item.id)
-    useWorkspaceStore.getState().setCurrentSongId(row?.song.id ?? song.songId ?? null)
+    const row = rowsOfDrawings(onBoard, keyRowsOf(rowsOf(boardId))).get(song.key)
+    if (row) useBoardSetlistStore.getState().setActiveItem(boardId, row.itemId)
+    useWorkspaceStore.getState().setCurrentSongId(row?.songId ?? song.songId ?? null)
   })
 }

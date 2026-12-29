@@ -28,11 +28,14 @@ export function pairDrawnSongs(
 
   // Drawings tied to a row go first, so that another use of the same song cannot take them
   for (const row of rows) take(row, (d) => d.programItemId === row.itemId)
+  // A second drawing of a row stays with that row; only one whose row is gone may serve another
+  const taken = new Set(rows.map((row) => row.itemId))
+  const isFree = (d: DrawnSong) => !d.programItemId || !taken.has(d.programItemId)
   // Every song id before any title: two songs may share a title
-  for (const row of rows) take(row, (d) => !!row.songId && d.songId === row.songId)
+  for (const row of rows) take(row, (d) => isFree(d) && !!row.songId && d.songId === row.songId)
   for (const row of rows) {
     const title = normalizeTitle(row.title)
-    take(row, (d) => normalizeTitle(d.title) === title)
+    take(row, (d) => isFree(d) && normalizeTitle(d.title) === title)
   }
 
   return { byItem, extras }

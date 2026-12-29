@@ -18,6 +18,8 @@ export interface BoardSong {
   /** The program row it was drawn for */
   programItemId?: string
   layerIds: Set<string>
+  /** The layer with its title; a song can be left with only its frame */
+  headingId?: string
   bounds: Bounds
 }
 
@@ -91,6 +93,7 @@ export function getBoardSongs(
       songId: songs.some((s) => s.id === songRef) ? songRef : byTitle.get(normalizeTitle(title))?.id,
       programItemId: members.find((l) => l.programItemId)?.programItemId,
       layerIds: new Set(members.map((l) => l.id)),
+      headingId: heading?.id,
       bounds: getLayersBounds(members)!,
     }
   })
@@ -117,20 +120,50 @@ export const toLayoutItem = ({ item, song, order, bpm, meter }: ProgramSong): Se
   librarySongId: song.id,
 })
 
+/** What a program row says about the key of its song */
+export interface KeyRow {
+  itemId: string
+  songId: string
+  title: string
+  steps: number
+}
+
+export const keyRowsOf = (rows: ProgramSong[]): KeyRow[] =>
+  rows.map(({ item, song }) => ({
+    itemId: item.id,
+    songId: song.id,
+    title: song.title,
+    steps: item.transpose,
+  }))
+
 /** Which drawing belongs to which row; `extras` are the drawings no row claimed */
 export function pairWithRows(
   onBoard: BoardSong[],
-  rows: ProgramSong[]
+  rows: Pick<KeyRow, 'itemId' | 'songId' | 'title'>[]
 ): { byItem: Map<string, BoardSong>; extras: BoardSong[] } {
-  const { byItem, extras } = pairDrawnSongs(
-    onBoard,
-    rows.map(({ item, song }) => ({ itemId: item.id, songId: song.id, title: song.title }))
-  )
+  const { byItem, extras } = pairDrawnSongs(onBoard, rows)
   const full = new Map(onBoard.map((b) => [b.key, b]))
   return {
     byItem: new Map([...byItem].map(([itemId, d]) => [itemId, full.get(d.key)!])),
     extras: extras.map((d) => full.get(d.key)!),
   }
+}
+
+/** The row each drawing takes its key from, also when a row has several drawings */
+export function rowsOfDrawings(onBoard: BoardSong[], rows: KeyRow[]): Map<string, KeyRow> {
+  const { byItem, extras } = pairWithRows(onBoard, rows)
+  const found = new Map<string, KeyRow>()
+  for (const row of rows) {
+    const drawn = byItem.get(row.itemId)
+    if (drawn) found.set(drawn.key, row)
+  }
+  for (const drawn of extras) {
+    const row =
+      rows.find((r) => r.itemId === drawn.programItemId) ??
+      rows.find((r) => r.songId === drawn.songId)
+    if (row) found.set(drawn.key, row)
+  }
+  return found
 }
 
 export interface LiveSong {
@@ -144,6 +177,12 @@ export interface LiveSong {
   meter?: string | null
   bounds: Bounds
 }
+
+/** The row that gives a song in Live its key; a drawing without a row follows the first one of its song */
+export const rowOfLive = (song: LiveSong | undefined, rows: KeyRow[]): KeyRow | undefined =>
+  song &&
+  (rows.find((r) => r.itemId === song.itemId) ??
+    rows.find((r) => !!song.songId && r.songId === song.songId))
 
 export interface LiveProgram {
   layers: CanvasLayer[]
@@ -160,7 +199,7 @@ export function buildLiveProgram(
   rows: ProgramSong[],
   songs: Song[]
 ): LiveProgram {
-  const { byItem, extras } = pairWithRows(getBoardSongs(layers, songs), rows)
+  const { byItem, extras } = pairWithRows(getBoardSongs(layers, songs), keyRowsOf(rows))
   const missing = rows.filter((r) => !byItem.has(r.item.id))
 
   let extraLayers: CanvasLayer[] = []
@@ -198,14 +237,17 @@ export function buildLiveProgram(
   })
   // Songs on the board that are not in the program follow it, in reading order
   inReadingOrder(extras).forEach((b) => {
-    const lib = songs.find((s) => s.id === b.songId)
+    // Another drawing of a song from the program is played and transposed as its row
+    const row = rows.find((r) => r.item.id === b.programItemId)
+    const lib = row?.song ?? songs.find((s) => s.id === b.songId)
     ordered.push({
       key: b.key,
+      itemId: row?.item.id,
       title: b.title,
       songId: b.songId,
       songKey: lib?.original_key,
-      bpm: lib?.tempo,
-      meter: lib?.time_signature,
+      bpm: row ? row.bpm : lib?.tempo,
+      meter: row ? row.meter : lib?.time_signature,
       bounds: b.bounds,
     })
   })
@@ -215,30 +257,74 @@ export function buildLiveProgram(
 
 type DisplayFormat = 'letters' | 'nashville' | 'solfege'
 
-/** Returns a function giving the text of each chord in its own song's key and notation. */
+export interface LabelContext {
+  songs: Song[]
+  /** Rows of the open program; empty where there is none */
+  rows: KeyRow[]
+  activeSongId: string | null
+  /** The chosen row, when the current song is in the program more than once */
+  activeItemId?: string | null
+  board: { boardKey: string; boardTranspose: number; boardDisplayFormat: DisplayFormat }
+}
+
+/**
+ * Returns a function giving the text of each chord in the key of its own program row, and of each
+ * song title with the key that is heard.
+ */
 export function createChordLabeler(
   layers: CanvasLayer[],
-  songs: Song[],
-  activeSongId: string | null,
-  board: { boardKey: string; boardTranspose: number; boardDisplayFormat: DisplayFormat }
+  { songs, rows, activeSongId, activeItemId, board }: LabelContext
 ): (layer: CanvasLayer) => string {
-  const songByLayer = new Map<string, Song>()
-  for (const placed of getBoardSongs(layers, songs)) {
-    const song = songs.find((s) => s.id === placed.songId)
-    if (song) placed.layerIds.forEach((id) => songByLayer.set(id, song))
+  // Backwards, so that the first song wins: old shared links can hold the same song twice
+  const byId = new Map([...songs].reverse().map((s) => [s.id, s]))
+  const onBoard = getBoardSongs(layers, songs)
+  const rowOf = rowsOfDrawings(onBoard, rows)
+  const firstRowOf = (songId: string) => rows.find((r) => r.songId === songId)
+
+  interface Reading {
+    /** The song it was drawn from: its chords are written in the key of this one */
+    song?: Song
+    row?: KeyRow
   }
-  const activeSong = songs.find((s) => s.id === activeSongId)
+  const drawn = new Map<string, Reading>()
+  for (const placed of onBoard) {
+    const row = rowOf.get(placed.key)
+    const song = byId.get(placed.songId ?? row?.songId ?? '')
+    if (song || row) placed.layerIds.forEach((id) => drawn.set(id, { song, row }))
+  }
+  const loose = (songId: string | null, itemId?: string | null): Reading | undefined => {
+    const song = byId.get(songId ?? '')
+    if (!song) return undefined
+    return {
+      song,
+      row: rows.find((r) => r.itemId === itemId && r.songId === song.id) ?? firstRowOf(song.id),
+    }
+  }
+  const active = loose(activeSongId, activeItemId) ?? {}
 
   return (layer) => {
+    const { song, row } = drawn.get(layer.id) ?? loose(layer.song_id) ?? active
+    const steps = row?.steps ?? (song ? song.transpose_steps || 0 : board.boardTranspose || 0)
+
+    if (layer.type !== 'CHORD') {
+      const { text = '', songKey } = layer.content
+      if (!songKey || !song) return text
+      // The key is the last thing in the title that can look like this
+      const at = text.lastIndexOf(`(${songKey})`)
+      const heard = transposeKeyName(song.original_key || songKey, steps)
+      return at === -1 ? text : `${text.slice(0, at)}(${heard})${text.slice(at + songKey.length + 2)}`
+    }
+
     const chord: string = layer.content.chord || ''
     const parsed = parseChord(chord)
     if (!parsed) return chord
-    const song =
-      songByLayer.get(layer.id) || songs.find((s) => s.id === layer.song_id) || activeSong
     const key = song?.original_key || board.boardKey || 'C'
-    const steps = song ? song.transpose_steps || 0 : board.boardTranspose || 0
     const format: DisplayFormat =
-      layer.content.display_format || song?.display_format || board.boardDisplayFormat || 'letters'
+      layer.content.display_format ||
+      (row && byId.get(row.songId)?.display_format) ||
+      song?.display_format ||
+      board.boardDisplayFormat ||
+      'letters'
     return formatChord(
       parsed,
       steps,

@@ -57,7 +57,7 @@ export default function ExportPdfDialog({
   onOpenPcoDashboard,
   onOpenChordPro,
 }: ExportPdfDialogProps) {
-  const { title, songs, song, buildProgram } = useBoardProgram()
+  const { title, songs, song, keyRows, currentRow, buildProgram } = useBoardProgram()
   const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore()
   const currentPlanId = usePcoStore((s) => s.currentPlanId)
 
@@ -91,12 +91,14 @@ export default function ExportPdfDialog({
   const labelOf = useMemo(
     () =>
       printing &&
-      createChordLabeler(printing.layers, songs, song?.id ?? null, {
-        boardKey,
-        boardTranspose,
-        boardDisplayFormat,
+      createChordLabeler(printing.layers, {
+        songs,
+        rows: keyRows,
+        activeSongId: song?.id ?? null,
+        activeItemId: currentRow?.item.id,
+        board: { boardKey, boardTranspose, boardDisplayFormat },
       }),
-    [printing, songs, song?.id, boardKey, boardTranspose, boardDisplayFormat]
+    [printing, songs, keyRows, song?.id, currentRow?.item.id, boardKey, boardTranspose, boardDisplayFormat]
   )
 
   // Runs once the off-screen copy of the board below has been drawn
@@ -307,7 +309,7 @@ export default function ExportPdfDialog({
                     layer={layer}
                     isDark={false}
                     isPrint
-                    chordLabel={layer.type === 'CHORD' ? labelOf(layer) : undefined}
+                    label={layer.type === 'CHORD' || layer.type === 'TEXT' ? labelOf(layer) : undefined}
                   />
                 ))}
               </Layer>

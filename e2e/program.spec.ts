@@ -12,7 +12,7 @@ const withLooseSong = () => {
   return user
 }
 
-const keyControl = (page: Page) => page.getByLabel('Tonalitate originală')
+const keyControl = (page: Page) => page.getByLabel(/^Tonalitatea( în program)?$/)
 const openPanel = (page: Page) =>
   page.getByRole('button', { name: 'Panoul de aranjare și straturi' }).click()
 
@@ -65,7 +65,9 @@ test('a song in no program stays the current one on its new board', async ({ pag
   await openPanel(page)
   await expect(keyControl(page)).toHaveValue('E')
   await keyControl(page).selectOption('A')
-  await expect.poll(() => songKeys(page)).toMatchObject({ s1: 'D', s4: 'A' })
+  // The key belongs to the program; the song keeps its original one
+  await expect.poll(() => savedRows(page, 'Vrednic Ești')).toEqual(['Vrednic Ești E 5'])
+  expect(await songKeys(page)).toMatchObject({ s1: 'D', s4: 'E' })
 })
 
 test('clicking a song on the board makes it the current one', async ({ page }) => {
@@ -79,7 +81,7 @@ test('clicking a song on the board makes it the current one', async ({ page }) =
   await openPanel(page)
   await expect(keyControl(page)).toHaveValue('F')
   await keyControl(page).selectOption('A')
-  await expect.poll(() => songKeys(page)).toMatchObject({ s1: 'D', s2: 'A' })
+  await expect.poll(() => savedRows(page, 'Duminică, 3 aug')).toEqual(['Oceans D 0', 'Mărețul Har F 4'])
 })
 
 test('choosing a song in the layer list makes it the current one', async ({ page }) => {
@@ -162,7 +164,8 @@ test('a transposed board keeps its chords and its key when its songs were in no 
     (window as any).Konva.stages[0].find('Text').map((n: any) => n.text())
   )
   expect(texts).toEqual(expect.arrayContaining(['C', '6m']))
-  await expect(page.getByRole('combobox', { name: /Tonalitate/ }).first()).toHaveValue('Bb')
+  // Nobody knows the key of the song itself, so the bar asks for it
+  await expect(page.getByRole('combobox', { name: /Tonalitate/ }).first()).toHaveValue('')
 })
 
 test('a row that was in no library gets a song of its own, and the others keep their keys', async ({ page }) => {
@@ -183,7 +186,8 @@ test('a row that was in no library gets a song of its own, and the others keep t
   await expect(keyControl(page)).toHaveValue('C')
   await keyControl(page).selectOption('B')
   await expect(keyControl(page)).toHaveValue('B')
-  await expect.poll(async () => Object.values(await songKeys(page))).toEqual(['D', 'F', 'A', 'B'])
+  await expect.poll(async () => (await savedRows(page, 'Repetiție joi')).at(-1)).toBe('Cântec din Planning Center C -1')
+  expect(Object.values(await songKeys(page))).toEqual(['D', 'F', 'A', 'C'])
 })
 
 for (const way of ['through Acasă', 'straight'])
@@ -249,7 +253,7 @@ test('clicking a song that is still selected makes it the current one again', as
   await expect(row(page, 'Cât de Mare Ești')).toHaveAttribute('aria-current', 'true')
   await openPanel(page)
   await keyControl(page).selectOption('B')
-  await expect.poll(() => songKeys(page)).toEqual({ s1: 'D', s2: 'F', s3: 'B' })
+  await expect.poll(() => savedRows(page, 'Repetiție joi')).toEqual(['Oceans D 0', 'Cât de Mare Ești A 2'])
 })
 
 test('a layer that is still selected in the list makes its song current again', async ({ page }) => {

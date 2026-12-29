@@ -5,7 +5,7 @@ import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { buildLiveProgram, toLayoutItem, type LiveProgram } from '@/lib/boardSongs'
+import { buildLiveProgram, keyRowsOf, toLayoutItem, type LiveProgram } from '@/lib/boardSongs'
 
 /**
  * The open program and its rows, as the board, Live mode, sharing and PDF export see them.
@@ -22,6 +22,7 @@ export function useBoardProgram() {
   const activeItemId = useBoardSetlistStore((s) => s.byBoard[boardId]?.activeItemId)
 
   const rows = useMemo(() => (program ? songsForProgram(program, songs) : []), [program, songs])
+  const keyRows = useMemo(() => keyRowsOf(rows), [rows])
   const layoutItems = useMemo(
     () => rows.map((row) => ({ ...toLayoutItem(row), boardId })),
     [rows, boardId]
@@ -33,6 +34,14 @@ export function useBoardProgram() {
   // elsewhere, and its first row is meant.
   const ofSong = song ? rows.filter((r) => r.song.id === song.id) : []
   const currentRow = ofSong.find((r) => r.item.id === activeItemId) ?? ofSong[0]
+
+  /** Where a change of key goes: to the chosen row, or to the song when it has no row here */
+  const songId = song?.id
+  const itemId = currentRow?.item.id
+  const keyTarget = useMemo(
+    () => (songId ? { songId, programId: program?.id, itemId } : null),
+    [songId, program?.id, itemId]
+  )
 
   const buildProgram = useCallback(
     (): LiveProgram =>
@@ -49,8 +58,10 @@ export function useBoardProgram() {
     boardId,
     program,
     rows,
+    keyRows,
     layoutItems,
     currentRow,
+    keyTarget,
     song,
     songs,
     title: program?.title || song?.title || 'SetlistMaster',

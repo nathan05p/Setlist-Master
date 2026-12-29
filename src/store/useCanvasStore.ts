@@ -96,6 +96,8 @@ interface CanvasState {
   pushHistory: (boardId: string, snapshot?: CanvasLayer[]) => void
   removeLayer: (id: string) => void
   removeLayers: (ids: string[]) => void
+  /** Puts new layers where the removed ones were, as one undo step */
+  replaceLayers: (removeIds: string[], add: CanvasLayer[]) => void
   duplicateLayers: (ids: string[]) => void
   reorderLayer: (id: string, direction: 'up' | 'down') => void
   selectLayers: (ids: string[]) => void
@@ -287,6 +289,25 @@ export const useCanvasStore = create<CanvasState>()(
           history: recordHistory(state, boardIdsOf(state.layers, ids)),
         })),
 
+      replaceLayers: (removeIds, add) =>
+        set((state) => {
+          const gone = new Set(removeIds)
+          const first = state.layers.findIndex((l) => gone.has(l.id))
+          const at = first === -1 ? state.layers.length : first
+          return {
+            layers: [
+              ...state.layers.slice(0, at),
+              ...add,
+              ...state.layers.slice(at).filter((l) => !gone.has(l.id)),
+            ],
+            selectedLayerIds: state.selectedLayerIds.filter((id) => !gone.has(id)),
+            history: recordHistory(state, [
+              ...boardIdsOf(state.layers, removeIds),
+              ...add.map((l) => l.song_id),
+            ]),
+          }
+        }),
+
       duplicateLayers: (ids) =>
         set((state) => {
           const originals = state.layers.filter((l) => ids.includes(l.id))
@@ -299,6 +320,7 @@ export const useCanvasStore = create<CanvasState>()(
             groupId: undefined,
             placementId: undefined,
             programItemId: undefined,
+            chartStamp: undefined,
             z_index: state.layers.length + idx + 1,
           }))
           return {

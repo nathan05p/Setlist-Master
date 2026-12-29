@@ -1,5 +1,7 @@
 import { Key, Note } from '@tonaljs/tonal'
+import { bracketRow, chartStamp, chordIn, headingName, isChordRow, isRowMark } from '@/domain/chart'
 import type { CanvasLayer } from '@/types/canvas'
+import { chordPillWidth } from './boardGeometry'
 import { formatSectionHeader, isSpacedOver } from './pcoChordPro'
 
 export interface ChordToken {
@@ -30,9 +32,6 @@ export interface KeyPalette {
 }
 
 const uid = () => Math.random().toString(36).substring(2, 10)
-
-const CHORD_ONLY_RE =
-  /^[A-G][#b]?(?:maj|min|m|dim|aug|sus|add)?[0-9]*(?:(?:add|sus|maj|min|dim|aug|#|\+|b|-)[0-9]*)*(?:\/[A-G][#b]?)?$/
 
 /**
  * Generates diatonic chords (1-6), popular worship/pop slash & sus variants,
@@ -156,60 +155,24 @@ export function getKeyPalette(keyInput: string): KeyPalette {
 function parseLyricLineToTokens(rawLine: string): ChordToken[] {
   const tokens: ChordToken[] = []
   let pendingChord: string | undefined
-
-  // Split preserving `[Chord]` tags and word chunks
-  const parts = rawLine.trim().split(/\s+/).filter(Boolean)
-  for (const part of parts) {
-    // Pure standalone chord token like `[Bm]`
-    const standalone = part.match(/^\[([^\]]+)\]$/)
-    if (standalone) {
-      if (pendingChord) {
-        tokens.push({ id: uid(), word: '—', chord: pendingChord })
-      }
-      pendingChord = standalone[1].trim()
-      continue
-    }
-
-    // Leading chord attached to word: `[Bm]Eu` or mid-word chord `Numele-[C]Ți`
-    const leadMatch = part.match(/^\[([^\]]+)\](.+)$/)
-    if (leadMatch) {
-      const chordVal = leadMatch[1].trim()
-      const restWord = leadMatch[2].replace(/\[([^\]]+)\]/g, '').trim()
-      tokens.push({
-        id: uid(),
-        word: restWord || '—',
-        chord: chordVal,
-      })
-      pendingChord = undefined
-      continue
-    }
-
-    // Mid-word inline chord like `Numele-[C]Ți`: split cleanly into two tokens so chord sits on exact syllable!
-    const midIdx = part.indexOf('[')
-    if (midIdx > 0) {
-      const endIdx = part.indexOf(']', midIdx)
-      if (endIdx > midIdx) {
-        const before = part.slice(0, midIdx)
-        const chordVal = part.slice(midIdx + 1, endIdx).trim()
-        const after = part.slice(endIdx + 1).replace(/\[([^\]]+)\]/g, '')
-        tokens.push({ id: uid(), word: before, chord: pendingChord })
-        pendingChord = undefined
-        tokens.push({ id: uid(), word: after || '—', chord: chordVal })
-        continue
-      }
-    }
-
-    tokens.push({
-      id: uid(),
-      word: part,
-      chord: pendingChord,
-    })
+  // A chord without a word of its own stands above a "—"
+  const flush = () => {
+    if (pendingChord) tokens.push({ id: uid(), word: '—', chord: pendingChord })
     pendingChord = undefined
   }
 
-  if (pendingChord) {
-    tokens.push({ id: uid(), word: '—', chord: pendingChord })
+  for (const [part, tag] of rawLine.matchAll(/\[([^\]]*)\]|[^\s[]+|\[/g)) {
+    if (tag !== undefined) {
+      flush()
+      pendingChord = tag.trim() || undefined
+      continue
+    }
+    // Bars and dashes stand between chords, not under them
+    if (isRowMark(part)) flush()
+    tokens.push({ id: uid(), word: part === '—' ? '–' : part, chord: pendingChord })
+    pendingChord = undefined
   }
+  flush()
 
   return tokens
 }
@@ -233,12 +196,13 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
       continue
     }
 
-    if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
+    const isRow = isChordRow(raw)
+    if (trimmed.startsWith('(') && trimmed.endsWith(')') && !isRow && !raw.includes('[')) {
       result.push({ id: uid(), kind: 'comment', text: trimmed.slice(1, -1).trim(), tokens: [] })
       continue
     }
 
-    const sectionHeader = formatSectionHeader(trimmed, true)
+    const sectionHeader = formatSectionHeader(trimmed, true) ?? headingName(trimmed)
     if (sectionHeader) {
       result.push({ id: uid(), kind: 'section', text: sectionHeader, tokens: [] })
       continue
@@ -246,35 +210,29 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
 
     // Detect chord-over-lyrics pair (line of chords followed by a lyric line)
     const rawTokens = trimmed.split(/\s+/)
+    const next = rawLines[i + 1] ?? ''
     // A row in brackets stands on its own, like the progressions of migrated songs, unless its
     // spacing places the chords
-    const isChordOnly =
-      (!raw.includes('[') || isSpacedOver(raw, rawLines[i + 1] ?? '')) &&
-      rawTokens.every((t) => CHORD_ONLY_RE.test(t.replace(/^[\[(]|[\])]$/g, '')))
+    const isPlaced =
+      (isRow || isSpacedOver(raw, next)) && rawTokens.every((t) => !isRowMark(t) && chordIn(t))
 
-    if (
-      isChordOnly &&
-      i + 1 < rawLines.length &&
-      rawLines[i + 1].trim() &&
-      !formatSectionHeader(rawLines[i + 1], false)
-    ) {
-      const nextLyric = rawLines[i + 1]
-      const words = nextLyric.trim().split(/\s+/).filter(Boolean)
+    if (isPlaced && next.trim() && !next.includes('[') && !headingName(next) && !isChordRow(next)) {
+      const words = next.trim().split(/\s+/).filter(Boolean)
       const chordMatches: { chord: string; charIdx: number }[] = []
       const re = /\S+/g
       let m: RegExpExecArray | null
       while ((m = re.exec(raw)) !== null) {
         chordMatches.push({
-          chord: m[0].replace(/^[\[(]|[\])]$/g, ''),
+          chord: chordIn(m[0])!,
           charIdx: m.index,
         })
       }
 
-      // Compute starting char index of each word in nextLyric
+      // Compute starting char index of each word in next
       const wordStarts: number[] = []
       let searchFrom = 0
       for (const w of words) {
-        const pos = nextLyric.indexOf(w, searchFrom)
+        const pos = next.indexOf(w, searchFrom)
         wordStarts.push(pos >= 0 ? pos : searchFrom)
         searchFrom = (pos >= 0 ? pos : searchFrom) + w.length
       }
@@ -297,15 +255,15 @@ export function parseToSmartLines(rawText: string): SmartLine[] {
         }
       }
 
-      // A bracketed row with more chords than places keeps them all by standing on its own
-      if (!collided || !raw.includes('[')) {
-        result.push({ id: uid(), kind: 'lyric', text: nextLyric, tokens })
+      // A row with more chords than places keeps them all by standing on its own
+      if (!collided) {
+        result.push({ id: uid(), kind: 'lyric', text: next, tokens })
         i += 1
         continue
       }
     }
 
-    const tokens = parseLyricLineToTokens(trimmed)
+    const tokens = parseLyricLineToTokens(isRow ? bracketRow(trimmed) : trimmed)
     result.push({ id: uid(), kind: 'lyric', text: trimmed, tokens })
   }
 
@@ -498,7 +456,12 @@ export function syncSectionChordsToMatching(
   return { lines: next, updatedCount: targets.length }
 }
 
-const isRowOfChords = (line: SmartLine) => line.tokens.every((t) => t.word === '—')
+/** Chords without words, possibly with bars and repeat marks between them */
+const isRowOfChords = (line: SmartLine) =>
+  line.tokens.some((t) => t.chord) &&
+  line.tokens.every((t) => t.word === '—' || (!t.chord && isRowMark(t.word)))
+
+const CHORD_FONT_SIZE = 16
 
 /**
  * Converts interactive SmartLines into perfectly aligned Whiteboard Canvas layers
@@ -517,7 +480,7 @@ export function buildCanvasLayersFromSmartLines(
   const created: CanvasLayer[] = []
   let curY = startY
   let z = startZ
-  const gid = `sc-${Date.now()}`
+  const gid = `sc-${Date.now()}-${uid()}`
 
   // Title banner
   created.push({
@@ -530,6 +493,7 @@ export function buildCanvasLayersFromSmartLines(
       fill: '#1A1A18',
       fontFamily: 'Plus Jakarta Sans',
       fontStyle: 'bold',
+      ...(keyLabel && { songKey: keyLabel }),
     },
     x: startX,
     y: curY,
@@ -599,29 +563,49 @@ export function buildCanvasLayersFromSmartLines(
     if (hasChords && !isChordRow) curY += 24 // leave clean breathing room for chords above the lyric line
 
     let charCursor = 0
+    // Where the next chord may start without covering the one before it
+    let freeX = startX
     const plainWords: string[] = []
     for (const [i, tok] of line.tokens.entries()) {
       const displayWord = tok.word === '—' ? '   ' : tok.word
       if (tok.chord) {
+        const x = isChordRow ? freeX : Math.max(freeX, startX + Math.round(charCursor * approxCharPx))
         created.push({
           id: `${gid}-ch-${uid()}`,
           song_id: boardId,
           type: 'CHORD',
           content: {
             chord: tok.chord,
-            fontSize: 16,
+            fontSize: CHORD_FONT_SIZE,
             fill: '#354659',
             fontFamily: 'JetBrains Mono',
             fontStyle: 'bold',
           },
-          x: startX + (isChordRow ? i * 72 : Math.round(charCursor * approxCharPx)),
+          x,
           y: isChordRow ? curY : curY - 24,
           rotation: 0,
           z_index: z++,
           is_locked: false,
         })
+        const width = Math.ceil(chordPillWidth(tok.chord, CHORD_FONT_SIZE))
+        // Chords on their own stand in columns, unless a mark follows
+        const isColumn = isChordRow && !!line.tokens[i + 1]?.chord
+        freeX = x + (isColumn ? Math.max(72, width + 12) : width + 4)
+      } else if (isChordRow) {
+        created.push({
+          id: `${gid}-mark-${uid()}`,
+          song_id: boardId,
+          type: 'TEXT',
+          content: { text: tok.word, fontSize: 16, fill: '#6F6D66', fontFamily: 'Plus Jakarta Sans' },
+          x: freeX,
+          y: curY - 5,
+          rotation: 0,
+          z_index: z++,
+          is_locked: false,
+        })
+        freeX += tok.word.length * 9 + 20
       }
-      plainWords.push(displayWord)
+      if (!isChordRow) plainWords.push(displayWord)
       charCursor += displayWord.length + 1
     }
 
@@ -660,6 +644,8 @@ export interface SongBoardDropInput {
   chordChart?: string | null
   note?: string | null
   librarySongId?: string
+  /** Row of the program the song is placed for */
+  itemId?: string
 }
 
 /**
@@ -737,6 +723,7 @@ function buildSongLayers(
       fill: '#1A1A18',
       fontFamily: 'Plus Jakarta Sans',
       fontStyle: 'bold',
+      ...(song.songKey && { songKey: song.songKey }),
     },
     x: startX,
     y: curY,
@@ -825,12 +812,13 @@ export function buildBoardSongDropLayers(
   startY = 95,
   startZ = 10
 ): CanvasLayer[] {
-  const placementId = `song-${Date.now()}-${uid()}`
-  return buildSongLayers(song, boardId, startX, startY, startZ).map((layer) => ({
-    ...layer,
-    placementId,
+  const tags = {
+    placementId: `song-${Date.now()}-${uid()}`,
+    chartStamp: chartStamp(song.chordChart ?? ''),
     ...(song.librarySongId ? { songRef: song.librarySongId } : {}),
-  }))
+    ...(song.itemId ? { programItemId: song.itemId } : {}),
+  }
+  return buildSongLayers(song, boardId, startX, startY, startZ).map((layer) => ({ ...layer, ...tags }))
 }
 
 export type SetlistLayoutDirection = 'horizontal' | 'vertical' | 'grid'
@@ -841,7 +829,6 @@ export interface SetlistSongLayoutItem extends SongBoardDropInput {
   /** 1-based position shown before the title; defaults to the index in `songs` */
   order?: number
   boardId?: string
-  itemId?: string
 }
 
 export interface StructuredSetlistOptions {
@@ -1232,8 +1219,10 @@ export function buildStructuredSetlistLayers({
         z_index: z++,
         is_locked: false,
         groupId: songGroupId,
-        placementId: item.rawLayers[0]?.placementId,
-        songRef: item.rawLayers[0]?.songRef,
+        placementId: item.rawLayers[0].placementId,
+        songRef: item.rawLayers[0].songRef,
+        programItemId: item.rawLayers[0].programItemId,
+        chartStamp: item.rawLayers[0].chartStamp,
       })
     }
 

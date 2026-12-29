@@ -22,6 +22,15 @@ const ROW_MARK_RE = /^(?:[|:]+|[-–—·/%]|x\d+|\d+x|n\.?c\.?)$/i
 // Also accepts "C(add9)", which the chord token pattern alone does not
 const looksLikeChord = (token: string) => isChordToken(token.replace(/\([^)]*\)/g, ''))
 
+/** Bars, repeats and dashes written between chords */
+export const isRowMark = (token: string) => ROW_MARK_RE.test(unwrap(token))
+
+/** The chord written as a word of a row, without its brackets or parentheses; null for anything else */
+export function chordIn(token: string): string | null {
+  const chord = unwrap(token.replace(/^\[|\]$/g, ''))
+  return looksLikeChord(chord) ? chord : null
+}
+
 /** Drops the parentheses around chords, as in "(G D)", but not the one closing "Am7(b5)" */
 function unwrap(token: string): string {
   if (/^\((?:[^()]|\([^()]*\))*\)$/.test(token)) return token.slice(1, -1)
@@ -40,16 +49,18 @@ export function headingName(line: string): string | null {
 }
 
 /** An unbracketed row made of chords, possibly with bars and repeat marks */
-function isChordRow(line: string): boolean {
+export function isChordRow(line: string): boolean {
   if (line.includes('[')) return false
   const tokens = line.trim().split(/\s+/)
   return (
-    tokens.some((t) => looksLikeChord(unwrap(t))) &&
-    tokens.every((t) => ROW_MARK_RE.test(unwrap(t)) || looksLikeChord(unwrap(t)))
+    // "Amin" alone is the word, not an A minor chord
+    tokens.some((t) => looksLikeChord(unwrap(t)) && unwrap(t) !== 'Amin') &&
+    tokens.every((t) => isRowMark(t) || looksLikeChord(unwrap(t)))
   )
 }
 
-const bracketRow = (line: string) =>
+/** The same row with each of its chords in brackets */
+export const bracketRow = (line: string) =>
   line.replace(/\S+/g, (t) => (looksLikeChord(unwrap(t)) ? `[${unwrap(t)}]` : t))
 
 /** Places each chord of `row` into `words` at the column it was written above */
@@ -96,7 +107,7 @@ export function chartSections(chart: string): ChartSection[] {
     if (isChordRow(line)) {
       const next = rows[i + 1] ?? ''
       // Columns only mean something for a row of pure chords above plain words
-      const pure = line.trim().split(/\s+/).every((t) => !ROW_MARK_RE.test(unwrap(t)))
+      const pure = line.trim().split(/\s+/).every((t) => !isRowMark(t))
       if (pure && next.trim() && !next.includes('[') && !headingName(next) && !isChordRow(next)) {
         line = mergeRow(line, next)
         i += 1
@@ -217,4 +228,12 @@ export function composeChart(lyrics: string | null, structure: OldSection[] | nu
 
   const out = blocks.flatMap((b) => (b.heading ? [b.heading, ...b.lines] : b.lines))
   return [out.join('\n'), ...rest].filter(Boolean).join('\n\n')
+}
+
+/** A short mark of what the chart says; spaces at the end of a line do not count */
+export function chartStamp(chart: string): string {
+  const text = chart.replace(/[^\S\n]*(?:\r?\n|$)/g, '\n').trim()
+  let hash = 0x811c9dc5
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193)
+  return `${text.length.toString(36)}-${(hash >>> 0).toString(36)}`
 }

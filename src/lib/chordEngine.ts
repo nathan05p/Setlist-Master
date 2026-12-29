@@ -135,12 +135,14 @@ export function formatChord(
 }
 
 const CHROMATIC_KEYS = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+const MINOR_KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'G#', 'A', 'Bb', 'B']
 
 /** Name of `key` after moving it by `steps` semitones, e.g. ('D', 2) => 'E' */
 export function transposeKeyName(key: string, steps: number): string {
   const parsed = parseChord(key)
   if (!parsed || steps === 0) return key
-  return CHROMATIC_KEYS[(parsed.rootIndex + steps + 120) % 12] + parsed.quality
+  const names = /^m(?!aj)/.test(parsed.quality) ? MINOR_KEYS : CHROMATIC_KEYS
+  return names[(parsed.rootIndex + steps + 120) % 12] + parsed.quality
 }
 
 export function getDiatonicChords(keyString: string): string[] {

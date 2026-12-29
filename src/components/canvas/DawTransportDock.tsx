@@ -7,8 +7,10 @@ import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { DEFAULT_BOARD_SETLIST, useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { clickLiveScheduler, VisualBeatState } from '@/lib/click/liveScheduler'
 import { auditionChordText, soundEngine } from '@/lib/audio/soundEngine'
-import { transposeKeyName } from '@/lib/chordEngine'
+import { parseChord, transposeKeyName } from '@/lib/chordEngine'
 import { useBoardProgram } from '@/hooks/use-board-program'
+import { chooseKey } from '@/data/songKey'
+import { KEY_CHOICES } from '@/domain/key'
 import type { ClickConfig } from '@/lib/click/beatPlan'
 import { applySongClick, isClickRunning } from '@/lib/click/songClick'
 import { cn } from '@/lib/utils'
@@ -23,7 +25,8 @@ import {
   Volume2,
 } from 'lucide-react'
 
-const ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'] as const
+const MAJOR_ROOTS = KEY_CHOICES.slice(0, 12)
+const MINOR_ROOTS = KEY_CHOICES.slice(12).map((key) => key.replace('m', ''))
 const METERS = ['4/4', '3/4', '6/8', '2/4', '5/4', '7/8'] as const
 
 type PitchMode = 'note' | 'major' | 'minor'
@@ -58,15 +61,6 @@ export function DawTransportDock({
   const dragStartRef = useRef<{ px: number; py: number; ox: number; oy: number } | null>(null)
   const tapTimesRef = useRef<number[]>([])
 
-  // Parse boardKey into root + minor flag
-  const normalizedRoot = (() => {
-    const clean = (boardKey || 'G').trim()
-    const match = clean.match(/^([A-G][#b]?)/)
-    if (!match) return 'G'
-    const map: Record<string, string> = { Db: 'C#', 'D#': 'Eb', Gb: 'F#', 'G#': 'Ab', 'A#': 'Bb' }
-    return map[match[1]] || match[1]
-  })()
-
   useEffect(() => {
     setBpmDraft(String(config.bpm))
   }, [config.bpm])
@@ -74,10 +68,14 @@ export function DawTransportDock({
   // The click starts from the tempo, meter and key of the song being worked on
   // A row can have its own key and tempo for this program
   // A song whose key is unknown leaves the board's key, which its chords are read in
-  const { rows, song, currentRow } = useBoardProgram()
+  const { rows, song, currentRow, keyTarget } = useBoardProgram()
   const songKey =
     currentRow?.key ||
     (song?.original_key ? transposeKeyName(song.original_key, song.transpose_steps || 0) : null)
+  // Playing the key of the song chosen before would mislead whoever tunes to it
+  const isKeyUnknown = !!song && !songKey
+  const roots = pitchMode === 'minor' ? MINOR_ROOTS : MAJOR_ROOTS
+  const root = roots[parseChord((song ? songKey : boardKey) || 'G')?.rootIndex ?? 7]
   const songTempo = currentRow?.bpm || song?.tempo
   const songMeter = currentRow?.meter || song?.time_signature
   useEffect(() => {
@@ -200,25 +198,28 @@ export function DawTransportDock({
     updateConfig({ denominator: den })
   }
 
+  /** The key of a song is changed in the program; without a song, only the reference pitch */
   const handleRootChange = (newRoot: string) => {
-    const suffix = pitchMode === 'minor' ? 'm' : ''
-    setBoardMusicSettings({ boardKey: `${newRoot}${suffix}` })
+    const isMinor = songKey ? /m$/.test(songKey) : pitchMode === 'minor'
+    const key = `${newRoot}${isMinor ? 'm' : ''}`
+    if (keyTarget) chooseKey(keyTarget, key)
+    else setBoardMusicSettings({ boardKey: key })
   }
 
   const handlePitchModeCycle = () => {
     const next: PitchMode =
       pitchMode === 'major' ? 'minor' : pitchMode === 'minor' ? 'note' : 'major'
     setPitchMode(next)
-    setBoardMusicSettings({ boardKey: `${normalizedRoot}${next === 'minor' ? 'm' : ''}` })
+    if (!song) setBoardMusicSettings({ boardKey: `${root}${next === 'minor' ? 'm' : ''}` })
   }
 
   const handlePlayPitch = async () => {
     setIsAuditioning(true)
     try {
       if (pitchMode === 'note') {
-        await soundEngine.playSingleNote(`${normalizedRoot}4`)
+        await soundEngine.playSingleNote(`${root}4`)
       } else {
-        const symbol = pitchMode === 'minor' ? `${normalizedRoot}m` : normalizedRoot
+        const symbol = pitchMode === 'minor' ? `${root}m` : root
         await auditionChordText(symbol, 4)
       }
     } catch {
@@ -399,10 +400,17 @@ export function DawTransportDock({
 
         {/* === 3. MUSICAL NOTE / KEY REFERENCE + 1-CLICK LISTEN === */}
         <div className="flex items-center gap-1">
-          <select aria-label="Nota muzicală / Tonalitate de referință"
-            value={normalizedRoot}
+          <select
+            aria-label={song ? 'Tonalitatea piesei alese' : 'Tonalitate de referință'}
+            value={isKeyUnknown ? '' : root}
             onChange={(e) => handleRootChange(e.target.value)}
-            title="Nota muzicală / Tonalitate de referință"
+            title={
+              isKeyUnknown
+                ? 'Piesa nu are încă o tonalitate. Alege-o aici.'
+                : song
+                  ? 'Tonalitatea piesei alese'
+                  : 'Tonalitate de referință'
+            }
             className={cn(
               'h-8 px-1.5 rounded-xl font-mono font-extrabold text-xs border focus:outline-none cursor-pointer',
               isDarkSurface
@@ -410,7 +418,12 @@ export function DawTransportDock({
                 : 'bg-[#EFF1F4] border-[#DCE1E8] text-[#354659]'
             )}
           >
-            {ROOTS.map((r) => (
+            {isKeyUnknown && (
+              <option value="" className="text-[#1A1A18]">
+                Alege tonalitatea
+              </option>
+            )}
+            {roots.map((r) => (
               <option key={r} value={r} className="text-[#1A1A18]">
                 {r}
               </option>
@@ -435,9 +448,15 @@ export function DawTransportDock({
             type="button"
             onClick={handlePlayPitch}
             onDoubleClick={() => setSoundPaletteOpen(true)}
-            title="Ascultă instant nota / acordul (dublu-click pentru toate sunetele)"
+            disabled={isKeyUnknown}
+            aria-label={isKeyUnknown ? 'Ascultă tonalitatea: alege întâi tonalitatea' : `Ascultă ${root}${pitchMode === 'minor' ? 'm' : ''}`}
+            title={
+              isKeyUnknown
+                ? 'Alege întâi tonalitatea piesei'
+                : 'Ascultă instant nota / acordul (dublu-click pentru toate sunetele)'
+            }
             className={cn(
-              'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1 border transition-all active:scale-95',
+              'h-8 px-2.5 rounded-xl font-bold text-xs flex items-center gap-1 border transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-60',
               isAuditioning
                 ? 'bg-[#354659] border-[#354659] text-white shadow-sm'
                 : isDarkSurface
@@ -447,8 +466,7 @@ export function DawTransportDock({
           >
             <Volume2 className={cn('w-3.5 h-3.5', isAuditioning && 'animate-pulse')} />
             <span className="hidden lg:inline">
-              {normalizedRoot}
-              {pitchMode === 'minor' ? 'm' : ''}
+              {isKeyUnknown ? '—' : `${root}${pitchMode === 'minor' ? 'm' : ''}`}
             </span>
           </button>
         </div>

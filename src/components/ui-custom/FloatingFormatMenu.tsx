@@ -17,9 +17,8 @@ import {
   Volume2,
 } from 'lucide-react'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { useLibraryStore } from '@/store/useLibraryStore'
-import { parseChord, formatChord } from '@/lib/chordEngine'
+import { useBoardProgram } from '@/hooks/use-board-program'
+import { createChordLabeler } from '@/lib/boardSongs'
 import { auditionChordText } from '@/lib/audio/soundEngine'
 import { cn } from '@/lib/utils'
 
@@ -40,6 +39,8 @@ export function FloatingFormatMenu({ onRequestEdit }: FloatingFormatMenuProps) {
     ungroupLayers,
     backgroundStyle,
   } = useCanvasStore()
+
+  const { songs, song, keyRows, currentRow } = useBoardProgram()
 
   if (selectedLayerIds.length === 0) return null
 
@@ -65,17 +66,19 @@ export function FloatingFormatMenu({ onRequestEdit }: FloatingFormatMenuProps) {
 
   const handleAuditionSelectedChord = async () => {
     if (primary.type !== 'CHORD' || !primary.content?.chord) return
-    const rawChord = String(primary.content.chord)
-    const parsed = parseChord(rawChord)
-    let chordToPlay = rawChord
-    if (parsed) {
-      const { currentSongId } = useWorkspaceStore.getState()
-      const song = useLibraryStore.getState().songs.find((s) => s.id === (primary.song_id || currentSongId))
-      const { boardKey, boardTranspose } = useCanvasStore.getState()
-      const steps = song ? song.transpose_steps || 0 : boardTranspose || 0
-      const key = song?.original_key || boardKey || 'C'
-      chordToPlay = formatChord(parsed, steps, key, 'letters')
-    }
+    const { boardKey, boardTranspose, boardDisplayFormat } = useCanvasStore.getState()
+    const label = createChordLabeler(
+      layers.filter((l) => l.song_id === primary.song_id),
+      {
+        songs,
+        rows: keyRows,
+        activeSongId: song?.id ?? null,
+        activeItemId: currentRow?.item.id,
+        board: { boardKey, boardTranspose, boardDisplayFormat },
+      }
+    )
+    // The sound engine reads letters, whatever notation the board shows
+    const chordToPlay = label({ ...primary, content: { ...primary.content, display_format: 'letters' } })
     await auditionChordText(chordToPlay, 4)
   }
 

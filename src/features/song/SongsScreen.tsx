@@ -45,12 +45,13 @@ function programOfSong(song: Song): string {
         meter: song.time_signature,
         chordChart: song.chart,
         librarySongId: song.id,
+        itemId: row.id,
       },
       programId,
       120,
       120,
       1
-    ).map((layer) => ({ ...layer, programItemId: row.id }))
+    )
   )
   return programId
 }

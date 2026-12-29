@@ -17,10 +17,12 @@ import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
 import { LiveStage } from './LiveStage'
-import { transposeSong } from '@/data/transposeSong'
+import { BoardUpdatesBar } from './BoardUpdatesBar'
+import { AskKeyDialog, type AskKey } from './AskKeyDialog'
+import { stepsOf, transposeTo, type KeyTarget } from '@/data/songKey'
 import { useBoardProgram } from '@/hooks/use-board-program'
 import { applySongClick } from '@/lib/click/songClick'
-import type { LiveSong } from '@/lib/boardSongs'
+import { rowOfLive, toLayoutItem, type LiveSong } from '@/lib/boardSongs'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
 import { moveStageTo } from '@/lib/stageMotion'
 import { buildBoardSongDropLayers } from '@/lib/smartChords'
@@ -81,11 +83,13 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   const wrapperRef = useRef<HTMLDivElement>(null)
   const [isQuickImportOpen, setIsQuickImportOpen] = useState(false)
   const [showShortcuts, setShowShortcuts] = useState(false)
+  const [askKey, setAskKey] = useState<AskKey | null>(null)
 
   const {
     boardId: activeBoardId,
     program,
     rows,
+    keyRows,
     layoutItems,
     currentRow,
     song: currentSong,
@@ -149,14 +153,16 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
     if (currentSong?.chart.trim()) {
       addLayers(
         buildBoardSongDropLayers(
-          {
-            title: currentSong.title,
-            songKey: currentSong.original_key,
-            bpm: currentSong.tempo,
-            meter: currentSong.time_signature,
-            chordChart: currentSong.chart,
-            librarySongId: currentSong.id,
-          },
+          currentRow
+            ? toLayoutItem(currentRow)
+            : {
+                title: currentSong.title,
+                songKey: currentSong.original_key,
+                bpm: currentSong.tempo,
+                meter: currentSong.time_signature,
+                chordChart: currentSong.chart,
+                librarySongId: currentSong.id,
+              },
           activeBoardId
         )
       )
@@ -206,14 +212,27 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
     )
   }
 
+  /** Where Live changes the key of a song: in its row, or on the song when it has none here */
+  const liveTarget = (song: LiveSong | undefined): KeyTarget | null => {
+    const row = rowOfLive(song, keyRows)
+    if (row) return { songId: row.songId, programId: program?.id, itemId: row.itemId }
+    return songs.some((s) => s.id === song?.songId) ? { songId: song!.songId! } : null
+  }
+
   const liveTranspose = (song: LiveSong | undefined) => {
-    const lib = songs.find((s) => s.id === song?.songId)
-    return lib ? lib.transpose_steps || 0 : boardTranspose
+    const target = liveTarget(song)
+    return target ? stepsOf(target) : boardTranspose
   }
 
   const changeLiveTranspose = (song: LiveSong | undefined, delta: number) => {
-    if (song?.songId) transposeSong(song.songId, liveTranspose(song) + delta, song.itemId)
-    else setBoardMusicSettings({ boardTranspose: boardTranspose + delta })
+    const target = liveTarget(song)
+    if (!target) {
+      setBoardMusicSettings({ boardTranspose: boardTranspose + delta })
+      return
+    }
+    const { original_key, title } = songs.find((s) => s.id === target.songId)!
+    if (original_key) transposeTo(target, stepsOf(target) + delta)
+    else setAskKey({ target, title, delta })
   }
 
   // Notation is a reading preference, so it applies to the whole program at once
@@ -232,6 +251,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
           title={boardTitle}
           program={liveProgram}
           songs={songs}
+          rows={keyRows}
           initialItemId={currentRow?.item.id}
           initialSongId={currentSongId}
           transpose={liveTranspose}
@@ -309,6 +329,8 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
             isDarkSurface={isDarkCanvas}
             containerRef={wrapperRef}
           />
+
+          <BoardUpdatesBar key={activeBoardId} isDarkSurface={isDarkCanvas} />
 
           {/* Flexible Draggable Smart Setlist Order Widget */}
           <CanvasSetlistWidget
@@ -575,6 +597,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
       )}
 
       <FormatSidebar />
+      <AskKeyDialog ask={askKey} onClose={() => setAskKey(null)} />
 
       {/* Integrated Studio Drawers & Modals (preserve canvas/editor position) */}
       <SoundPaletteDrawer

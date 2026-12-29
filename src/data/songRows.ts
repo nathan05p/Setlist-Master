@@ -6,6 +6,7 @@ import type { ExtractedSongMeta } from '@/lib/ai/imageUtils'
 import { newSong, useLibraryStore } from '@/store/useLibraryStore'
 import type { PcoItem, PcoPlan } from '@/store/usePcoStore'
 import type { Song } from '@/types/database'
+import { giveKey } from './songKey'
 import { newId, useProgramStore } from './useProgramStore'
 
 /** A row that is not in a program yet. It starts in the key the song was last used in. */
@@ -30,6 +31,13 @@ export function rowInKey(row: SongItem, song: Song, key: string | undefined): So
   if (!key) return row
   const steps = semitonesBetween(song.original_key, key)
   return steps === null ? { ...row, keyHint: key } : { ...row, transpose: steps }
+}
+
+/** The row in the key the user chose. A song without a key takes it, however the row is moved. */
+export function rowInChosenKey(row: SongItem, song: Song, key: string): SongItem {
+  if (song.original_key || !key) return rowInKey(row, song, key)
+  giveKey(song.id, key, row.transpose)
+  return row
 }
 
 const songById = (id: string) => useLibraryStore.getState().songs.find((s) => s.id === id)!

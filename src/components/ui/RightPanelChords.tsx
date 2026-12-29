@@ -4,9 +4,12 @@ import React, { useState } from 'react'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
-import { transposeSong } from '@/data/transposeSong'
+import { chooseKey, transposeTo } from '@/data/songKey'
+import { KEY_CHOICES, keysFrom } from '@/domain/key'
+import { useBoardProgram } from '@/hooks/use-board-program'
+import { AskKeyDialog, type AskKey } from '@/components/canvas/AskKeyDialog'
 import { chartSections } from '@/domain/chart'
-import { getDiatonicChords, parseChord, formatChord } from '@/lib/chordEngine'
+import { getDiatonicChords, transposeKeyName } from '@/lib/chordEngine'
 import { cn } from '@/lib/utils'
 import {
   Plus,
@@ -267,7 +270,7 @@ function ChordsPresetDialog({ activeBoardId }: { activeBoardId: string }) {
 
 export function RightPanelChords() {
   const { currentSongId } = useWorkspaceStore()
-  const { songs, updateSong, customDraggables = {} } = useLibraryStore()
+  const { updateSong, customDraggables = {} } = useLibraryStore()
   const {
     boardKey,
     boardTranspose,
@@ -281,18 +284,19 @@ export function RightPanelChords() {
   } = useCanvasStore()
 
   const activeBoardId = useWorkspaceStore(selectActiveBoardId)
-  const currentSong = songs.find((s) => s.id === currentSongId)
+  const { song: currentSong, currentRow, keyTarget } = useBoardProgram()
+  const [askKey, setAskKey] = useState<AskKey | null>(null)
 
   const display_format = currentSong?.display_format || boardDisplayFormat || 'letters'
   // A song can have no known key; the tools below still need one to start from
   const knownKey = currentSong ? currentSong.original_key : boardKey
   const originalKey = knownKey || boardKey || 'G'
-  const transpose_steps = currentSong ? currentSong.transpose_steps || 0 : boardTranspose || 0
-
-  const parsedOrigKey = parseChord(originalKey)
-  const transposedKeyLabel = parsedOrigKey
-    ? formatChord(parsedOrigKey, transpose_steps, originalKey, 'letters')
-    : originalKey
+  const steps = currentRow
+    ? currentRow.item.transpose
+    : currentSong
+      ? currentSong.transpose_steps || 0
+      : boardTranspose || 0
+  const heardKey = transposeKeyName(originalKey, steps)
 
   const handleFormatChange = (fmt: 'letters' | 'nashville' | 'solfege') => {
     setBoardMusicSettings({ boardDisplayFormat: fmt })
@@ -301,25 +305,24 @@ export function RightPanelChords() {
     }
   }
 
+  /** The key of a song in a program belongs to its row; the library song keeps its original key */
   const handleKeyChange = (key: string) => {
-    setBoardMusicSettings({ boardKey: key, boardTranspose: 0 })
-    if (currentSongId) {
-      updateSong(currentSongId, { original_key: key })
-      transposeSong(currentSongId, 0)
-    }
+    if (keyTarget) chooseKey(keyTarget, key)
+    else setBoardMusicSettings({ boardKey: key, boardTranspose: 0 })
   }
 
-  const handleTranspose = (steps: number) => {
-    setBoardMusicSettings({ boardTranspose: steps })
-    if (currentSongId) {
-      transposeSong(currentSongId, steps)
-    }
+  const handleTranspose = (next: number) => {
+    if (!keyTarget) setBoardMusicSettings({ boardTranspose: next })
+    else if (knownKey) transposeTo(keyTarget, next)
+    else setAskKey({ target: keyTarget, title: currentSong!.title, delta: next - steps })
   }
 
   const sections = chartSections(currentSong?.chart ?? '').filter((s) => s.name)
 
-  const keys = ['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B', 'Am', 'Bm', 'Cm', 'Dm', 'Em', 'Fm', 'Gm']
-  const diatonicChords = [...getDiatonicChords(transposedKeyLabel), ...(customDraggables['diatonic'] || [])]
+  // A major song cannot be moved to a minor key, nor the other way round
+  const keys = currentSong && knownKey ? keysFrom(knownKey) : KEY_CHOICES
+  const shownKey = currentSong ? knownKey && heardKey : knownKey
+  const diatonicChords = [...getDiatonicChords(heardKey), ...(customDraggables['diatonic'] || [])]
   const rootLetters = [...['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'], ...(customDraggables['rootLetters'] || [])]
   const rootNashville = [...['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'], ...(customDraggables['rootNashville'] || [])]
   const modifiers = [...['m', '7', 'maj7', 'm7', 'sus2', 'sus4', 'dim', 'aug', '6', '9', 'm9', '11'], ...(customDraggables['modifiers'] || [])]
@@ -392,23 +395,26 @@ export function RightPanelChords() {
         <div className="space-y-3.5 bg-[#FAF9F6] rounded-2xl p-3 border border-[#DFDDD5]">
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider">
-                Tonalitate Originală
+              <label
+                htmlFor="song-key"
+                className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider"
+              >
+                {currentRow ? 'Tonalitatea în program' : 'Tonalitatea'}
               </label>
-              {transpose_steps !== 0 && knownKey && (
+              {steps !== 0 && knownKey && (
                 <span className="px-1.5 py-0.5 rounded-md bg-[#EFF1F4] text-[#354659] font-mono text-[11px] font-bold">
-                  {originalKey} → {transposedKeyLabel}
+                  {originalKey} → {heardKey}
                 </span>
               )}
             </div>
             <select
-                aria-label="Tonalitate originală"
-              value={knownKey}
+              id="song-key"
+              value={shownKey}
               onChange={(e) => handleKeyChange(e.target.value)}
               className="w-full bg-[#F5F4F0] border border-[#DFDDD5] text-xs font-bold font-mono text-[#1A1A18] rounded-xl px-3 py-2 focus:border-[#354659] focus:bg-white outline-none transition-colors cursor-pointer"
             >
               {!knownKey && <option value="">Alege tonalitatea</option>}
-              {knownKey && !keys.includes(knownKey) && <option value={knownKey}>Gama {knownKey}</option>}
+              {shownKey && !keys.includes(shownKey) && <option value={shownKey}>Gama {shownKey}</option>}
               {keys.map((k) => (
                 <option key={k} value={k}>
                   Gama {k}
@@ -422,7 +428,7 @@ export function RightPanelChords() {
               <label className="text-[11px] text-[#6C6961] font-bold uppercase tracking-wider">
                 Transpunere (Semitonuri)
               </label>
-              {transpose_steps !== 0 && (
+              {steps !== 0 && knownKey && (
                 <button
                   type="button"
                   onClick={() => handleTranspose(0)}
@@ -436,18 +442,18 @@ export function RightPanelChords() {
               <button
                 aria-label="Coboară cu un semiton"
                 type="button"
-                onClick={() => handleTranspose(transpose_steps - 1)}
+                onClick={() => handleTranspose(steps - 1)}
                 className="bg-[#F5F4F0] border border-[#DFDDD5] p-2 rounded-xl hover:bg-[#EFF1F4] hover:border-[#8BA5BE] hover:text-[#354659] text-[#1A1A18] transition-all active:scale-95"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
               <div className="flex-1 text-center font-mono font-extrabold text-sm text-[#1A1A18] py-1.5 bg-[#F5F4F0] rounded-xl border border-[#DFDDD5]/80">
-                {transpose_steps > 0 ? `+${transpose_steps}` : transpose_steps}
+                {steps > 0 ? `+${steps}` : steps}
               </div>
               <button
                 aria-label="Urcă cu un semiton"
                 type="button"
-                onClick={() => handleTranspose(transpose_steps + 1)}
+                onClick={() => handleTranspose(steps + 1)}
                 className="bg-[#F5F4F0] border border-[#DFDDD5] p-2 rounded-xl hover:bg-[#EFF1F4] hover:border-[#8BA5BE] hover:text-[#354659] text-[#1A1A18] transition-all active:scale-95"
               >
                 <Plus className="w-3.5 h-3.5" />
@@ -486,10 +492,11 @@ export function RightPanelChords() {
         </div>
       </CollapsibleSection>
 
+      <AskKeyDialog ask={askKey} onClose={() => setAskKey(null)} />
       <ChordsPresetDialog activeBoardId={activeBoardId} />
 
       <CollapsibleSection
-        title={`Paletă Inteligentă (${transposedKeyLabel})`}
+        title={shownKey ? `Paletă Inteligentă (${heardKey})` : 'Paletă Inteligentă'}
         icon={<Sparkles className="w-3 h-3" />}
         iconColor="bg-[#EFF1F4] text-[#354659]"
         defaultOpen={true}

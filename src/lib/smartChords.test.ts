@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { composeChart } from '@/domain/chart'
+import { chartSections, chartStamp, composeChart } from '@/domain/chart'
 import { buildPcoChordProFromSong } from './pcoChordPro'
-import { buildBoardSongDropLayers, parseToSmartLines } from './smartChords'
+import { chordPillWidth } from './boardGeometry'
+import { buildBoardSongDropLayers, buildStructuredSetlistLayers, parseToSmartLines, serializeToChordPro } from './smartChords'
 
 const place = (chordChart: string) =>
   buildBoardSongDropLayers({ title: 'Oceans', songKey: 'D', chordChart }, 'p')
@@ -59,5 +60,81 @@ describe('a row of bracketed chords above a line of words', () => {
 
   it('stays a row when two chords would fall on one word', () => {
     expect(read('[D]  [A]  [G]  [Em]\nDoar două')).toEqual(['[D]— [A]— [G]— [Em]—', 'Doar două'])
+  })
+})
+
+describe('every chord written in a chart is placed', () => {
+  const written = (chart: string) => chartSections(chart).flatMap((s) => s.chords)
+
+  it.each<[string, string, string[]]>([
+    ['chords in the words', '[Refren]\n[G]Doam[D/F#]ne, [Em]vin la [C]Tine[D]', ['G', 'D/F#', 'Em', 'C', 'D']],
+    ['two chords before a word', '[G] [D]Doamne', ['G', 'D']],
+    ['hyphens', '[Intro]\n[G]-[D]-[Em]', ['G', 'D', 'Em']],
+    ['hyphens after a word', 'Final: [G]-[D/F#]-[Em]', ['G', 'D/F#', 'Em']],
+    ['chords without spaces', '[G][D][Em]Doamne', ['G', 'D', 'Em']],
+    ['bars and repeats in brackets', '| [G] | [D] | [Em]  [C] | x2', ['G', 'D', 'Em', 'C']],
+    ['bars and repeats without brackets', '[Refren]\n| G  D | Em  C | x2\nDoamne, vin la Tine', ['G', 'D', 'Em', 'C']],
+    ['parentheses in a chord', '[C(add9)]Doamne [Am7(b5)]vin', ['C(add9)', 'Am7(b5)']],
+    ['a row with parentheses in a chord, above words', 'C(add9)      Am7(b5)\nDoamne, vin la Tine', ['C(add9)', 'Am7(b5)']],
+    ['a row above words', 'G        D/F#\nDoamne, vin', ['G', 'D/F#']],
+    ['more chords than words', 'G    D    Em   C\nDoamne vin', ['G', 'D', 'Em', 'C']],
+    ['two rows, then words', 'G  D\nEm  C\nDoamne, vin la Tine', ['G', 'D', 'Em', 'C']],
+    ['a row on its own', '[Interludiu]\nG  D  Em  C', ['G', 'D', 'Em', 'C']],
+    ['a row above words that have chords', 'G  D\n[Em]Doamne', ['G', 'D', 'Em']],
+    ['a spaced row in brackets above a row', '[G]       [D]\nEm  C', ['G', 'D', 'Em', 'C']],
+    ['a row in parentheses', '(G  D  Em)\n(doar chitara)', ['G', 'D', 'Em']],
+    ['words in parentheses with chords', '([G]Doamne, [D]vin)', ['G', 'D']],
+    ['no chord', '[N.C.] Doamne [G]vin', ['N.C.', 'G']],
+    ['no chord in a row', 'G  N.C.  D', ['G', 'D']],
+    ['a section name of the user', '[Refren final x2]\n[G]Doamne', ['G']],
+  ])('%s', (_, chart, chords) => {
+    expect(written(chart)).toEqual(chords)
+    expect(chordsOf(place(chart))).toEqual(chords)
+  })
+
+  it('writes the marks between the chords of a row, in order and clear of each other', () => {
+    const row = place('| G  Am7(b5) | D/F# | x2').filter((l) => !/-(title|roadmap)$/.test(l.id))
+    expect(row.map((l) => l.content.chord ?? l.content.text)).toEqual(['|', 'G', 'Am7(b5)', '|', 'D/F#', '|', 'x2'])
+    expect(new Set(row.filter((l) => l.type === 'TEXT').map((l) => l.y)).size).toBe(1)
+    const ends = row.map((l) => l.x + (l.type === 'CHORD' ? chordPillWidth(l.content.chord, 16) - 8 : 0))
+    row.slice(1).forEach((l, i) => expect(l.x - (l.type === 'CHORD' ? 8 : 0)).toBeGreaterThanOrEqual(ends[i]))
+  })
+
+  it('does not draw one chord over another above short words', () => {
+    const chords = place('Final: [G]-[D/F#]-[Em] [C]o [D]vin').filter((l) => l.type === 'CHORD')
+    chords.slice(1).forEach((l, i) =>
+      expect(l.x).toBeGreaterThanOrEqual(chords[i].x + chordPillWidth(chords[i].content.chord, 16))
+    )
+  })
+
+  it('shows a section name of the user as a section', () => {
+    expect(place('[Refren final x2]\n[G]Doamne').map((l) => l.content.text)).toContain('[Refren final x2]')
+  })
+
+  it('keeps every chord and mark when the chord studio writes the chart back', () => {
+    const chart = serializeToChordPro(parseToSmartLines('| [G] | [D] | x2\n[G]-[D]-[Em]\n[G]Doam[D]ne'))
+    expect(written(chart)).toEqual(['G', 'D', 'G', 'D', 'Em', 'G', 'D'])
+    expect(chart).toMatch(/x2/)
+  })
+
+  it('leaves the word „Amin” a word', () => {
+    expect(chordsOf(place('Slavă Lui!\nAmin\nAmin, Amin\n(Amin)'))).toEqual([])
+    expect(chordsOf(place('Amin  G'))).toEqual(['Amin', 'G'])
+  })
+})
+
+describe('the layers of a placed song', () => {
+  it('know their row and the chart they were made from', () => {
+    const input = { title: 'Oceans', songKey: 'D', chordChart: '[D]Ape', librarySongId: 's1', itemId: 'r1' }
+    const one = buildBoardSongDropLayers(input, 'p')
+    const { layers } = buildStructuredSetlistLayers({
+      boardId: 'p', startX: 0, startY: 0, direction: 'vertical', songs: [input, { ...input, itemId: 'r2' }],
+    })
+    expect(one.every((l) => l.programItemId === 'r1' && l.chartStamp === chartStamp('[D]Ape'))).toBe(true)
+    const card = layers.filter((l) => l.placementId)
+    expect(card.some((l) => l.content.isSongCard)).toBe(true)
+    expect(card.every((l) => l.chartStamp)).toBe(true)
+    expect([...new Set(card.map((l) => l.programItemId))]).toEqual(['r1', 'r2'])
+    expect(new Set(layers.map((l) => l.id)).size).toBe(layers.length)
   })
 })

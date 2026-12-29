@@ -38,4 +38,6 @@ export interface CanvasLayer {
   songRef?: string
   /** Row of the program these layers belong to */
   programItemId?: string
+  /** Tells whether the song's chart has changed since these layers were made */
+  chartStamp?: string
 }

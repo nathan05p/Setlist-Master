@@ -47,8 +47,8 @@ export function resolveAdaptiveColor(
 interface BoardLayerNodeProps {
   layer: CanvasLayer
   isDark: boolean
-  /** Chord text after transposition and notation are applied */
-  chordLabel?: string
+  /** Text of a chord or a song title in the key that is heard */
+  label?: string
   isSelected?: boolean
   isEditing?: boolean
   /** Drops shadows, which only look like smudges on paper */
@@ -62,7 +62,7 @@ interface BoardLayerNodeProps {
 export function BoardLayerNode({
   layer,
   isDark,
-  chordLabel,
+  label,
   isSelected = false,
   isEditing = false,
   isPrint = false,
@@ -82,7 +82,7 @@ export function BoardLayerNode({
     return (
       <Text
         {...base}
-        text={isEditing ? '' : content.text || ''}
+        text={isEditing ? '' : (label ?? content.text) || ''}
         fontSize={content.fontSize || 18}
         lineHeight={content.lineHeight || 1.6}
         fill={resolveAdaptiveColor(content.fill, isDark)}
@@ -93,7 +93,7 @@ export function BoardLayerNode({
   }
 
   if (layer.type === 'CHORD') {
-    const label = chordLabel ?? content.chord ?? ''
+    const chord = label ?? content.chord ?? ''
     const usesDefaultInk = !content.fill || CHORD_INK_SET.has(content.fill.toLowerCase())
     const fill = usesDefaultInk
       ? isDark
@@ -109,7 +109,7 @@ export function BoardLayerNode({
             <Rect
               x={-8}
               y={-4}
-              width={chordPillWidth(label, fontSize)}
+              width={chordPillWidth(chord, fontSize)}
               height={fontSize * 1.45}
               cornerRadius={10}
               fill={isDark ? 'rgba(155, 180, 204, 0.14)' : 'rgba(53, 70, 89, 0.08)'}
@@ -125,7 +125,7 @@ export function BoardLayerNode({
               strokeWidth={isSelected ? 1.8 : 1}
             />
             <Text
-              text={label}
+              text={chord}
               fontSize={fontSize}
               fill={fill}
               fontFamily={content.fontFamily || 'JetBrains Mono'}

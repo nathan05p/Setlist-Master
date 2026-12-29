@@ -7,7 +7,8 @@ import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
-import { createChordLabeler, getBoardSongs } from '@/lib/boardSongs'
+import { useBoardProgram } from '@/hooks/use-board-program'
+import { createChordLabeler, getBoardSongs, type KeyRow, type LiveSong } from '@/lib/boardSongs'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
 import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
 import { BoardLayerNode, resolveAdaptiveColor } from './BoardLayerNode'
@@ -43,7 +44,13 @@ import {
 interface CanvasBoardProps {
   isDarkSurface?: boolean
   /** Shows these layers instead of the open board's own, without editing (Live mode, shared links) */
-  presentation?: { layers: CanvasLayer[]; songs: Song[] }
+  presentation?: {
+    layers: CanvasLayer[]
+    songs: Song[]
+    rows: KeyRow[]
+    /** The song on screen; chords outside any song follow it */
+    current?: LiveSong
+  }
 }
 
 export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoardProps) {
@@ -121,6 +128,10 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
   const mode = presentation ? 'LIVE' : 'EDIT'
   const librarySongs = useLibraryStore((state) => state.songs)
   const songs = presentation?.songs ?? librarySongs
+  const { keyRows, currentRow } = useBoardProgram()
+  const rows = presentation?.rows ?? keyRows
+  const chosenSongId = presentation ? presentation.current?.songId : currentSongId
+  const chosenItemId = presentation ? presentation.current?.itemId : currentRow?.item.id
 
   const layers = useMemo(
     () => presentation?.layers ?? allLayers.filter((l) => l.song_id === activeBoardId),
@@ -972,14 +983,16 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
   }
 
   // Each chord follows the key and notation of the song it belongs to on the board
-  const getChordLabel = useMemo(
+  const labelOf = useMemo(
     () =>
-      createChordLabeler(layers, songs, currentSongId, {
-        boardKey,
-        boardTranspose,
-        boardDisplayFormat,
+      createChordLabeler(layers, {
+        songs,
+        rows,
+        activeSongId: chosenSongId ?? null,
+        activeItemId: chosenItemId,
+        board: { boardKey, boardTranspose, boardDisplayFormat },
       }),
-    [layers, songs, currentSongId, boardKey, boardTranspose, boardDisplayFormat]
+    [layers, songs, rows, chosenSongId, chosenItemId, boardKey, boardTranspose, boardDisplayFormat]
   )
 
   // Cursor style
@@ -1078,6 +1091,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
                 meter: payload.meter,
                 chordChart,
                 librarySongId: payload.librarySongId,
+                itemId: payload.itemId,
               },
               activeBoardId,
               pos.x,
@@ -1565,7 +1579,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
                 key={layer.id}
                 layer={layer}
                 isDark={isDarkCanvas}
-                chordLabel={layer.type === 'CHORD' ? getChordLabel(layer) : undefined}
+                label={layer.type === 'CHORD' || layer.type === 'TEXT' ? labelOf(layer) : undefined}
                 isSelected={selectedLayerIds.includes(layer.id)}
                 isEditing={layer.id === editingLayerId}
                 interaction={{

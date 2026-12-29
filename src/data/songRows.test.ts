@@ -6,8 +6,8 @@ import type { PcoItem, PcoPlan } from '@/store/usePcoStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { fetchMissingChart } from './fetchMissingChart'
 import { installMemoryStorage } from './memoryStorage'
-import { addSongFromAi, createProgramFromPlan, newSongRow, rowInKey, songOfPlanItem } from './songRows'
-import { transposeSong } from './transposeSong'
+import { addSongFromAi, createProgramFromPlan, newSongRow, rowInChosenKey, rowInKey, songOfPlanItem } from './songRows'
+import { chooseKey, stepsOf, transposeTo } from './songKey'
 import { useProgramStore } from './useProgramStore'
 
 const { fetchPcoSongLyrics } = vi.hoisted(() => ({ fetchPcoSongLyrics: vi.fn() }))
@@ -138,21 +138,55 @@ test('a song read from a photo fills the one with its title, or stands beside it
   expect(songs().at(-1)).not.toHaveProperty('arrangement')
 })
 
-test('transposing moves the rows of that song in the open program only', () => {
-  useLibraryStore.setState({ songs: [song('s1'), song('s2')] })
+const rowSteps = () =>
+  useProgramStore.getState().programs.flatMap((p) => p.items.map((i) => i.kind === 'song' && i.transpose))
+const twoPrograms = (...library: ReturnType<typeof song>[]) => {
+  useLibraryStore.setState({ songs: library })
   useProgramStore.setState({
     programs: [
-      program('p1', { items: [row('r1', 's1'), row('r2', 's2')] }),
-      program('p2', { items: [row('r3', 's1')] }),
+      program('p1', { items: [row('r1', 's1'), row('r2', 's1', { transpose: 2 })] }),
+      program('p2', { items: [row('r3', 's1', { transpose: 2 })] }),
     ],
   })
-  useWorkspaceStore.setState({ currentProgramId: 'p1' })
-  transposeSong('s1', 2)
-  expect(songs()[0].transpose_steps).toBe(2)
-  const steps = useProgramStore
-    .getState()
-    .programs.flatMap((p) => p.items.map((i) => i.kind === 'song' && i.transpose))
-  expect(steps).toEqual([2, 0, 0])
+}
+const heardIn = (programId: string) =>
+  songsForProgram(useProgramStore.getState().programs.find((p) => p.id === programId)!, songs()).map((r) => r.key)
+
+test('a key chosen for a row changes that row, not the song and not other programs', () => {
+  twoPrograms(song('s1', { original_key: 'D' }))
+  chooseKey({ songId: 's1', programId: 'p1', itemId: 'r1' }, 'A')
+  expect(rowSteps()).toEqual([-5, 2, 2])
+  expect(songs()[0]).toEqual(song('s1', { original_key: 'D' }))
+  transposeTo({ songId: 's1', programId: 'p1', itemId: 'r2' }, 7)
+  expect(rowSteps()).toEqual([-5, -5, 2])
+  // A minor key cannot be reached from a major one
+  chooseKey({ songId: 's1', programId: 'p1', itemId: 'r1' }, 'Bm')
+  expect(rowSteps()).toEqual([-5, -5, 2])
+})
+
+test('without a program the song itself is transposed', () => {
+  twoPrograms(song('s1', { original_key: 'D' }))
+  chooseKey({ songId: 's1' }, 'E')
+  expect(songs()[0]).toMatchObject({ original_key: 'D', transpose_steps: 2 })
+  expect(stepsOf({ songId: 's1' })).toBe(2)
+  expect(rowSteps()).toEqual([0, 2, 2])
+})
+
+test('a song without a key shows exactly the key chosen for it, and no chord moves', () => {
+  twoPrograms(song('s1', { original_key: '' }))
+  chooseKey({ songId: 's1', programId: 'p1', itemId: 'r2' }, 'G')
+  expect(songs()[0].original_key).toBe('F')
+  expect(rowSteps()).toEqual([0, 2, 2])
+  expect(heardIn('p1')).toEqual(['F', 'G'])
+  expect(heardIn('p2')).toEqual(['G'])
+})
+
+test('a song without a key added by hand in G shows G, though it was last moved by 2', () => {
+  twoPrograms(song('s1', { original_key: '' }))
+  const added = rowInChosenKey(newSongRow(songs()[0]), songs()[0], 'G')
+  useProgramStore.getState().addItems('p1', [added])
+  expect(heardIn('p1').at(-1)).toBe('G')
+  expect(added.keyHint).toBeUndefined()
 })
 
 test('a fetched chart fills an empty song and never replaces one written meanwhile', async () => {

@@ -18,6 +18,8 @@ interface ConfirmRequest {
   title: string
   description: string
   confirmLabel: string
+  /** Red when something is deleted for good */
+  isDanger: boolean
   onConfirm: () => void
 }
 
@@ -44,11 +46,18 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined
 let toastSeq = 0
 
 /** Asks before something is deleted for good. */
-export function confirmDelete(request: Omit<ConfirmRequest, 'confirmLabel'> & { confirmLabel?: string }) {
+export function confirmDelete(
+  request: Omit<ConfirmRequest, 'confirmLabel' | 'isDanger'> & { confirmLabel?: string }
+) {
   useFeedbackStore.setState({
-    confirm: { confirmLabel: 'Șterge', ...request },
+    confirm: { confirmLabel: 'Șterge', ...request, isDanger: true },
     isConfirmOpen: true,
   })
+}
+
+/** Asks before a change that can be undone but replaces some of the user's work. */
+export function confirmChange(request: Omit<ConfirmRequest, 'isDanger'>) {
+  useFeedbackStore.setState({ confirm: { ...request, isDanger: false }, isConfirmOpen: true })
 }
 
 /** Shows a short message; errors stay until they are dismissed. */
@@ -89,7 +98,10 @@ export function FeedbackHost() {
             </Button>
             <Button
               size="lg"
-              className="h-10 bg-[#A33E2F] px-4 text-white hover:bg-[#8A3226]"
+              className={cn(
+                'h-10 px-4',
+                confirm?.isDanger && 'bg-[#A33E2F] text-white hover:bg-[#8A3226]'
+              )}
               onClick={() => {
                 confirm?.onConfirm()
                 closeConfirm()
