@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chartSections, composeChart, isMarkedRow, lineWords, withoutDirectives } from './chart'
+import { chartSections, composeChart, isMarkedRow, lineWords, playedRows, withoutDirectives } from './chart'
 
 describe('chartSections', () => {
   it('reads inline chords and chords written above the words', () => {
@@ -26,6 +26,22 @@ describe('chartSections', () => {
   it('keeps chords placed past the end of the words', () => {
     expect(chartSections('G      C\nDa')[0].chords).toEqual(['G', 'C'])
   })
+})
+
+describe('playedRows', () => {
+  it.each<[string, string, string[][]]>([
+    ['a repeat at the end of a row', '| G C | D Em | x2', [['G', 'C', 'D', 'Em', 'x2']]],
+    ['a repeat alone on its row', 'G C\n2x', [['G', 'C'], ['2x']]],
+    ['a repeat in parentheses', 'G D (x2)', [['G', 'D', '(x2)']]],
+    ['a repeat in brackets', '[G] [D] [x2]', [['G', 'D', 'x2']]],
+    ['rows, when one of them is repeated', 'G C\nD Em x2\nAm', [['G', 'C'], ['D', 'Em', 'x2'], ['Am']]],
+    ['a new row after a repeat', '| G C x2 | D Em |', [['G', 'C', 'x2'], ['D', 'Em']]],
+    ['a repeat at the end of the words', '[G]Aleluia, [C]amin (x2)', [['G', 'C', '(x2)']]],
+    ['one row, when nothing is repeated', 'G C\nD Em\n\nAm | N.C.', [['G', 'C', 'D', 'Em', 'Am']]],
+    ['nothing in words that only mention it', 'Cântăm 2x mai tare', []],
+  ])('gives %s', (_, chart, rows) => expect(playedRows(chartSections(chart)[0])).toEqual(rows))
+  it('keeps the repeats out of the chords, which are compared elsewhere', () =>
+    expect(chartSections('| G C | x2')[0].chords).toEqual(['G', 'C']))
 })
 
 describe('chord rows', () => {

@@ -5,11 +5,12 @@ import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { SongPreviewDrawer } from '@/components/ui-custom/SongPreviewDrawer'
 import { WorkspaceHeader } from '@/components/ui-custom/WorkspaceHeader'
-import { heldPlace } from '@/data/livePlace'
+import { dropPlace, heldPlace } from '@/data/livePlace'
 import { useProgramStore } from '@/data/useProgramStore'
 import { LiveView } from '@/features/live/LiveView'
 import { MissingMessage } from '@/features/shell/MissingMessage'
 import { HOME_HREF, programHref, type ProgramView } from '@/features/shell/routes'
+import { cn } from '@/lib/utils'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { ProgramHeader } from './ProgramHeader'
 import { closeProgram, followSelection, openProgram } from './programSession'
@@ -59,7 +60,6 @@ interface OpenProgramProps {
 }
 
 function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
-  const router = useRouter()
   const program = useProgramStore((s) => s.programs.find((p) => p.id === id))!
   // As it was on opening: another window can change it while this one is being used
   const [lastView] = useState(program.lastView)
@@ -84,7 +84,9 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
     // Nothing in the thread shows what was started on the board
     if (view === 'fir') closeProgram()
     if (view !== 'live') useProgramStore.getState().updateProgram(id, { lastView: view })
-  }, [id, isLive, view])
+    // Left by another address, Live of the thread did not get to drop it
+    if (view !== 'live' || behind === 'tabla') dropPlace(id)
+  }, [id, isLive, view, behind])
 
   useEffect(followSelection, [])
 
@@ -97,18 +99,28 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
     if (isViewBehind.current) {
       // A second press before the page changes must not go back twice
       isViewBehind.current = false
-      router.back()
+      window.history.back()
     } else {
-      // Started on Acasă, or loaded again since
-      router.replace(programHref(id, behind))
+      // Started on Acasă, or loaded again since. The router would ask the server for a page that is
+      // already here, and without a network it would lose the app.
+      window.history.replaceState(null, '', programHref(id, behind))
     }
-  }, [id, router, behind])
+    setIsJustLeft(true)
+  }, [id, behind])
+
+  // The menu of the program is where the way out of Live was: a second tap must not open it
+  const [isJustLeft, setIsJustLeft] = useState(false)
+  useEffect(() => {
+    if (!isJustLeft || isLive) return
+    const timer = setTimeout(() => setIsJustLeft(false), 350)
+    return () => clearTimeout(timer)
+  }, [isJustLeft, isLive])
 
   if (!isReady) return null
 
   if (view === 'fir') {
     return (
-      <div className="flex h-full flex-col overflow-hidden">
+      <div className={cn('flex h-full flex-col overflow-hidden', isJustLeft && 'pointer-events-none')}>
         <ProgramHeader program={program} onDeleted={onDeleted} />
         <ProgramThread programId={id} openId={openRow} onOpen={setOpenRow} />
       </div>

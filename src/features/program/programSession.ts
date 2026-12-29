@@ -50,6 +50,7 @@ export function closeProgram() {
   clickLiveScheduler.stop()
 
   const workspace = useWorkspaceStore.getState()
+  workspace.setLiveAutoScroll(false)
   workspace.setClickModalOpen(false)
   workspace.setSongPreviewOpen(false)
   workspace.setAiStudioOpen(false)

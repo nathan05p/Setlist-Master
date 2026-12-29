@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, type RefObject } from 'react'
+import { memo, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import { transposeTo } from '@/data/songKey'
 import { usePrefsStore } from '@/data/usePrefsStore'
@@ -9,6 +9,8 @@ import type { LiveStepData } from '@/domain/live'
 import type { ProgramSong } from '@/domain/program'
 import { ChartView, NAMED_ROW } from '@/features/song/ChartView'
 import { cn } from '@/lib/utils'
+import { AfterLine, WholeAfter } from './AfterLine'
+import { MoreBelow } from './MoreBelow'
 import { controlTexts, liveTexts as t } from './texts'
 
 interface LiveStepProps {
@@ -26,6 +28,8 @@ interface LiveStepProps {
  */
 export const LiveStep = memo(function LiveStep({ programId, step, songCount, isCurrent, sheetRef }: LiveStepProps) {
   const ownRef = useRef<HTMLDivElement>(null)
+  const endRef = useRef<HTMLDivElement>(null)
+  const [isAfterCut, setIsAfterCut] = useState(false)
 
   useLayoutEffect(() => {
     if (isCurrent) sheetRef.current = ownRef.current
@@ -44,19 +48,20 @@ export const LiveStep = memo(function LiveStep({ programId, step, songCount, isC
           )}
         </Head>
       )}
-      <div
-        ref={ownRef}
-        data-sheet
-        data-current={isCurrent || undefined}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] [touch-action:var(--touch)] md:px-7 md:py-6"
-      >
-        {step.kind === 'song' ? <SongPart row={step.row} /> : <MomentPart note={step.item.note} next={step.next} />}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          ref={ownRef}
+          data-sheet
+          data-current={isCurrent || undefined}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 [overflow-wrap:anywhere] [touch-action:var(--touch)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--chart-chord)] md:px-7 md:py-6"
+        >
+          {step.kind === 'song' ? <SongPart row={step.row} /> : <MomentPart note={step.item.note} next={step.next} />}
+          {step.after && isAfterCut && <WholeAfter step={step} />}
+          <div ref={endRef} className="h-px" />
+        </div>
+        <MoreBelow sheetRef={ownRef} endRef={endRef} />
       </div>
-      {step.after && (
-        <p className="shrink-0 border-t border-[var(--line)] px-4 py-2.5 text-[17px] font-semibold leading-snug [overflow-wrap:anywhere] md:px-7 md:text-[21px] md:short:py-1.5 md:short:text-[17px]">
-          {t.after(step.after)}
-        </p>
-      )}
+      {step.after && <AfterLine step={step} onCut={setIsAfterCut} />}
     </article>
   )
 })
@@ -68,7 +73,7 @@ const STEP_KEY =
 /** On a phone the title has a row of its own; the way out stands in the corner, over the room left for it */
 function Head({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-[var(--line)] py-2.5 pl-4 [touch-action:var(--touch)] md:min-h-[76px] md:flex-nowrap md:gap-x-5 md:py-3 md:pl-7 md:pr-[84px] md:short:min-h-[60px] md:short:py-1.5">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4 border-b border-[var(--line)] py-2.5 pl-4 md:min-h-[76px] md:flex-nowrap md:gap-x-5 md:py-3 md:pl-7 md:pr-[84px] md:short:min-h-[60px] md:short:py-1.5">
       <h1 className="order-1 min-w-0 basis-full pr-[60px] text-[22px] font-extrabold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere] md:order-2 md:flex-1 md:basis-0 md:pr-0 md:text-[32px] md:short:text-[24px]">
         {title}
       </h1>
@@ -114,7 +119,8 @@ function SongHead({ programId, row: { item, song, key, bpm }, order, songCount }
           </button>
         )}
       </div>
-      {bpm !== null && <span className={cn(FACT, 'order-4')}>{t.bpm(bpm)}</span>}
+      {/* Old data can hold a tempo of 0, which is none */}
+      {!!bpm && <span className={cn(FACT, 'order-4')}>{t.bpm(bpm)}</span>}
     </Head>
   )
 }
@@ -190,7 +196,7 @@ function MomentPart({ note, next }: { note: string; next: ProgramSong | null }) 
             ) : (
               <span className="text-[var(--quiet)]">{t.noKey}</span>
             )}
-            {next.bpm !== null && <span>{t.bpm(next.bpm)}</span>}
+            {!!next.bpm && <span>{t.bpm(next.bpm)}</span>}
           </p>
         </div>
       )}

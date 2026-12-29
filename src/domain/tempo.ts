@@ -2,7 +2,7 @@
 export const BPM_MIN = 20
 export const BPM_MAX = 300
 
-const isPlayable = (bpm: number) => bpm >= BPM_MIN && bpm <= BPM_MAX
+export const isPlayable = (bpm: number) => bpm >= BPM_MIN && bpm <= BPM_MAX
 
 /** The tempo written in a field: null when it is empty, undefined when it is not a tempo */
 export function parseBpm(text: string): number | null | undefined {

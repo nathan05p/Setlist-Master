@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { parseBpm } from '@/domain/tempo'
+import { isPlayable } from '@/domain/tempo'
 import type { ClickConfig } from '@/lib/click/beatPlan'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
 import { parseMeter } from '@/lib/click/songClick'
@@ -24,7 +24,7 @@ export function useStageClick({ bpm, meter, sound }: StageClickConfig) {
   const isOwn = useRef(false)
 
   const config = useMemo((): ClickConfig | null => {
-    if (!bpm || !parseBpm(String(bpm))) return null
+    if (bpm === null || !isPlayable(bpm)) return null
     return {
       ...useClickStore.getState().config,
       ...parseMeter(meter),

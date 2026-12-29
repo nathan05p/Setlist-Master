@@ -34,6 +34,11 @@ export async function openAs(page: Page, storage: Record<string, unknown>, path:
   await page.goto(path)
 }
 
+/** `next dev`, not a finished build */
+export const isOnDevServer = async (page: Page) =>
+  (await (await page.request.get('/acasa')).text()).includes('/_next/static/development/') ||
+  (await page.request.get('/_next/static/chunks/main-app.js')).ok()
+
 /** Live that follows the board: the one opened from Tablă */
 export async function goToBoardLive(page: Page, id: string) {
   await page.goto(`/program?id=${id}&view=tabla`)

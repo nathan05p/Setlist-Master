@@ -77,7 +77,7 @@ test('a chord put in the studio changes one line and nothing else of the song', 
   const after = await savedSong(page, 's1')
   expect(after.chart).toBe(HAND_WRITTEN.replace('[G]Seara   vine', '[G]Seara [D]vine'))
   expect({ ...after, chart: '', updated_at: '' }).toEqual({ ...before, chart: '', updated_at: '' })
-  await expect(page.getByRole('region', { name: 'Acorduri și versuri' })).toContainText(/G\s*D\s*G\s*D/)
+  await expect(page.getByRole('region', { name: 'Acorduri și versuri' })).toContainText(/G\s*D\s*x2\s*G\s*D/)
 })
 
 test('chords left unsaved in the studio can be given up', async ({ page }) => {

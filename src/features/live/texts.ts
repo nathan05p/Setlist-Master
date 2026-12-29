@@ -1,17 +1,21 @@
+import { BPM_MAX, BPM_MIN } from '@/domain/tempo'
+
 export const liveTexts = {
   leave: 'Ieși din Live',
   place: (order: number, count: number) => `${order} / ${count}`,
   bpm: (bpm: number) => `${bpm} BPM`,
   minutes: (minutes: number) => `${minutes} min`,
   noKey: 'fără tonalitate',
-  after: (text: string) => `Apoi: ${text}`,
+  after: 'Apoi:',
   emptyTitle: 'Programul nu mai are piese',
   emptyHint: 'Adaugă piese în Fir, apoi deschide Live din nou.',
 
   /** Said to a screen reader when the step changes */
   songNow: (order: number, count: number, title: string, key: string) =>
     `Piesa ${order} din ${count}: ${title}${key && `, tonalitatea ${key}`}`,
-  momentNow: (title: string, minutes: number | null) => (minutes === null ? title : `${title}, ${minutes} min`),
+  /** With its place among all the steps, because two moments can have the same name */
+  momentNow: (place: number, count: number, title: string, minutes: number | null) =>
+    `Pasul ${place} din ${count}: ${title}${minutes === null ? '' : `, ${minutes} min`}`,
 
   songNote: 'La piesă',
   dayNote: 'Doar duminica asta',
@@ -35,11 +39,13 @@ export const controlTexts = {
 
   click: 'Click',
   clickNeedsBpm: 'Click: piesa nu are tempo',
+  clickOutOfRange: `Click: doar între ${BPM_MIN} și ${BPM_MAX} BPM`,
   clickInMoment: 'Click: doar la piese',
 
   scroll: 'Derulare',
   scrollLong: 'Derulare automată',
   scrollFits: 'Foaia încape toată pe ecran.',
+  scrollEnded: 'Foaia s-a terminat.',
 
   settings: 'Setări',
   key: 'Tonalitate',

@@ -25,6 +25,12 @@ const looksLikeChord = (token: string) => isChordToken(token.replace(/\([^)]*\)/
 /** Bars, repeats and dashes written between chords */
 export const isRowMark = (token: string) => ROW_MARK_RE.test(unwrap(token))
 
+/** Nothing but such marks; also true for an empty text */
+const isMarkRow = (text: string) => text.split(/\s+/).every((t) => !t || isRowMark(t))
+
+/** How many times something is played: "x2", "2x" or "(x2)" */
+export const isRepeat = (token: string) => /^(?:x\d+|\d+x)$/i.test(unwrap(token))
+
 /** The chord written as a word of a row, without its brackets or parentheses; null for anything else */
 export function chordIn(token: string): string | null {
   const chord = unwrap(token.replace(/^\[|\]$/g, ''))
@@ -86,7 +92,32 @@ function parseLine(line: string): ChartChunk[] {
 
 /** A row of chords with nothing to sing, only bars and repeats between them */
 export const isMarkedRow = (line: ChartChunk[]): boolean =>
-  line.some((c) => c.chord) && line.every((c) => c.text.split(/\s+/).every((t) => !t || isRowMark(t)))
+  line.some((c) => c.chord) && line.every((c) => isMarkRow(c.text))
+
+/**
+ * What is played in a section: its chords, and how many times. The rows run together, but where
+ * something is repeated they stay as written, and a new one starts after each repeat: otherwise it
+ * would not be clear what is played again.
+ */
+export function playedRows({ lines }: ChartSection): string[][] {
+  const rows: string[][] = [[]]
+  const add = (text: string) => {
+    rows[rows.length - 1].push(text)
+    if (isRepeat(text)) rows.push([])
+  }
+  for (const line of lines) {
+    // Among words with no chords, "2x" may be part of what is sung
+    const isPlayed = line.some((c) => c.chord) || line.every((c) => isMarkRow(c.text))
+    if (!isPlayed) continue
+    for (const { chord, text } of line) {
+      if (chord) add(chord)
+      text.split(/\s+/).filter(isRepeat).forEach(add)
+    }
+    rows.push([])
+  }
+  const played = rows.filter((row) => row.length)
+  return played.flat().some(isRepeat) ? played : [played.flat()].filter((row) => row.length)
+}
 
 /** A line cut where it may break on a narrow screen: whole words, each with the chords inside it */
 export function lineWords(line: ChartChunk[]): ChartChunk[][] {
@@ -138,7 +169,7 @@ export function chartSections(chart: string): ChartSection[] {
       const next = rows[i + 1] ?? ''
       // Columns only mean something for a row of pure chords above plain words
       const pure = line.trim().split(/\s+/).every((t) => !isRowMark(t))
-      if (pure && next.trim() && !next.includes('[') && !headingName(next) && !isChordRow(next)) {
+      if (pure && next.trim() && !isMarkRow(next) && !next.includes('[') && !headingName(next) && !isChordRow(next)) {
         line = mergeRow(line, next)
         i += 1
       } else {

@@ -32,6 +32,7 @@ describe('liveSteps', () => {
     expect(songCount).toBe(2)
     expect(steps.map((s) => (s.kind === 'song' ? s.order : s.kind))).toEqual([1, 'moment', 2])
     expect(steps[0].after).toBe('țin D, fără pauză → Predică (35 min)')
+    expect(steps[0]).toMatchObject({ transition: 'țin D, fără pauză', following: 'Predică (35 min)' })
     expect(steps[1]).toMatchObject({ next: { song: { title: 'Har' } } })
     expect(steps[2].after).toBe('')
   })

@@ -13,6 +13,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:viteza": "playwright test --project=viteza --no-deps",
     "lint:count": "eslint --no-eslintrc -c .eslintrc.json --ext .ts,.tsx src"
   },
   "dependencies": {

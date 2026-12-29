@@ -116,6 +116,11 @@ class ClickLiveScheduler {
 
     if (this.isPlaying && !this.isPaused) return
 
+    // The fade of updateConfig is for changes made while it plays: the first beat comes before its end
+    const { gain } = this.masterGain!
+    gain.cancelScheduledValues(ctx.currentTime)
+    gain.setValueAtTime(config.muted ? 0 : config.masterVolume, ctx.currentTime)
+
     if (!this.isPaused) {
       this.currentBar = -Math.max(0, Math.min(4, Math.round(config.countInBars)))
       this.currentBeat = 0

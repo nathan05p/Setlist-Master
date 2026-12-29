@@ -1,77 +1,8 @@
-import { expect, test, type Page } from '@playwright/test'
-import { dataWith, listen, LONG_PROGRAM, newProgram, openAs, playedBpm, PROGRAMS, savedSong } from './support'
-
-const LIVE = '/program?id=p1&view=live'
-const title = (page: Page) => page.getByRole('heading', { level: 1 })
-const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true })
-const next = (page: Page) => button(page, 'Înainte')
-const back = (page: Page) => button(page, 'Înapoi')
-/** The sheet on screen; the ones beside it are ready, but hidden */
-const sheet = (page: Page) => page.locator('[data-sheet]:visible')
-const stage = (page: Page) => page.getByTestId('live')
-
-/** The level and the text size are in the bar where there is room, and in the settings where there is not */
-async function withSettings(page: Page, change: () => Promise<void>) {
-  await button(page, 'Setări').click()
-  await change()
-  await button(page, 'Setări').click()
-}
-async function press(page: Page, name: string | RegExp) {
-  if (await button(page, name).isVisible()) await button(page, name).click()
-  else await withSettings(page, () => button(page, name).click())
-}
-const chooseLevel = (page: Page, name: string) => press(page, name)
-
-const items = (page: Page, id: string) =>
-  page.evaluate(
-    (wanted) =>
-      JSON.parse(localStorage.getItem('setlist-programs-v1')!).state.programs.find((p: { id: string }) => p.id === wanted)
-        ?.items,
-    id
-  )
-/** Changes the programs the way another window would */
-const elsewhere = (page: Page, code: string) =>
-  page.evaluate((change) => {
-    const key = 'setlist-programs-v1'
-    const oldValue = localStorage.getItem(key)
-    const saved = JSON.parse(oldValue!)
-    saved.state.programs = new Function('programs', `${change}; return programs`)(saved.state.programs)
-    const newValue = JSON.stringify(saved)
-    localStorage.setItem(key, newValue)
-    window.dispatchEvent(new StorageEvent('storage', { key, oldValue, newValue, storageArea: localStorage }))
-  }, code)
-
-const LONG_SHEET = Array.from(
-  { length: 12 },
-  (_, i) => `[Strofa ${i + 1}]\n[Bb]Lampa arde [Eb]în fereastră\n[F7]Noaptea-i lungă [Gm]și albastră`
-).join('\n\n')
-
-const songItem = (id: string, songId: string, over: object = {}) => ({
-  id, kind: 'song', songId, transpose: 0, bpm: null, note: '', transitionAfter: '', ...over,
-})
-const momentItem = (id: string, name: string, over: object = {}) => ({
-  id, kind: 'moment', title: name, durationSec: null, note: '', transitionAfter: '', ...over,
-})
-/** Song with both notes, sermon, song without a chart, and a long one */
-const SERVICE = {
-  ...dataWith({
-    s1: { notes: 'Intru pe G\nTobele de la refren' },
-    s3: { title: 'Lampa', original_key: 'Bb', tempo: 96, chart: LONG_SHEET },
-  }),
-  'setlist-programs-v1': {
-    state: {
-      programs: [
-        newProgram('p1', 'Duminică, 3 ianuarie', '2027-01-03', [
-          songItem('a', 's1', { note: 'Fără tobe', transitionAfter: 'țin D, fără pauză' }),
-          momentItem('b', 'Predică', { durationSec: 2100, note: 'Rămân la pian, încet' }),
-          songItem('c', 's2', { transpose: 2, bpm: 80 }),
-          songItem('d', 's3', { transitionAfter: 'nu se vede' }),
-        ]),
-      ],
-    },
-    version: 0,
-  },
-}
+import { expect, test } from '@playwright/test'
+import {
+  back, button, chooseLevel, elsewhere, hear, items, LIVE, loudest, next, press, SERVICE, sheet, stage, title, touch, withSettings,
+} from './liveSupport'
+import { dataWith, listen, LONG_PROGRAM, openAs, playedBpm, PROGRAMS, savedSong } from './support'
 
 test('keys, pedal and reload keep the place', async ({ page }) => {
   await openAs(page, PROGRAMS, LIVE)
@@ -252,19 +183,7 @@ test('a swipe moves one step, scrolling and two fingers none', async ({ page }, 
   await openAs(page, LONG_PROGRAM, '/program?id=p20&view=live')
   await expect(page.getByText('1 / 20')).toBeVisible()
   await chooseLevel(page, 'Foaie completă')
-  const cdp = await page.context().newCDPSession(page)
-  type Finger = [number, number]
-  const drag = async (fingers: { from: Finger; to: Finger }[]) => {
-    const at = (part: number) =>
-      fingers.map(({ from, to }, id) => ({ id, x: from[0] + (to[0] - from[0]) * part, y: from[1] + (to[1] - from[1]) * part }))
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) })
-    for (let i = 1; i <= 8; i++) {
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / 8) })
-      await page.waitForTimeout(16)
-    }
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
-    await page.waitForTimeout(250)
-  }
+  const { drag } = await touch(page)
   await drag([{ from: [300, 400], to: [80, 415] }])
   await expect(page.getByText('2 / 20')).toBeVisible()
   // It ends on the left side, where a tap would go back
@@ -308,7 +227,7 @@ test('notes come first, also where there is no chart', async ({ page }) => {
   await next(page).click()
   await next(page).click()
   await expect(title(page)).toHaveText('Har')
-  await expect(sheet(page)).toContainText('Fără acorduri încă')
+  await expect(sheet(page)).toContainText(/Doar pian și voce[\s\S]*Fără acorduri încă/)
 })
 
 test('a moment is a step of its own, with what comes after it', async ({ page }) => {
@@ -324,7 +243,7 @@ test('a moment is a step of its own, with what comes after it', async ({ page })
   await expect(ahead).toContainText('G')
   await expect(ahead).toContainText('80 BPM')
   // Said to a screen reader too
-  await expect(stage(page).getByRole('status')).toHaveText('Predică, 35 min')
+  await expect(stage(page).getByRole('status')).toHaveText('Pasul 2 din 4: Predică, 35 min')
   await page.keyboard.press('PageDown')
   await expect(stage(page).getByRole('status')).toHaveText('Piesa 2 din 3: Har, tonalitatea G')
   await expect(page.getByText('Apoi: Lampa').locator('visible=true')).toBeVisible()
@@ -378,36 +297,54 @@ test('a song without a key is read in letters', async ({ page }) => {
 
 test('the click is seen, heard only if asked, and stops with the song', async ({ page }) => {
   await listen(page)
+  await hear(page)
   await openAs(page, LONG_PROGRAM, '/program?id=p20&view=live')
-  const click = button(page, /^Click/)
+  const click = button(page, 'Click')
   const beats = page.getByTestId('live-beats')
+  const played = () => page.evaluate(() => (window as unknown as { clickTimes: number[] }).clickTimes)
+  const sound = () => withSettings(page, () => page.getByRole('switch', { name: 'Sunet la click' }).click())
+  await expect(click).toBeVisible()
   await click.click()
+  // The first beats, on a page that has made no sound yet
+  expect(await loudest(page, 2200)).toBe(0)
   await expect(beats).toBeVisible()
-  await expect.poll(() => playedBpm(page)).toBeCloseTo(60, -1)
+  expect(await playedBpm(page)).toBeCloseTo(60, -1)
   // Opening the settings or changing the text must not start it again
-  const played = await page.evaluate(() => (window as unknown as { clickTimes: number[] }).clickTimes.length)
   await press(page, 'A+ Text mai mare')
-  await withSettings(page, () => page.getByRole('switch', { name: 'Sunet la click' }).click())
+  await sound()
   await expect(click).toHaveAttribute('aria-pressed', 'true')
-  const gaps = await page.evaluate(
-    (from) => (window as unknown as { clickTimes: number[] }).clickTimes.slice(from - 1).map((t, i, all) => (i ? t - all[i - 1] : 1)),
-    played
-  )
-  for (const gap of gaps) expect(gap).toBeCloseTo(1, 1)
+  expect(await loudest(page, 2200)).toBeGreaterThan(0.2)
+  const times = await played()
+  expect(times.length).toBeGreaterThan(4)
+  for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeCloseTo(1, 1)
+
   await page.keyboard.press('PageDown')
   await expect(page.getByText('2 / 20')).toBeVisible()
   await expect(beats).toHaveCount(0)
   await expect(click).toHaveAttribute('aria-pressed', 'false')
   // The song before it is still rendered, and must not have kept it
-  const stopped = await page.evaluate(() => (window as unknown as { clickTimes: number[] }).clickTimes.length)
+  const stopped = (await played()).length
   await page.waitForTimeout(1500)
-  expect(await page.evaluate(() => (window as unknown as { clickTimes: number[] }).clickTimes.length)).toBe(stopped)
+  expect((await played()).length).toBe(stopped)
+  // Heard before, then switched off while it stood still
+  await sound()
+  await page.evaluate(() => ((window as unknown as { heard: { peak: number } }).heard.peak = 0))
+  await click.click()
+  expect(await loudest(page, 1500)).toBe(0)
 })
 
 test('a song without a tempo and a moment have no click', async ({ page }) => {
   await openAs(page, PROGRAMS, '/program?id=p3&view=live')
   await expect(button(page, /^Click/)).toHaveAttribute('aria-disabled', 'true')
   await button(page, /^Click/).click({ force: true })
+  await expect(page.getByTestId('live-beats')).toHaveCount(0)
+  await page.goto(LIVE)
+  await expect(button(page, 'Click')).toHaveAttribute('aria-disabled', 'false')
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('PageDown')
+  await expect(title(page)).toHaveText('Predică')
+  await expect(button(page, 'Click: doar la piese')).toHaveAttribute('aria-disabled', 'true')
+  await button(page, 'Click: doar la piese').click({ force: true })
   await expect(page.getByTestId('live-beats')).toHaveCount(0)
 })
 
@@ -474,7 +411,7 @@ test('opened from Tablă, Live is the one that follows the board', async ({ page
   await expect(stage(page)).toBeVisible()
 })
 
-for (const [width, height] of [[390, 844], [844, 390], [1024, 768]]) {
+for (const [width, height] of [[390, 844], [844, 390], [1024, 768], [1280, 800]]) {
   test(`nothing leaves the screen at ${width}x${height}, at the largest text`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     const wide = 'F#m7(b5)/C#  G#m7  C#7(b9)  F#maj7/A#  Bbsus4  E/G#  A(add9)  B7sus4'
@@ -511,7 +448,11 @@ for (const [width, height] of [[390, 844], [844, 390], [1024, 768]]) {
           .filter((el) => el.matches('button'))
           .filter((el) => el.offsetWidth < 44 || el.offsetHeight < 44 || el.getBoundingClientRect().bottom > innerHeight)
           .map((el) => `button ${el.textContent} ${el.offsetWidth}x${el.offsetHeight}`)
-        return [...wrong, ...cut, ...small]
+        const below = seen
+          .filter((el) => el.matches('header, [data-after]'))
+          .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.getBoundingClientRect().bottom > innerHeight)
+          .map((el) => `cut at the bottom: ${el.textContent!.slice(0, 30)}`)
+        return [...wrong, ...cut, ...small, ...below]
       })
     for (const level of ['Acorduri', 'Foaie completă', 'Notițe']) {
       await chooseLevel(page, level)

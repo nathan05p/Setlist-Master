@@ -2,13 +2,14 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
-import { showToast } from '@/components/ui/feedback'
+import { dismissSuccess, showToast } from '@/components/ui/feedback'
 import { dropPlace, heldPlace, holdPlace } from '@/data/livePlace'
 import { usePrefsStore } from '@/data/usePrefsStore'
 import { minutesOf } from '@/domain/duration'
 import { liveSteps, placeIn, type LivePlace, type LiveStepData } from '@/domain/live'
 import type { Program } from '@/domain/model'
 import { prefersReducedMotion } from '@/features/program/motion'
+import { afterWindowEntry, useBackToClose } from '@/hooks/use-back-to-close'
 import { useWakeLock } from '@/hooks/use-wake-lock'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
@@ -51,6 +52,9 @@ const COLORS = {
   },
 }
 
+/** A smooth scroll is over by then; until then the next one starts from where this one is going */
+const SCROLL_TIME = 500
+
 interface LiveViewProps {
   program: Program
   onExit: () => void
@@ -82,6 +86,7 @@ export function LiveView({ program, onExit }: LiveViewProps) {
   useEffect(() => () => dropPlace(programId), [programId])
 
   useWakeLock(true)
+  useEffect(dismissSuccess, [])
   useAutoScroll(sheetRef)
 
   const goBy = useCallback(
@@ -93,28 +98,53 @@ export function LiveView({ program, onExit }: LiveViewProps) {
     },
     [steps, index]
   )
+  const lastScroll = useRef<{ sheet: HTMLElement; to: number; at: number } | null>(null)
   const scrollBy = useCallback((by: 1 | -1) => {
     const sheet = sheetRef.current
+    if (!sheet) return
     // A smooth movement would be stopped at once by the one that never ends
     const isPlain = prefersReducedMotion() || useWorkspaceStore.getState().liveAutoScroll
-    sheet?.scrollBy({ top: (by * sheet.clientHeight) / 2, behavior: isPlain ? 'instant' : 'smooth' })
+    const now = performance.now()
+    const last = lastScroll.current
+    const isMoving = !isPlain && last?.sheet === sheet && now - last.at < SCROLL_TIME
+    const end = sheet.scrollHeight - sheet.clientHeight
+    const to = Math.min(end, Math.max(0, (isMoving ? last.to : sheet.scrollTop) + (by * sheet.clientHeight) / 2))
+    lastScroll.current = { sheet, to, at: now }
+    sheet.scrollTo({ top: to, behavior: isPlain ? 'instant' : 'smooth' })
   }, [])
-  const escape = useCallback(() => {
-    if (!isPanelOpen) return onExit()
+
+  const closePanel = useCallback(() => {
     setIsPanelOpen(false)
     settingsRef.current?.focus()
-  }, [isPanelOpen, onExit])
+  }, [])
+  // On a phone the settings cover most of the stage, like a window, so Back closes them first
+  useBackToClose(isPanelOpen, () => {
+    closePanel()
+    return true
+  })
+  const leave = () => {
+    setIsPanelOpen(false)
+    afterWindowEntry(onExit)
+  }
+  const escape = () => (isPanelOpen ? closePanel() : leave())
   useLiveKeys({ onStep: goBy, onScroll: scrollBy, onEscape: escape })
   const { touchAction, handlers } = useLiveTouch(goBy)
 
   const toggleScroll = () => {
     const { liveAutoScroll, setLiveAutoScroll } = useWorkspaceStore.getState()
     const sheet = sheetRef.current
-    if (!liveAutoScroll && sheet && sheet.scrollHeight <= sheet.clientHeight) showToast(controlTexts.scrollFits)
-    else setLiveAutoScroll(!liveAutoScroll)
+    const left = sheet ? sheet.scrollHeight - sheet.clientHeight - sheet.scrollTop : 0
+    if (liveAutoScroll || left > 1) setLiveAutoScroll(!liveAutoScroll)
+    else showToast(sheet?.scrollTop ? controlTexts.scrollEnded : controlTexts.scrollFits)
   }
 
-  const variables: Record<string, string | number> = { ...COLORS[theme], '--live-scale': scale, '--touch': touchAction }
+  const variables: Record<string, string | number> = {
+    ...COLORS[theme],
+    '--live-scale': scale,
+    // The line under the sheet is read while playing too, but it takes room from the chords
+    '--after-scale': Math.min(1.4, Math.max(1, scale)),
+    '--touch': touchAction,
+  }
 
   // The step asked for is shown first; the ones beside it are laid out right after
   const settled = useDeferredValue(index)
@@ -124,9 +154,9 @@ export function LiveView({ program, onExit }: LiveViewProps) {
       data-testid="live"
       data-theme={theme}
       style={variables}
-      className="relative flex h-full select-none flex-col overflow-hidden bg-[var(--stage)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-[var(--ink)] [word-spacing:0.08em] [--chart-size:calc(20px*var(--live-scale))] [color-scheme:light] data-[theme=dark]:[color-scheme:dark] md:[--chart-size:calc(28px*var(--live-scale))] md:short:[--chart-size:calc(22px*var(--live-scale))] [&_:focus-visible]:outline [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-[-2px] [&_:focus-visible]:outline-[var(--chart-chord)]"
+      className="relative flex h-full select-none flex-col overflow-hidden bg-[var(--stage)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] text-[var(--ink)] [word-spacing:0.08em] [--chart-size:calc(20px*var(--live-scale))] [color-scheme:light] data-[theme=dark]:[color-scheme:dark] md:[--chart-size:calc(28px*var(--live-scale))] md:short:[--chart-size:calc(22px*var(--live-scale))]"
     >
-      <main className="relative min-h-0 flex-1" {...handlers}>
+      <main className="relative min-h-0 flex-1 [touch-action:var(--touch)]" {...handlers}>
         {steps.map(
           (s, i) =>
             (i === index || Math.abs(i - settled) <= 1) && (
@@ -147,7 +177,7 @@ export function LiveView({ program, onExit }: LiveViewProps) {
           </div>
         )}
         <p role="status" className="sr-only">
-          {step && said(step, songCount)}
+          {step && said(step, songCount, index + 1, steps.length)}
         </p>
         {isPanelOpen && (
           // A tap beside the settings closes them, and does nothing else
@@ -162,7 +192,7 @@ export function LiveView({ program, onExit }: LiveViewProps) {
       <button
         type="button"
         aria-label={t.leave}
-        onClick={onExit}
+        onClick={leave}
         className="absolute right-[max(8px,env(safe-area-inset-right))] top-[calc(4px+env(safe-area-inset-top))] z-10 flex h-12 w-12 items-center justify-center rounded-xl transition-colors hover:bg-[var(--hover)] md:right-[calc(20px+env(safe-area-inset-right))] md:top-[calc(14px+env(safe-area-inset-top))] md:short:top-[calc(6px+env(safe-area-inset-top))]"
       >
         <X aria-hidden="true" className="h-6 w-6" />
@@ -184,8 +214,8 @@ export function LiveView({ program, onExit }: LiveViewProps) {
   )
 }
 
-function said(step: LiveStepData, songCount: number): string {
+function said(step: LiveStepData, songCount: number, place: number, count: number): string {
   if (step.kind === 'song') return t.songNow(step.order, songCount, step.row.song.title, step.row.key)
   const { title, durationSec } = step.item
-  return t.momentNow(title, durationSec === null ? null : minutesOf(durationSec))
+  return t.momentNow(place, count, title, durationSec === null ? null : minutesOf(durationSec))
 }

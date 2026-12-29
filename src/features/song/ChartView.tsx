@@ -1,4 +1,4 @@
-import { chartSections, isMarkedRow, lineWords, withoutDirectives, type ChartChunk } from '@/domain/chart'
+import { chartSections, isMarkedRow, isRepeat, lineWords, playedRows, withoutDirectives, type ChartChunk } from '@/domain/chart'
 import { chordLabel } from '@/domain/key'
 import type { DisplayFormat } from '@/domain/model'
 import { cn } from '@/lib/utils'
@@ -10,7 +10,7 @@ interface ChartViewProps {
   songKey: string
   steps: number
   format: DisplayFormat
-  /** 'chords' shows only the chords of each section, 'full' also the words under them */
+  /** 'chords' shows only the chords of each section and their repeats, 'full' also the words under them */
   mode: 'chords' | 'full'
 }
 
@@ -37,13 +37,21 @@ export function ChartView({ chart, songKey, steps, format, mode }: ChartViewProp
             <dt className={cn(QUIET, 'text-[0.88em] font-semibold leading-[1.7] [overflow-wrap:anywhere]', !hasNames && 'sr-only')}>
               {section.name || t.start}
             </dt>
-            <dd className="flex flex-wrap gap-x-[1.1em] leading-[1.5]">
-              {section.chords.map((chord, j) => (
-                <span key={j} className={CHORD}>
-                  {label(chord)}
-                </span>
+            <dd className="leading-[1.5]">
+              {playedRows(section).map((row, j) => (
+                <p key={j} className="flex flex-wrap gap-x-[1.1em]">
+                  {row.map((text, k) =>
+                    isRepeat(text) ? (
+                      <span key={k} className={cn(QUIET, 'whitespace-nowrap font-semibold')}>
+                        {text}
+                      </span>
+                    ) : (
+                      <Chord key={k} label={label(text)} />
+                    )
+                  )}
+                </p>
               ))}
-              {!section.chords.length && <span className={cn(QUIET, 'text-[0.88em] leading-[1.7]')}>{t.noChords}</span>}
+              {!playedRows(section).length && <span className={cn(QUIET, 'text-[0.88em] leading-[1.7]')}>{t.noChords}</span>}
             </dd>
           </div>
         ))}
@@ -67,6 +75,21 @@ export function ChartView({ chart, songKey, steps, format, mode }: ChartViewProp
   )
 }
 
+/** In one piece, except before its bass note when it is wider than the screen */
+function Chord({ label, className }: { label: string; className?: string }) {
+  const [chord, ...bass] = label.split('/')
+  return (
+    <span className={cn(CHORD, className)}>
+      {chord}
+      {bass.length > 0 && (
+        <>
+          <wbr />/{bass.join('/')}
+        </>
+      )}
+    </span>
+  )
+}
+
 function Line({ line, label }: { line: ChartChunk[]; label: (chord: string) => string }) {
   const words = lineWords(line)
 
@@ -75,7 +98,7 @@ function Line({ line, label }: { line: ChartChunk[]; label: (chord: string) => s
       <p className="flex flex-wrap gap-x-[0.9em] leading-[1.6]">
         {words.flat().map((chunk, i) => (
           <span key={i} className="whitespace-nowrap">
-            {chunk.chord && <span className={CHORD}>{label(chunk.chord)}</span>}
+            {chunk.chord && <Chord label={label(chunk.chord)} />}
             {chunk.text && <span className={cn(QUIET, chunk.chord && 'ml-[0.5em]')}>{chunk.text}</span>}
           </span>
         ))}
@@ -93,7 +116,7 @@ function Line({ line, label }: { line: ChartChunk[]; label: (chord: string) => s
         <span key={i} className="inline-flex max-w-full flex-wrap items-end">
           {word.map((chunk, j) => (
             <span key={j} className="inline-flex flex-col">
-              {chunk.chord && <span className={cn(CHORD, 'pr-[0.35em] text-[0.94em]')}>{label(chunk.chord)}</span>}
+              {chunk.chord && <Chord label={label(chunk.chord)} className="pr-[0.35em] text-[0.94em]" />}
               {/* The space is not seen, but keeps the words apart when they are copied */}
               <span>{(chunk.text || '\u00a0') + (j === word.length - 1 ? ' ' : '')}</span>
             </span>

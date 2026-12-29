@@ -1,8 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
-import { LONG_PROGRAM, openAs } from './support'
+import { isOnDevServer, LONG_PROGRAM, openAs } from './support'
 
 // It runs in the project „viteza”, after the others and alone: tests running beside it take the
-// processor too, and then the time says how busy the computer is, not how fast Live is.
+// processor too, and then the time says how busy the computer is, not how fast Live is. The dev
+// server is several times slower than what people get, so there it is not measured.
+const NOT_MEASURED = 'NOT MEASURED: the 100 ms limit needs a finished build. Run: npm run e2e:viteza'
 
 /** From the key to the second frame after it, for each of `count` steps */
 const stepTimes = (page: Page, count: number) =>
@@ -22,6 +24,9 @@ const stepTimes = (page: Page, count: number) =>
 
 for (const [width, height] of [[1280, 800], [390, 844]]) {
   test(`the next song shows in under 100 ms on a slow device, at ${width}x${height}`, async ({ page }) => {
+    const isDevServer = await isOnDevServer(page)
+    if (isDevServer) console.log(NOT_MEASURED)
+    test.skip(isDevServer, NOT_MEASURED)
     await page.setViewportSize({ width, height })
     const slow = { ...LONG_PROGRAM, 'setlist-prefs-v1': { state: { liveLevel: 'foaie' }, version: 0 } }
     await openAs(page, slow, '/program?id=p20&view=live')

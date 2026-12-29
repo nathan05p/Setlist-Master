@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import dynamic from 'next/dynamic'
 import {
   ChevronLeft,
   ChevronRight,
@@ -24,8 +23,7 @@ import { transposeKeyName } from '@/lib/chordEngine'
 import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
 import type { Song } from '@/types/database'
 import { cn } from '@/lib/utils'
-
-const CanvasBoard = dynamic(() => import('./CanvasBoard'), { ssr: false })
+import { CanvasBoard } from './LazyBoard'
 
 type DisplayFormat = 'letters' | 'nashville' | 'solfege'
 
@@ -191,12 +189,13 @@ export function LiveStage({
         case 'ArrowRight':
         case 'PageDown':
           e.preventDefault()
-          goTo(safeIndex + 1)
+          // Held down it repeats, and one press is one song
+          if (!e.repeat) goTo(safeIndex + 1)
           break
         case 'ArrowLeft':
         case 'PageUp':
           e.preventDefault()
-          goTo(safeIndex - 1)
+          if (!e.repeat) goTo(safeIndex - 1)
           break
         case 'ArrowDown':
           e.preventDefault()

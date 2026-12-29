@@ -19,9 +19,10 @@ export function useLiveKeys({ onStep, onScroll, onEscape }: LiveKeys) {
       const scroll = scrolls[e.key]
       if (step || scroll) {
         e.preventDefault()
-        // Held down it repeats, and one press is one step
-        if (step && !e.repeat) onStep(step)
-        if (scroll) onScroll(scroll)
+        // Held down it repeats, and one press is one step or one scroll
+        if (e.repeat) return
+        if (step) onStep(step)
+        else onScroll(scroll)
       } else if (e.key === 'Enter' && e.repeat) {
         // The browser would press the button in focus again and again
         e.preventDefault()

@@ -3,10 +3,12 @@ import { LIVE_PLACE_KEY } from '@/lib/storageKeys'
 
 const keyOf = (programId: string) => `${LIVE_PLACE_KEY}:${programId}`
 
-/** True when this page was loaded in Live, not led there from another screen */
-function isLoadedInLive(): boolean {
+/** True when this page was loaded in Live of the program, not led there from another screen */
+function isLoadedInLive(programId: string): boolean {
   const [load] = performance.getEntriesByType('navigation')
-  return !!load && new URL(load.name).searchParams.get('view') === 'live'
+  if (!load) return false
+  const params = new URL(load.name).searchParams
+  return params.get('view') === 'live' && params.get('id') === programId
 }
 
 /**
@@ -15,7 +17,7 @@ function isLoadedInLive(): boolean {
  */
 export function heldPlace(programId: string): LivePlace | null {
   try {
-    const place = isLoadedInLive() && JSON.parse(sessionStorage.getItem(keyOf(programId)) ?? 'null')
+    const place = isLoadedInLive(programId) && JSON.parse(sessionStorage.getItem(keyOf(programId)) ?? 'null')
     return typeof place?.itemId === 'string' && Number.isInteger(place.index) && place.index >= 0 ? place : null
   } catch {
     return null

@@ -16,6 +16,13 @@ export function dropWindowEntry() {
   window.history.back()
 }
 
+/** Runs `then` when no window has an entry of its own in the history, so that a step back leaves the page */
+export function afterWindowEntry(then: () => void) {
+  dropWindowEntry()
+  if (isReturning) window.addEventListener('popstate', () => setTimeout(then), { once: true })
+  else then()
+}
+
 /**
  * While a window is open, Back is asked to close it instead of leaving the page.
  * One history entry stands for the open window; it goes away with it.

@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useCallback, useMemo, useRef, useState } from 'react'
-import dynamic from 'next/dynamic'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
@@ -16,6 +15,7 @@ import { SoundPaletteDrawer } from '@/components/audio/SoundPaletteDrawer'
 import { AudioStudioModal } from '@/components/audio/AudioStudioModal'
 import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
+import { CanvasBoard } from './LazyBoard'
 import { LiveStage } from './LiveStage'
 import { BoardUpdatesBar } from './BoardUpdatesBar'
 import { AskKeyDialog, type AskKey } from './AskKeyDialog'
@@ -37,10 +37,6 @@ import {
   Sparkles,
   Keyboard,
 } from 'lucide-react'
-
-const CanvasBoard = dynamic(() => import('./CanvasBoard'), {
-  ssr: false,
-})
 
 interface CanvasWrapperProps {
   onExitLive: () => void

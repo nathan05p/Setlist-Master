@@ -167,6 +167,12 @@ export function LiveLink({ programId, className, isShort = false }: LiveLinkProp
   return (
     <Link
       href={programHref(programId, 'live')}
+      onClick={(e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return
+        // The page is already here. The router would ask the server for it, and there may be no network.
+        e.preventDefault()
+        window.history.pushState(null, '', programHref(programId, 'live'))
+      }}
       className={cn(LIVE, 'min-w-11 bg-[#1F1F1D] text-[#FAF9F6] transition-colors hover:bg-[#354659]', isShort ? 'sm:px-4' : 'px-4', className)}
     >
       <Play aria-hidden="true" className="h-3.5 w-3.5 fill-current" />

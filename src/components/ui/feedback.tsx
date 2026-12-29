@@ -82,6 +82,11 @@ export function dismissToast() {
   useFeedbackStore.setState({ toast: null })
 }
 
+/** For a screen where a message of the one before would be in the way; errors stay */
+export function dismissSuccess() {
+  if (useFeedbackStore.getState().toast?.tone === 'success') dismissToast()
+}
+
 /** Mounted once in the app shell. */
 export function FeedbackHost() {
   const { confirm, isConfirmOpen, toast } = useFeedbackStore()

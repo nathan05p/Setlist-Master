@@ -67,7 +67,7 @@ export function LiveControls({
         <div className="hidden md:block">
           <SizeButtons />
         </div>
-        <LiveClick key={step.itemId} step={step} />
+        <LiveClick step={step} />
         <button
           type="button"
           aria-label={t.scrollLong}
