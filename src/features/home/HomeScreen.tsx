@@ -14,12 +14,8 @@ import { NextProgramCard } from './NextProgramCard'
 import { ProgramList } from './ProgramList'
 import { homeTexts as t } from './texts'
 
-// It brings the sound engine with it, which this screen does not need
-const PlanningCenterDashboard = dynamic(
-  () =>
-    import('@/components/ui-custom/PlanningCenterDashboard').then((m) => ({
-      default: m.PlanningCenterDashboard,
-    })),
+const PlanPicker = dynamic(
+  () => import('@/features/planning-center/PlanPicker').then((m) => ({ default: m.PlanPicker })),
   { ssr: false }
 )
 
@@ -132,11 +128,7 @@ export function HomeScreen() {
 
       <AddProgramDialog open={isAdding} onOpenChange={setIsAdding} onPlanningCenter={openPlanning} />
       {planning !== 'unused' && (
-        <PlanningCenterDashboard
-          open={planning === 'open'}
-          onOpenChange={(open) => setPlanning(open ? 'open' : 'closed')}
-          hasBoard={false}
-        />
+        <PlanPicker open={planning === 'open'} onOpenChange={(open) => setPlanning(open ? 'open' : 'closed')} />
       )}
     </main>
   )

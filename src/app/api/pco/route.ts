@@ -136,6 +136,7 @@ export async function GET(req: NextRequest) {
         name: st.attributes?.name || 'Serviciu',
       }))
 
+      const failures: unknown[] = []
       const plansPerType = await Promise.all(
         serviceTypes.slice(0, 8).map(async (st) => {
           const collected: any[] = []
@@ -155,8 +156,9 @@ export async function GET(req: NextRequest) {
                 isPast: false,
               })
             }
-          } catch {
-            // ignore individual service type errors
+          } catch (err) {
+            // The other service types can still be shown
+            failures.push(err)
           }
 
           // Also include the 2 most recent past plans so users can reference or copy them
@@ -176,14 +178,16 @@ export async function GET(req: NextRequest) {
                 isPast: true,
               })
             }
-          } catch {
-            // ignore
+          } catch (err) {
+            failures.push(err)
           }
           return collected
         })
       )
 
       const allPlans = plansPerType.flat()
+      // An empty list would say that the church has no plans
+      if (!allPlans.length && failures.length) throw failures[0]
       // Sort upcoming plans first (soonest first), then recent past plans (most recent first)
       allPlans.sort((a, b) => {
         if (a.isPast !== b.isPast) return a.isPast ? 1 : -1
@@ -278,6 +282,7 @@ export async function GET(req: NextRequest) {
         const bpmVal = arrObj?.attributes?.bpm
         const bpm = typeof bpmVal === 'number' && bpmVal > 0 ? Math.round(bpmVal) : undefined
         const meter = arrObj?.attributes?.meter || undefined
+        const chartKey = arrObj?.attributes?.chord_chart_key || undefined
         const rawLyrics = arrObj?.attributes?.lyrics || undefined
         const chordChart = arrObj?.attributes?.chord_chart || rawLyrics || undefined
         const arrangementName = arrObj?.attributes?.name || undefined
@@ -294,6 +299,7 @@ export async function GET(req: NextRequest) {
           sequence: attr.sequence ?? idx + 1,
           description: attr.description || undefined,
           songKey,
+          chartKey,
           bpm,
           meter,
           author,
@@ -388,7 +394,8 @@ export async function GET(req: NextRequest) {
           name: attr.name || 'Default Arrangement',
           lyrics: attr.lyrics || '',
           chordChart: attr.chord_chart || '',
-          chordChartKey: attr.chord_chart_key || keys[0] || undefined,
+          // With several keys there is no telling in which one the chords are written
+          chordChartKey: attr.chord_chart_key || (keys.length === 1 ? keys[0] : undefined),
           bpm: typeof attr.bpm === 'number' && attr.bpm > 0 ? Math.round(attr.bpm) : undefined,
           meter: attr.meter || undefined,
           keys,

@@ -25,6 +25,10 @@ test('Acasă, Fir and its Live bring neither the board nor the sound engine', as
   const heavy = watch(page)
   await openAs(page, PROGRAMS, '/acasa')
   await expect(page.getByText('Duminică, 3 ianuarie').first()).toBeVisible()
+  await page.route('**/api/pco*', (route) => route.fulfill({ json: { configured: false, source: 'disabled' } }))
+  await page.getByRole('button', { name: 'Adaugă program' }).click()
+  await page.getByRole('button', { name: 'Din Planning Center' }).click()
+  await expect(page.getByRole('dialog', { name: 'Alege un plan din Planning Center' })).toBeVisible()
   expect(await heavy()).toEqual([])
 
   await page.goto('/program?id=p1&view=fir')

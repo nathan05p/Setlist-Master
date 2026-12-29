@@ -32,6 +32,8 @@ export interface PcoItem {
   sequence: number
   description?: string
   songKey?: string
+  /** The key the chart is written in; `songKey` is the key of the day */
+  chartKey?: string
   bpm?: number
   meter?: string
   author?: string
@@ -153,6 +155,7 @@ export const usePcoStore = create<PcoState>()(
           lengthSeconds: it.lengthSeconds,
           sequence: it.sequence,
           songKey: it.songKey,
+          chartKey: it.chartKey,
           bpm: it.bpm,
           meter: it.meter,
           author: it.author,

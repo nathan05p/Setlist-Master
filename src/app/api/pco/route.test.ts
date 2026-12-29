@@ -84,4 +84,23 @@ describe('in development', () => {
       expect(text).not.toMatch(/corp-secret|cheia-mea|secretul-meu/)
     }
   })
+
+  it('tells the key of the chart apart from the key of the day', async () => {
+    const arrangement = { type: 'Arrangement', id: '70', attributes: { chord_chart: '[D]Vers', chord_chart_key: 'D' } }
+    const relationships = { arrangement: { data: { type: 'Arrangement', id: '70' } } }
+    const item = { id: '1', attributes: { item_type: 'song', title: 'Oceans', key_name: 'E' }, relationships }
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [item], included: [arrangement] }))))
+    const { items } = await (await GET(req('plan-details'))).json()
+    expect(items[0]).toMatchObject({ songKey: 'E', chartKey: 'D', chordChart: '[D]Vers' })
+  })
+
+  it('says that no plan could be read, instead of showing none', async () => {
+    const types = JSON.stringify({ data: [{ id: '1', attributes: { name: 'Duminică' } }] })
+    const plansFail = async (url: unknown) =>
+      String(url).includes('/plans?') ? new Response('', { status: 429 }) : new Response(types)
+    vi.stubGlobal('fetch', vi.fn(plansFail))
+    const res = await GET(req('plans'))
+    expect(res.status).toBe(500)
+    expect((await res.json()).error).toContain('429')
+  })
 })

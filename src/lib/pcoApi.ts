@@ -26,7 +26,10 @@ export async function checkPcoStatus(): Promise<{
   const res = await fetch('/api/pco?action=status', {
     headers: getProxyHeaders(),
   })
-  return res.json()
+  const answer = await res.json()
+  // Something on the way can answer in place of the server, as a hotel network does
+  if (!answer?.source) throw new TypeError('unexpected answer')
+  return answer
 }
 
 export async function fetchPcoPlans(): Promise<{

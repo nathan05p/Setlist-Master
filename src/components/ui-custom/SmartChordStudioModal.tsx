@@ -12,7 +12,7 @@ import { useBackToClose } from '@/hooks/use-back-to-close'
 import { useBoardProgram } from '@/hooks/use-board-program'
 import { draftOf, dropDraft, keepDraft, type StudioEdits } from '@/data/studioDrafts'
 import { showToast as showAppToast } from '@/components/ui/feedback'
-import { KEY_CHOICES } from '@/domain/key'
+import { isKey, KEY_CHOICES } from '@/domain/key'
 import { BPM_MAX, BPM_MIN, parseBpm } from '@/domain/tempo'
 import { counted } from '@/lib/romanian'
 import {
@@ -293,7 +293,7 @@ export function SmartChordStudioModal({
       const parsed = parseToSmartLines(extractedText)
       const brought: StudioEdits = {
         title: data.title || song.title,
-        ...(best?.chordChartKey && { key: best.chordChartKey }),
+        ...(best?.chordChartKey && isKey(best.chordChartKey) && { key: best.chordChartKey }),
         ...(best?.bpm && { bpm: String(Math.round(best.bpm)) }),
       }
       // It fills what the song does not have; what the user has already written stays until they choose

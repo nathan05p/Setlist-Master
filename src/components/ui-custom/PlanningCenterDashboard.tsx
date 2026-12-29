@@ -4,11 +4,8 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { PcoItem, usePcoStore } from '@/store/usePcoStore'
-import { createProgramFromPlan, songOfPlanItem } from '@/data/songRows'
-import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
+import { songOfPlanItem } from '@/data/songRows'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
-import { useRouter } from 'next/navigation'
-import { programHref } from '@/features/shell/routes'
 import { useClickStore } from '@/store/useClickStore'
 import { useProfileStore } from '@/store/useProfileStore'
 import {
@@ -46,6 +43,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import { planningCenterTexts as t } from '@/features/planning-center/texts'
+import { messageOf, planInfo, usePlanImport } from '@/features/planning-center/usePlanImport'
 import { cn } from '@/lib/utils'
 
 interface PlanningCenterDashboardProps {
@@ -93,7 +91,7 @@ export function PlanningCenterDashboard({
     setError,
   } = usePcoStore()
 
-  const router = useRouter()
+  const planImport = usePlanImport()
   const { setCurrentSongId, setClickModalOpen, setSmartChordsOpen } =
     useWorkspaceStore()
   const { updateConfig, setNumerator } = useClickStore()
@@ -115,7 +113,8 @@ export function PlanningCenterDashboard({
   const [isChordUploadOpen, setIsChordUploadOpen] = useState(false)
   const [uploadTargetItem, setUploadTargetItem] = useState<PcoItem | null>(null)
 
-  const [access, setAccess] = useState<'checking' | 'open' | 'disabled'>('checking')
+  const [access, setAccess] = useState<'checking' | 'open' | 'disabled' | 'failed'>('checking')
+  const [attempt, setAttempt] = useState(0)
   const isConnected =
     access !== 'disabled' && (serverConnected || !!(appId && appSecret)) && !showCustomForm
   const currentPlan = useMemo(
@@ -155,10 +154,11 @@ export function PlanningCenterDashboard({
           setServerStatus(false, null)
           if (status.error) setError(status.error)
         }
-      } catch (err: any) {
+      } catch (err) {
         if (cancelled) return
-        setAccess('open')
-        setError(err?.message || 'Nu s-a putut verifica conexiunea PCO.')
+        // Without an answer there is no telling whether keys would be of any use here
+        setAccess('failed')
+        setError(messageOf(err))
       }
     }
 
@@ -167,7 +167,7 @@ export function PlanningCenterDashboard({
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, appId, appSecret])
+  }, [open, appId, appSecret, attempt])
 
   // Load details whenever the selected plan changes
   useEffect(() => {
@@ -204,7 +204,7 @@ export function PlanningCenterDashboard({
 
   const handleOpenItemInSmartChords = async (item: PcoItem) => {
     let extractedLyrics = item.chordChart || item.lyrics || ''
-    let resolvedKey = item.songKey
+    let chartKey = item.chartKey
     let resolvedBpm = item.bpm
     let resolvedMeter = item.meter
 
@@ -212,7 +212,7 @@ export function PlanningCenterDashboard({
       try {
         const res = await fetchPcoSongLyrics(item.songId)
         extractedLyrics = res.best?.chordChart || res.best?.lyrics || ''
-        if (res.best?.chordChartKey) resolvedKey = res.best.chordChartKey
+        if (res.best?.chordChartKey) chartKey = res.best.chordChartKey
         if (res.best?.bpm) resolvedBpm = res.best.bpm
         if (res.best?.meter) resolvedMeter = res.best.meter
       } catch {
@@ -223,7 +223,7 @@ export function PlanningCenterDashboard({
     const song = songOfPlanItem({
       ...item,
       chordChart: extractedLyrics,
-      songKey: resolvedKey,
+      chartKey,
       bpm: resolvedBpm,
       meter: resolvedMeter,
     })
@@ -248,7 +248,7 @@ export function PlanningCenterDashboard({
         arrangementName: best?.name,
         chordChart: best?.chordChart,
         lyrics: best?.lyrics,
-        songKey: best?.chordChartKey,
+        chartKey: best?.chordChartKey,
         bpm: best?.bpm,
         meter: best?.meter,
       })
@@ -315,19 +315,13 @@ export function PlanningCenterDashboard({
     setShowCustomForm(true)
   }
 
-  // 1-Click Import PCO Sunday Plan → a program of its own
-  const handleImportToSetlistMaster = () => {
-    if (!currentPlan) return
+  const close = () => {
+    planImport.stop()
+    onOpenChange(false)
+  }
 
-    const title = `${currentPlan.dates} — ${currentPlan.title}`.slice(0, 64)
-    const programId = createProgramFromPlan(currentPlan, songItems, title)
-    useBoardSetlistStore.getState().setVisible(programId, true)
-
-    router.push(programHref(programId, 'tabla'))
-    setImportedBanner(`Importat „${title}” (${songItems.length} piese) în SetlistMaster!`)
-    setTimeout(() => {
-      onOpenChange(false)
-    }, 950)
+  const handleImport = async () => {
+    if (currentPlan && (await planImport.open(planInfo(currentPlan)))) close()
   }
 
   // Handoff song BPM + Meter straight into Click Generator
@@ -416,7 +410,7 @@ export function PlanningCenterDashboard({
   const totalMins = Math.round(totalSeconds / 60)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
       <DialogContent
         showCloseButton={false}
         className="max-w-[95vw] w-[1240px] h-[92vh] p-0 bg-[#161513] text-[#F1EFEA] border border-[#32302B] rounded-2xl overflow-hidden flex flex-col shadow-2xl"
@@ -482,7 +476,7 @@ export function PlanningCenterDashboard({
             )}
             <button
               type="button"
-              onClick={() => onOpenChange(false)}
+              onClick={close}
               className="w-11 h-11 flex items-center justify-center rounded-xl bg-[#282622] hover:bg-[#36332D] text-[#B8B4AA] hover:text-white transition-colors"
               title="Închide"
             >
@@ -492,11 +486,22 @@ export function PlanningCenterDashboard({
         </div>
 
         {/* ==================== AUTH FORM (if not connected or switching account) ==================== */}
-        {!isConnected && access !== 'open' && !showCustomForm ? (
-          <div role="status" className="flex flex-1 items-center justify-center bg-[#181714] p-6">
+        {!isConnected && access !== 'open' ? (
+          <div role="status" className="flex flex-1 flex-col items-center justify-center bg-[#181714] p-6">
             <p className="max-w-[44ch] text-center text-[16px] leading-relaxed text-[#F1EFEA]">
-              {t[access]}
+              {access === 'failed' ? error : t[access]}
             </p>
+            {access === 'failed' && (
+              <Button
+                onClick={() => {
+                  setAccess('checking')
+                  setAttempt((n) => n + 1)
+                }}
+                className="mt-5 h-11 rounded-xl bg-[#354659] px-5 text-[14px] font-bold text-white hover:bg-[#40556D]"
+              >
+                {t.retry}
+              </Button>
+            )}
           </div>
         ) : !isConnected ? (
           <div className="flex-1 flex items-center justify-center bg-[#181714] p-4">
@@ -732,20 +737,20 @@ export function PlanningCenterDashboard({
 
                   <Button
                     size="sm"
-                    onClick={handleImportToSetlistMaster}
-                    disabled={!currentPlan || songItems.length === 0}
+                    onClick={() => void handleImport()}
+                    disabled={!currentPlan || !!planImport.opening}
                     className="h-8 px-3.5 rounded-xl bg-[#354659] hover:bg-[#40556D] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5 text-[#D9CCA8]" />
-                    Importă în SetlistMaster ({songItems.length})
+                    {planImport.opening ? t.opening : t.bring}
                   </Button>
                 </div>
               </div>
 
               {/* Status / Feedback Banners */}
-              {error && (
-                <div className="mx-4 mt-3 p-3 rounded-xl bg-red-950/50 border border-red-900/70 text-red-200 text-xs">
-                  {error}
+              {(planImport.error || error) && (
+                <div role="alert" className="mx-4 mt-3 p-3 rounded-xl bg-red-950/50 border border-red-900/70 text-red-200 text-xs">
+                  {planImport.error || error}
                 </div>
               )}
 
