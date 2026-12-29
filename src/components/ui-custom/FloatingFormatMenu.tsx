@@ -80,7 +80,8 @@ export function FloatingFormatMenu({ onRequestEdit }: FloatingFormatMenuProps) {
   }
 
   return (
-    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-40 pointer-events-auto max-w-[calc(100%-24px)]">
+    // Below the transport bar, so its tempo and Stop stay in reach
+    <div className="absolute top-16 left-1/2 -translate-x-1/2 z-40 pointer-events-auto max-w-[calc(100%-24px)]">
       <div
         className={cn(
           'flex items-center gap-1.5 px-3 py-1.5 rounded-2xl border backdrop-blur-2xl shadow-pill animate-dock-pop overflow-x-auto',

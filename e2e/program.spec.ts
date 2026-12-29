@@ -175,3 +175,135 @@ test('an open window does not survive to another program', async ({ page }, info
   await expect(page.getByRole('button', { name: 'Oceans', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+/** b1 with its list lower down, so that a placed song stays in the open on a phone too. */
+const withRoomOnBoard = () => {
+  const user = structuredClone(OLD_USER)
+  user['setlist-board-order-v1'].state.byBoard.b1.position = { x: 24, y: 330 }
+  return user
+}
+
+const row = (page: Page, title: string) => page.getByRole('button', { name: title, exact: true })
+
+const clickText = async (page: Page, text: string) => {
+  await expect.poll(() => textOnBoard(page, text)).not.toBeNull()
+  const spot = (await textOnBoard(page, text))!
+  await page.mouse.click(spot.x, spot.y)
+}
+
+test('clicking a song that is still selected makes it the current one again', async ({ page }) => {
+  await openAs(page, withRoomOnBoard(), '/program?id=b1')
+  await page.getByRole('button', { name: 'Plasează pe tablă Cât de Mare Ești' }).click()
+  await clickText(page, 'Stele multe')
+  await row(page, 'Oceans').click()
+  await expect(row(page, 'Oceans')).toHaveAttribute('aria-current', 'true')
+  await clickText(page, 'Stele multe')
+  await expect(row(page, 'Cât de Mare Ești')).toHaveAttribute('aria-current', 'true')
+  await openPanel(page)
+  await keyControl(page).selectOption('B')
+  await expect.poll(() => songKeys(page)).toEqual({ s1: 'D', s2: 'F', s3: 'B' })
+})
+
+test('a layer that is still selected in the list makes its song current again', async ({ page }) => {
+  await openAs(page, withRoomOnBoard(), '/program?id=b1')
+  await page.getByRole('button', { name: 'Plasează pe tablă Cât de Mare Ești' }).click()
+  const pickLayer = async () => {
+    await openPanel(page)
+    await page.getByRole('button', { name: /^Straturi/ }).click()
+    await page.getByRole('button', { name: /^Stele multe/ }).click()
+    await page.getByRole('button', { name: 'Restrânge panoul din dreapta' }).click()
+  }
+  await pickLayer()
+  await row(page, 'Oceans').click()
+  await expect(row(page, 'Oceans')).toHaveAttribute('aria-current', 'true')
+  await pickLayer()
+  await expect(row(page, 'Cât de Mare Ești')).toHaveAttribute('aria-current', 'true')
+})
+
+/** Notes when each click sound is due, to tell what is really playing. */
+const listen = (page: Page) =>
+  page.addInitScript(() => {
+    const due: number[] = []
+    ;(window as unknown as { clickTimes: number[] }).clickTimes = due
+    for (const proto of [AudioScheduledSourceNode.prototype, AudioBufferSourceNode.prototype]) {
+      const start = proto.start
+      proto.start = function (this: AudioScheduledSourceNode, when = 0, ...rest: []) {
+        if (!due.length || when - due[due.length - 1] > 0.1) due.push(when)
+        return start.call(this, when, ...rest)
+      }
+    }
+  })
+
+/** The tempo of the last two beats. A busy page can delay one, so poll and compare loosely. */
+const playedBpm = (page: Page) =>
+  page.evaluate(() => {
+    const due = (window as unknown as { clickTimes: number[] }).clickTimes
+    return due.length < 2 ? 0 : Math.round(60 / (due[due.length - 1] - due[due.length - 2]))
+  })
+
+test('a running click keeps its tempo when a layer is selected, not when a row is chosen', async ({
+  page,
+}) => {
+  await listen(page)
+  const user = withRoomOnBoard()
+  // Far apart, with another meter and without a tempo of its own in the row
+  user[LIBRARY].state.songs[2].tempo = 140
+  user[LIBRARY].state.songs[2].time_signature = '3/4'
+  Object.assign(user['setlist-board-order-v1'].state.byBoard.b1.items[1], { bpm: null, meter: '' })
+  await openAs(page, user, '/program?id=b1')
+  const tempo = page.getByLabel('Tempo BPM')
+  const meter = page.getByLabel('Măsură (Time Signature)')
+  await page.getByRole('button', { name: 'Plasează pe tablă Cât de Mare Ești' }).click()
+  await row(page, 'Oceans').click()
+  await expect(tempo).toHaveValue('66')
+  await page.getByTitle('Pornește metronomul direct').click()
+  await expect.poll(() => playedBpm(page)).toBeCloseTo(66, -1)
+
+  await clickText(page, 'Stele multe')
+  await expect(row(page, 'Cât de Mare Ești')).toHaveAttribute('aria-current', 'true')
+  await page.waitForTimeout(2500)
+  await expect.poll(() => playedBpm(page)).toBeCloseTo(66, -1)
+  await expect(tempo).toHaveValue('66')
+  await expect(meter).toHaveValue('4/4')
+
+  await row(page, 'Cât de Mare Ești').click()
+  await expect(tempo).toHaveValue('140')
+  await expect(meter).toHaveValue('3/4')
+  await expect.poll(() => playedBpm(page)).toBeCloseTo(140, -1)
+
+  await row(page, 'Oceans').click()
+  await clickText(page, 'Stele multe')
+  await expect(tempo).toHaveValue('66')
+  await page.getByTitle('Oprește metronomul').click()
+  // Stopped, the bar follows the selection
+  await expect(tempo).toHaveValue('140')
+})
+
+test('stopping the click keeps a tempo set by hand', async ({ page }) => {
+  await openAs(page, withRoomOnBoard(), '/program?id=b1')
+  const tempo = page.getByLabel('Tempo BPM')
+  await expect(tempo).toHaveValue('66')
+  await page.getByTitle('+1 BPM').click()
+  await page.getByTitle('Pornește metronomul direct').click()
+  await page.getByTitle('+1 BPM').click()
+  await page.getByTitle('Oprește metronomul').click()
+  await page.waitForTimeout(300)
+  await expect(tempo).toHaveValue('68')
+})
+
+test('moving to a song in Live changes a running click', async ({ page }) => {
+  await listen(page)
+  const user = structuredClone(OLD_USER)
+  user[LIBRARY].state.songs[1].tempo = 140
+  await openAs(page, user, '/program?id=sl1&view=tabla')
+  await page.getByTitle('Pornește metronomul direct').click()
+  await expect.poll(() => playedBpm(page)).toBeCloseTo(66, -1)
+  await page.getByRole('link', { name: 'Live' }).click()
+  await expect(page.getByRole('button', { name: 'Ieși din Live' })).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => playedBpm(page)).toBeCloseTo(140, -1)
+  await page.keyboard.press('Escape')
+  await expect(page.getByTitle('Oprește metronomul')).toBeVisible()
+  await expect(page.getByLabel('Tempo BPM')).toHaveValue('140')
+  await expect.poll(() => playedBpm(page)).toBeCloseTo(140, -1)
+})

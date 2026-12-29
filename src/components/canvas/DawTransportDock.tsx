@@ -9,6 +9,8 @@ import { clickLiveScheduler, VisualBeatState } from '@/lib/click/liveScheduler'
 import { auditionChordText, soundEngine } from '@/lib/audio/soundEngine'
 import { transposeKeyName } from '@/lib/chordEngine'
 import { useBoardProgram } from '@/hooks/use-board-program'
+import type { ClickConfig } from '@/lib/click/beatPlan'
+import { applySongClick, isClickRunning } from '@/lib/click/songClick'
 import { cn } from '@/lib/utils'
 import {
   GripVertical,
@@ -44,7 +46,7 @@ export function DawTransportDock({
   const boardSetlist = useBoardSetlistStore((s) => s.byBoard[boardId] || DEFAULT_BOARD_SETLIST)
   const toggleSetlistVisible = useBoardSetlistStore((s) => s.toggleVisible)
 
-  const [isPlaying, setIsPlaying] = useState(() => clickLiveScheduler.getStatus().isPlaying)
+  const [isPlaying, setIsPlaying] = useState(isClickRunning)
   const [activeBeat, setActiveBeat] = useState<number>(-1)
   const [pitchMode, setPitchMode] = useState<PitchMode>('major')
   const [isAuditioning, setIsAuditioning] = useState(false)
@@ -77,17 +79,25 @@ export function DawTransportDock({
   const songTempo = currentRow?.bpm || song?.tempo
   const songMeter = currentRow?.meter || song?.time_signature
   useEffect(() => {
-    const [num, den] = (songMeter || '').split('/').map(Number)
-    if (num && den) {
-      setNumerator(num)
-      updateConfig({ denominator: den as 2 | 4 | 8 | 16 })
+    if (!songKey) return
+    setBoardMusicSettings({ boardKey: songKey })
+    setPitchMode(/m$/.test(songKey) ? 'minor' : 'major')
+  }, [song?.id, songKey, setBoardMusicSettings])
+
+  // Someone may be playing to a running click, so selecting a layer must not change it. Rows and
+  // Live set it themselves. The bar catches up at the stop, unless the click was changed by hand.
+  const heldConfig = useRef<ClickConfig | null>(null)
+  useEffect(() => {
+    if (isClickRunning()) heldConfig.current = useClickStore.getState().config
+    else applySongClick({ bpm: songTempo, meter: songMeter })
+  }, [song?.id, songTempo, songMeter])
+  useEffect(() => {
+    if (isPlaying || !heldConfig.current) return
+    if (heldConfig.current === useClickStore.getState().config) {
+      applySongClick({ bpm: songTempo, meter: songMeter })
     }
-    if (songTempo) updateConfig({ bpm: songTempo })
-    if (songKey) {
-      setBoardMusicSettings({ boardKey: songKey })
-      setPitchMode(/m$/.test(songKey) ? 'minor' : 'major')
-    }
-  }, [song?.id, songTempo, songMeter, songKey, setNumerator, updateConfig, setBoardMusicSettings])
+    heldConfig.current = null
+  }, [isPlaying, songTempo, songMeter])
 
   // Subscribe to live metronome beat & state
   useEffect(() => {

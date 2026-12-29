@@ -22,6 +22,7 @@ import { fetchPcoPlans, fetchPlanDetails, fetchPcoSongLyrics } from '@/lib/pcoAp
 import { buildBoardSongDropLayers } from '@/lib/smartChords'
 import { auditionChordText } from '@/lib/audio/soundEngine'
 import { clickLiveScheduler } from '@/lib/click/liveScheduler'
+import { applySongClick } from '@/lib/click/songClick'
 import { cn } from '@/lib/utils'
 import {
   ArrowDown,
@@ -75,7 +76,6 @@ export function CanvasSetlistWidget({
   } = useBoardSetlistStore()
 
   const { currentRow } = useBoardProgram()
-  const { updateConfig, setNumerator } = useClickStore()
   const {
     setBoardMusicSettings,
     setDraggingSong,
@@ -151,29 +151,15 @@ export function CanvasSetlistWidget({
   const syncItemToDaw = (item: BoardSetlistItem) => {
     setActiveItem(boardId, item.id)
     // Without a library song, the key and transpose tools act on the board
-    setCurrentSongId(resolveLibraryMatch(item)?.id ?? null)
+    const match = resolveLibraryMatch(item)
+    setCurrentSongId(match?.id ?? null)
     if (item.songKey) {
       setBoardMusicSettings({ boardKey: item.songKey })
     }
-    if (item.bpm && item.bpm >= 20 && item.bpm <= 300) {
-      updateConfig({ bpm: item.bpm })
-    }
-    if (item.meter) {
-      const m = item.meter.match(/^(\d+)\s*\/\s*(\d+)$/)
-      if (m) {
-        const num = Math.max(1, Math.min(16, parseInt(m[1], 10)))
-        const den = parseInt(m[2], 10)
-        setNumerator(num)
-        if (den === 2 || den === 4 || den === 8 || den === 16) {
-          updateConfig({ denominator: den })
-        }
-      }
-    }
-    // Live-update running metronome immediately if active
-    if (clickLiveScheduler.getStatus().isPlaying) {
-      const latest = useClickStore.getState().config
-      clickLiveScheduler.updateConfig({ ...latest, lengthMode: 'infinite', countInBars: 0 })
-    }
+    applySongClick({
+      bpm: item.bpm || match?.tempo,
+      meter: item.meter || match?.time_signature,
+    })
   }
 
   const handleAuditionKey = async (e: React.MouseEvent, item: BoardSetlistItem) => {
@@ -379,7 +365,7 @@ export function CanvasSetlistWidget({
       const first = songsOnly[0]
       setCurrentSongId(resolveLibraryMatch(first)?.id ?? null)
       if (first.songKey) setBoardMusicSettings({ boardKey: first.songKey })
-      if (first.bpm) updateConfig({ bpm: first.bpm })
+      applySongClick(first)
       setShowPcoPicker(false)
     } catch (err: any) {
       setPcoErr(err?.message || 'Eroare la importul din PCO.')
@@ -979,7 +965,7 @@ export function CanvasSetlistWidget({
                               if (first?.original_key) {
                                 setBoardMusicSettings({ boardKey: first.original_key })
                               }
-                              if (first?.tempo) updateConfig({ bpm: first.tempo })
+                              applySongClick({ bpm: first.tempo, meter: first.time_signature })
                               setShowLibrarySetlists(false)
                             }}
                             className={cn(

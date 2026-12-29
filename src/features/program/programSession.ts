@@ -56,12 +56,14 @@ export function closeProgram() {
 /** Selecting a piece of a song on the board makes that song the current one. */
 export function followSelection() {
   return useCanvasStore.subscribe((state, before) => {
-    if (state.selectedLayerIds === before.selectedLayerIds) return
+    // Deleting or duplicating layers changes the selection too, but chooses nothing
+    if (state.selectedLayerIds === before.selectedLayerIds || state.layers !== before.layers) return
     const added = state.selectedLayerIds.filter((id) => !before.selectedLayerIds.includes(id))
-    if (added.length === 0) return
+    // Pressing a selected song again counts: a row may have made another song current since
+    const chosen = added.length > 0 ? added : state.selectedLayerIds
 
     const boardId = selectActiveBoardId(useWorkspaceStore.getState())
-    const picked = songsOnBoard(boardId).filter((s) => added.some((id) => s.layerIds.has(id)))
+    const picked = songsOnBoard(boardId).filter((s) => chosen.some((id) => s.layerIds.has(id)))
     // Selecting everything says nothing about which song is meant
     if (picked.length !== 1) return
 

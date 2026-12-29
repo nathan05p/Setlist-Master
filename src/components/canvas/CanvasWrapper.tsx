@@ -18,6 +18,7 @@ import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
 import { LiveStage } from './LiveStage'
 import { useBoardProgram } from '@/hooks/use-board-program'
+import { applySongClick } from '@/lib/click/songClick'
 import type { LiveSong } from '@/lib/boardSongs'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
 import { moveStageTo } from '@/lib/stageMotion'
@@ -103,6 +104,7 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
   const handleLiveSongChange = useCallback(
     (song: LiveSong) => {
       if (song.songId) setCurrentSongId(song.songId)
+      applySongClick(song)
     },
     [setCurrentSongId]
   )
