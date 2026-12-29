@@ -4,29 +4,24 @@ Handoff for whoever continues the plan `2026-12-29-etapa-1-baza.md` (spec: `../s
 
 ## Where it stands
 
+All parts are built and merged on `fix/critical-ux-overhaul` (`bce6709`), local only. The owner asked for no more tests or reviews, so **the merged code has never been run**.
+
 | Task | State | Commits |
 |---|---|---|
-| 1–9 | done, each reviewed by a separate agent | up to `bb36abb` |
-| 10 Fir | done, reviewed, 9 findings fixed and confirmed | `39aaa6d`, `f94179c` |
-| 11 Live from Fir | built, **not finished**: see below | `010e0ad` (wip) |
-| 13 copy and restore | done, **not reviewed yet** | `70dcf2c` |
-| 14 security, samples | done, **not reviewed yet** | `4b13be9` |
-| 12 Planning Center import | not started | |
-| 15 final verification | not started; step 4 (real data, tablet) needs the owner | |
+| 1-10 | done and reviewed | up to `f94179c` |
+| 11 Live from Fir | reviewed once, findings fixed; fixes not reviewed, only partly tested | `00aa711`, `15a3fda` |
+| 12 Planning Center import | reviewed once, serious findings fixed; **the fixes have never been run** | `6e375cd`, `eb1d868` |
+| 13 copy and restore, 14 security | done and reviewed | `70dcf2c`, `61d0f78`, `4b13be9`, `4149e38` |
+| 15 final verification, whole-branch review | skipped | |
 
-Tasks 13 and 14 were made on `39aaa6d` in parallel and merged after 11's wip commit. The full browser suite has not run on the merged code.
+### First thing to do when testing is wanted again
+Unit, tsc, lint, build, then all browser tests in both sizes and the speed test alone. The import fixes need tests: chart without a key into a song with another key; a plan item changed to another song or arrangement; Planning Center unreachable; the question about an old song's key, and undoing its answer; `/api/pco` mapping.
 
-### Task 11: what is left
-1. Run `e2e/live.spec.ts`, `weight`, `keys`, `old-user`, `navigation`, `program` on a finished build. In the last recorded run of `live.spec.ts` (dev server, busy computer, before later edits) 18 passed and 5 failed: next song under 100 ms on a slow device; leaving by the address starts again at the first song; the click is seen and heard only if asked; no click without a tempo; another window moves, removes, empties and deletes while Live is open. Find out whether they still fail and why; do not loosen the tests to pass.
-2. Screenshots at 1280x800, 1024x768, 390x844, 844x390, dark and light: song with both notes, long lyrics at "Foaie completă", moment, song without chart, text size 2, last step. Look at them and fix.
-3. Then the independent review.
-
-Decisions given for Live: which Live opens is decided once, when it opens (`lastView === 'tabla'` keeps the board's `LiveStage`); the place is kept in sessionStorage by row id and cleared on leaving; one press, held pedal, swipe or tap is one step; Space or Enter on a focused button must not change the step; neighbour steps are rendered hidden and unreachable; − / + changes the row, not the song; notes always above the chords; no board, Konva or sound engine loaded.
-
-### Task 12: notes
-- `createProgramFromPlan` keeps songs only today; moments must come in. An existing local chart is never replaced. `PlanPicker` replaces `handleImportToSetlistMaster`; importing must open Fir, not Tablă.
-- `src/features/planning-center/texts.ts` exists (Task 14) with the "disabled" text; the server sends `source: 'disabled'` outside `NODE_ENV=development`.
-- `keyHintFrom: 'plan'` exists on rows (Task 10) so copies of a plan keep the right wording.
+### Known gaps
+- Import: library and program are not saved as one when storage is full; failed service types and plan limits (8 types, 6 ahead, 2 past, 100 items) are not said; Escape while the program opens; long messages on a phone; empty charts asked for again; small list and refresh buttons in the Planning Center window.
+- Correcting an old song's original key also moves chords typed by hand on the board for that song.
+- Undoing "Adaugă" takes the rows out, but the songs it added stay in Piese.
+- Live: focus on - / + beside the key is lost at a step; opening Live from Acasă offline waits for stage 2; Forward after closing the settings costs one extra Back.
 
 ## How the work is done
 - One implementer per task, tests first, then a separate agent reviews the diff against the task, the spec and named risks; findings are fixed and re-checked (at most 5 rounds). At the end one review of the whole branch, one round of fixes, including the list of small points below.
