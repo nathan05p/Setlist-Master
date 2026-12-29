@@ -26,6 +26,18 @@ interface SafeStorageOptions {
 
 const listeners = new Set<StorageListener>()
 const failing = new Map<string, StorageFailure>()
+/** What did not fit, so that a copy can still have it */
+const unsaved = new Map<string, unknown>()
+let isPaused = false
+
+/** Keeps every store from writing to this browser while its data is being replaced */
+export const pauseSaving = (paused: boolean): void => {
+  isPaused = paused
+}
+
+/** The value this window has for the key but could not save; null when all of it is saved */
+export const unsavedText = (name: string): string | null =>
+  unsaved.has(name) ? JSON.stringify(unsaved.get(name)) : null
 
 function report(name: string, failure?: StorageFailure) {
   if (failure) failing.set(name, failure)
@@ -71,6 +83,7 @@ export function createSafeStorage<S>({
     getItem: (name) => {
       lastKnown = undefined
       canWrite = !readFirst
+      unsaved.delete(name)
       try {
         const raw = area().getItem(name)
         const value: unknown = raw === null ? null : JSON.parse(raw)
@@ -83,6 +96,7 @@ export function createSafeStorage<S>({
       }
     },
     setItem: (name, value) => {
+      if (isPaused && area() === localStorage) return
       if (!canWrite) {
         report(name, 'refused')
         return
@@ -91,9 +105,11 @@ export function createSafeStorage<S>({
       try {
         area().setItem(name, JSON.stringify(value))
         lastKnown = value.state
+        unsaved.delete(name)
         report(name)
       } catch (error) {
         console.error(`Nu s-a putut salva „${name}” pe acest dispozitiv`, error)
+        unsaved.set(name, value)
         report(name, 'full')
       }
     },

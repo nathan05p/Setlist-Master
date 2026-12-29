@@ -20,6 +20,7 @@ import {
   FileText,
   BookPlus,
 } from 'lucide-react'
+import { AI_HISTORY, AI_PICTURE_HISTORY } from '@/lib/ai/limits'
 import { cn } from '@/lib/utils'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { addSongFromAi, newSongRow } from '@/data/songRows'
@@ -211,10 +212,10 @@ export function AiStudioPanel({ isOpen, onClose }: { isOpen: boolean; onClose: (
         body: JSON.stringify({
           mode,
           modelKey,
-          messages: nextMessages.map((m) => ({
+          messages: nextMessages.slice(-AI_HISTORY).map((m, i, sent) => ({
             role: m.role,
             content: m.content,
-            images: m.images?.map((img) => ({ dataUrl: img.dataUrl, name: img.name })),
+            images: (i >= sent.length - AI_PICTURE_HISTORY ? m.images : undefined)?.map((img) => ({ dataUrl: img.dataUrl, name: img.name })),
           })),
           context: {
             songTitle: activeSong?.title,

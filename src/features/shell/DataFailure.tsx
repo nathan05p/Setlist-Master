@@ -18,7 +18,7 @@ export function DataFailure({ message }: { message: string }) {
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <button
           type="button"
-          onClick={() => downloadRawCopy(t.copyName)}
+          onClick={downloadRawCopy}
           className={`${BUTTON} bg-[#1F1F1D] text-[#FAF9F6] hover:bg-[#354659]`}
         >
           {t.download}

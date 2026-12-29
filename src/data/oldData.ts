@@ -22,9 +22,12 @@ const SONGS = 'biblioteca de piese'
 const ORDER = 'ordinea pieselor'
 const BOARDS = 'tablele'
 
+/** Where saved values are read from: this browser, or a copy that is only being looked at */
+type Source = Pick<Storage, 'getItem'>
+
 /** The value a store saved under this key; null only when there is none */
-export function readSaved(key: string, what: string): SavedValue | null {
-  const saved = localStorage.getItem(key)
+export function readSaved(key: string, what: string, from: Source = localStorage): SavedValue | null {
+  const saved = from.getItem(key)
   if (saved === null) return null
   let value: unknown
   try {
@@ -43,8 +46,8 @@ export function listIn(holder: Raw, field: string, what: string): unknown[] {
   return value
 }
 
-function readLibrary(): OldLibrary | null {
-  const saved = readSaved(OLD_LIBRARY_KEY, SONGS)
+function readLibrary(from?: Source): OldLibrary | null {
+  const saved = readSaved(OLD_LIBRARY_KEY, SONGS, from)
   if (!saved) return null
   const lists = {
     songs: listIn(saved.state, 'songs', SONGS),
@@ -56,15 +59,15 @@ function readLibrary(): OldLibrary | null {
 }
 
 /** The widget of each board, with its songs still in it */
-function readWidgets(): [boardId: string, widget: Raw][] {
-  const byBoard = readSaved(OLD_ORDER_KEY, ORDER)?.state.byBoard ?? {}
+function readWidgets(from?: Source): [boardId: string, widget: Raw][] {
+  const byBoard = readSaved(OLD_ORDER_KEY, ORDER, from)?.state.byBoard ?? {}
   if (!isRaw(byBoard)) throw new UnreadableDataError(ORDER)
   return Object.entries(byBoard).filter((entry): entry is [string, Raw] => isRaw(entry[1]))
 }
 
 /** The saved boards; null only when there are none. Also used after the migration, as the key stays. */
-export function readCanvas(): { saved: SavedValue; layers: Raw[] } | null {
-  const saved = readSaved(CANVAS_KEY, BOARDS)
+export function readCanvas(from?: Source): { saved: SavedValue; layers: Raw[] } | null {
+  const saved = readSaved(CANVAS_KEY, BOARDS, from)
   if (!saved) return null
   if (!isSavedCanvas(saved)) throw new UnreadableDataError(BOARDS)
   return { saved, layers: saved.state.layers as Raw[] }
@@ -96,9 +99,9 @@ function drawnBoards(layers: Raw[], library: OldLibrary | null): Map<string, Dra
 }
 
 /** Only decides which program counts as opened last, so damage here is not worth stopping for */
-function readOpenProgramId(): string | null {
+function readOpenProgramId(from?: Source): string | null {
   try {
-    const state = readSaved(WORKSPACE_STORAGE_KEY, '')?.state ?? {}
+    const state = readSaved(WORKSPACE_STORAGE_KEY, '', from)?.state ?? {}
     const id = state.currentBoardId || state.currentSetlistId || state.currentSongId
     return typeof id === 'string' ? id : null
   } catch {
@@ -107,11 +110,11 @@ function readOpenProgramId(): string | null {
 }
 
 /** Everything the app saved before programs existed. Throws rather than leave out damaged content. */
-export function readOldData(): OldData {
-  const library = readLibrary()
-  const canvas = readCanvas()
+export function readOldData(from?: Source): OldData {
+  const library = readLibrary(from)
+  const canvas = readCanvas(from)
   const layers = canvas?.layers ?? []
-  const order = readWidgets().map(([id, widget]) => [
+  const order = readWidgets(from).map(([id, widget]) => [
     id,
     { ...widget, items: listIn(widget, 'items', ORDER) },
   ])
@@ -124,7 +127,7 @@ export function readOldData(): OldData {
     order: Object.fromEntries(order),
     drawn: Object.fromEntries(drawn),
     boardTranspose: (canvas?.saved.state.boardTranspose ?? 0) as number,
-    openProgramId: readOpenProgramId(),
+    openProgramId: readOpenProgramId(from),
   }
 }
 

@@ -1,4 +1,5 @@
 import type { MoreSection } from '@/features/shell/routes'
+import { counted } from '@/lib/romanian'
 
 export const moreTexts = {
   title: 'Mai multe',
@@ -8,7 +9,7 @@ export const moreTexts = {
     documente: { label: 'Documente', hint: 'Notițe pentru repetiții și echipă' },
     click: { label: 'Generator click', hint: 'Metronom și export WAV sau MP4' },
     opendaw: { label: 'OpenDAW', hint: 'Mixer cu mai multe piste, în browser' },
-    setari: { label: 'Setări', hint: 'Contul de pe acest dispozitiv' },
+    setari: { label: 'Setări', hint: 'Contul, notația acordurilor și copia datelor' },
   } satisfies Record<MoreSection, { label: string; hint: string }>,
 }
 
@@ -17,6 +18,42 @@ export const accountTexts = {
   switchAccount: 'Schimbă contul',
   editProfile: 'Editează profilul',
   signOut: 'Deconectare',
+}
+
+const programs = (n: number) => counted(n, 'program', 'programe')
+const thePrograms = (n: number) => (n === 1 ? 'programul' : `cele ${programs(n)}`)
+
+export const settingsTexts = {
+  title: 'Setări',
+
+  notation: 'Notația acordurilor',
+  notationHint: 'Cum se scriu acordurile în Fir și în fișa piesei. Tabla și Live au alegerea lor.',
+  formats: { letters: 'Litere', nashville: 'Nashville', solfege: 'Solfegiu' },
+  example: (chords: string) => `Exemplu în D: ${chords}`,
+
+  copy: 'Copia datelor',
+  onDevice: (programCount: number, songCount: number) =>
+    `Pe acest dispozitiv: ${programs(programCount)} și ${counted(songCount, 'piesă', 'piese')}.`,
+  inside: 'Copia este un fișier cu programele, piesele, tablele, documentele, partiturile și setările tale.',
+  outside:
+    'Înregistrările audio nu intră în copie: pe tablă rămâne doar locul lor. Nu intră nici contul, profilul și cheile Planning Center.',
+  download: 'Descarcă o copie',
+  restore: 'Restaurează dintr-un fișier',
+  file: 'Fișierul copiei',
+  refused: (reason: string) => `${reason} Pe acest dispozitiv nu s-a schimbat nimic.`,
+  tooLarge: 'Fișierul este prea mare ca să fie o copie SetlistMaster.',
+  cannotOpen: 'Fișierul nu a putut fi deschis.',
+
+  replaceTitle: (here: number, inFile: number) => {
+    if (!inFile) return 'Înlocuiești datele de pe acest dispozitiv cu o copie fără programe?'
+    if (!here) return `Aduci ${thePrograms(inFile)} din fișier?`
+    return `Înlocuiești ${thePrograms(here)} de pe acest dispozitiv cu ${inFile === 1 ? 'cel' : `cele ${inFile}`} din fișier?`
+  },
+  replaceText:
+    'Se înlocuiesc și piesele, tablele, documentele, partiturile și setările. Nu se poate anula, așa că descarcă întâi o copie a datelor de acum. Înregistrările audio de aici rămân.',
+  cancel: 'Renunță',
+  replace: 'Înlocuiește',
+  restored: 'Datele din copie sunt acum pe acest dispozitiv.',
 }
 
 export const documentsTexts = {

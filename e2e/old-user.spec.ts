@@ -100,9 +100,9 @@ test('after a failed migration the data can be downloaded, without account or ke
     '/acasa'
   )
   const waiting = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Descarcă datele' }).click()
+  await page.getByRole('button', { name: 'Descarcă o copie' }).click()
   const text = await readFile(await (await waiting).path(), 'utf8')
-  const saved = JSON.parse(text)
+  const saved = JSON.parse(text).data
   expect(saved['setlist-library-storage-v2']).toBe('{rupt')
   expect(JSON.parse(saved['setlist-canvas-v3'])).toEqual(OLD_USER_FULL['setlist-canvas-v3'])
   expect(Object.keys(saved)).not.toContain('setlist-auth-store-v1')

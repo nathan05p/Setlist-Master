@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import { AMAZING_GRACE } from '@/data/amazingGrace'
 import { createSafeStorage } from '@/lib/safeStorage'
+import { HUB_KEY } from '@/lib/storageKeys'
 
 const makeId = (prefix: string) =>
   `${prefix}-${Math.random().toString(36).slice(2, 9)}-${Date.now().toString(36)}`
@@ -154,23 +156,12 @@ const INITIAL_AUDIO: HubAudioAsset[] = [
 const INITIAL_SCORES: HubScore[] = [
   {
     id: 'scr-1',
-    title: 'Oceans (Where Feet May Fail)',
-    songKey: 'D',
-    bpm: 66,
-    meter: '4/4',
+    title: AMAZING_GRACE.title,
+    songKey: AMAZING_GRACE.original_key,
+    bpm: AMAZING_GRACE.tempo,
+    meter: AMAZING_GRACE.time_signature,
     updatedAt: new Date(Date.now() - 86400000).toISOString(),
-    chordPro:
-      '{title: Oceans}\n{key: D}\n{tempo: 66}\n\n[Verse 1]\n[Bm]You call me out [A/C#]upon the [D]waters\nThe great un[A]known, where feet may [G]fail\n\n[Chorus]\n[G]And I will [D]call upon Your [A]name\n[G]Keep my eyes a[D]bove the [A]waves',
-  },
-  {
-    id: 'scr-2',
-    title: 'Cât de Mare Ești',
-    songKey: 'A',
-    bpm: 72,
-    meter: '4/4',
-    updatedAt: new Date(Date.now() - 172800000).toISOString(),
-    chordPro:
-      '{title: Cât de Mare Ești}\n{key: A}\n{tempo: 72}\n\n[Verse 1]\n[A]Splendoare de Împărat, [F#m]în slavă îmbrăcat\n[D]Pământul va cânta, pământul [E]va cânta\n\n[Chorus]\n[A]Cât de mare ești [E/G#]Tu\nVoi cânta cât de [F#m]mare ești Tu\n[D]Toți vor vedea [E]cât de mare ești [A]Dumnezeu',
+    chordPro: `{title: Amazing Grace}\n{key: G}\n{tempo: 72}\n\n${AMAZING_GRACE.chart}`,
   },
 ]
 
@@ -218,9 +209,9 @@ const INITIAL_THREADS: ChatThread[] = [
         text: 'Am actualizat partitura cu acordurile de la bridge.',
         attachment: {
           type: 'score',
-          refId: 'scr-2',
-          title: 'Cât de Mare Ești',
-          subtitle: 'Partitură · Key A · 72 BPM',
+          refId: 'scr-1',
+          title: 'Amazing Grace',
+          subtitle: 'Partitură · Key G · 72 BPM',
         },
         createdAt: new Date(Date.now() - 7200000).toISOString(),
       },
@@ -356,7 +347,7 @@ export const useHubStore = create<HubState>()(
       },
     }),
     {
-      name: 'setlist-hub-store-v1',
+      name: HUB_KEY,
       storage: createSafeStorage(),
     }
   )

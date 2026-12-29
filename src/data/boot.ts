@@ -2,7 +2,7 @@ import { sameChart } from '@/domain/chartMerge'
 import { migrateToPrograms } from '@/domain/migration'
 import type { LibrarySong, Program, ProgramItem } from '@/domain/model'
 import { normalizeTitle } from '@/domain/program'
-import { isRaw, type SavedValue } from '@/lib/safeStorage'
+import { isRaw, pauseSaving, type SavedValue } from '@/lib/safeStorage'
 import { BOARD_WIDGET_KEY, CANVAS_KEY, LIBRARY_KEY, PROGRAMS_KEY } from '@/lib/storageKeys'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
@@ -18,6 +18,7 @@ import {
   tieDrawingsToRows,
   UnreadableDataError,
 } from './oldData'
+import { onRestoreElsewhere } from './restoreSignal'
 import { usePrefsStore } from './usePrefsStore'
 import { DATA_VERSION, isSavedPrograms, newId, useProgramStore } from './useProgramStore'
 
@@ -148,5 +149,13 @@ export function watchOtherWindows(): () => void {
     void STORES.find((s) => s.persist.getOptions().name === key)?.persist.rehydrate()
   }
   window.addEventListener('storage', onStorage)
-  return () => window.removeEventListener('storage', onStorage)
+  const stop = onRestoreElsewhere(() => {
+    pauseSaving(true)
+    // By then the other window has written everything
+    setTimeout(() => window.location.reload(), 300)
+  })
+  return () => {
+    window.removeEventListener('storage', onStorage)
+    stop()
+  }
 }

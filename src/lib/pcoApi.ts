@@ -19,7 +19,7 @@ function getProxyHeaders(): Record<string, string> {
 
 export async function checkPcoStatus(): Promise<{
   configured: boolean
-  source: 'server' | 'custom' | 'none'
+  source: 'server' | 'custom' | 'none' | 'disabled'
   orgName?: string
   error?: string
 }> {

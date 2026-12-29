@@ -1,4 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { planningCenterTexts as t } from '@/features/planning-center/texts'
+
+/**
+ * Whoever knows a published address can call it, so this route works only under `npm run dev`.
+ * Anything not known to be development counts as published.
+ */
+const isDisabled = () => process.env.NODE_ENV !== 'development'
+const refuse = () =>
+  NextResponse.json({ source: 'disabled', error: t.disabled }, { status: 403 })
+
+/** Its message may be shown to the user, so it never holds what Planning Center answered */
+class PcoError extends Error {}
+
+function failure(err: unknown): string {
+  // Not the error itself: a parsing error quotes the answer
+  console.error('[PCO]', err instanceof PcoError ? err.message : 'răspuns neașteptat')
+  return err instanceof PcoError ? err.message : 'Eroare la comunicarea cu Planning Center.'
+}
 
 const PCO_BASE = 'https://api.planningcenteronline.com/services/v2'
 
@@ -40,8 +58,11 @@ async function pcoGet(path: string, headers: HeadersInit) {
   })
 
   if (!res.ok) {
-    const bodyText = await res.text().catch(() => '')
-    throw new Error(`PCO API ${res.status}: ${bodyText.slice(0, 220) || res.statusText}`)
+    throw new PcoError(
+      res.status === 401
+        ? 'Planning Center nu a acceptat datele de conectare.'
+        : `Planning Center a răspuns cu eroarea ${res.status}.`
+    )
   }
 
   return res.json()
@@ -63,6 +84,11 @@ function mapTeamStatus(raw?: string): 'confirmed' | 'unconfirmed' | 'declined' {
 
 export async function GET(req: NextRequest) {
   const action = req.nextUrl.searchParams.get('action') || 'status'
+  if (isDisabled()) {
+    return action === 'status'
+      ? NextResponse.json({ configured: false, source: 'disabled' })
+      : refuse()
+  }
   const creds = getAuthCredentials(req)
 
   if (action === 'status') {
@@ -81,12 +107,12 @@ export async function GET(req: NextRequest) {
         source: creds.source,
         orgName: root?.data?.attributes?.name || 'Planning Center Services',
       })
-    } catch (err: any) {
+    } catch (err) {
       return NextResponse.json(
         {
           configured: false,
           source: creds.source,
-          error: err?.message || 'Autentificarea Planning Center a eșuat.',
+          error: failure(err),
         },
         { status: 401 }
       )
@@ -385,12 +411,8 @@ export async function GET(req: NextRequest) {
     }
 
     return NextResponse.json({ error: `Acțiune necunoscută: ${action}` }, { status: 400 })
-  } catch (err: any) {
-    console.error('[PCO API Route Error]', err)
-    return NextResponse.json(
-      { error: err?.message || 'Eroare la comunicarea cu Planning Center.' },
-      { status: 500 }
-    )
+  } catch (err) {
+    return NextResponse.json({ error: failure(err) }, { status: 500 })
   }
 }
 
@@ -402,6 +424,7 @@ export async function GET(req: NextRequest) {
  *    -> POST https://upload.planningcenteronline.com/v2/files -> attach to Plan or Arrangement
  */
 export async function POST(req: NextRequest) {
+  if (isDisabled()) return refuse()
   const creds = getAuthCredentials(req)
   if (!creds) {
     return NextResponse.json(
@@ -441,7 +464,6 @@ export async function POST(req: NextRequest) {
       })
 
       if (!uploadRes.ok) {
-        const errTxt = await uploadRes.text().catch(() => '')
         if (uploadRes.status === 403) {
           return NextResponse.json(
             {
@@ -452,7 +474,7 @@ export async function POST(req: NextRequest) {
           )
         }
         return NextResponse.json(
-          { error: `Eroare upload fișier PCO (${uploadRes.status}): ${errTxt.slice(0, 220)}` },
+          { error: `Planning Center nu a primit fișierul (eroarea ${uploadRes.status}).` },
           { status: uploadRes.status }
         )
       }
@@ -501,7 +523,6 @@ export async function POST(req: NextRequest) {
       })
 
       if (!attachRes.ok) {
-        const errTxt = await attachRes.text().catch(() => '')
         if (attachRes.status === 403) {
           return NextResponse.json(
             {
@@ -512,7 +533,7 @@ export async function POST(req: NextRequest) {
           )
         }
         return NextResponse.json(
-          { error: `Eroare atașare în PCO (${attachRes.status}): ${errTxt.slice(0, 220)}` },
+          { error: `Planning Center nu a atașat fișierul (eroarea ${attachRes.status}).` },
           { status: attachRes.status }
         )
       }
@@ -576,7 +597,6 @@ export async function POST(req: NextRequest) {
       )
 
       if (!patchRes.ok) {
-        const errTxt = await patchRes.text().catch(() => '')
         if (patchRes.status === 403) {
           return NextResponse.json(
             {
@@ -587,7 +607,7 @@ export async function POST(req: NextRequest) {
           )
         }
         return NextResponse.json(
-          { error: `Eroare actualizare Chord Chart (${patchRes.status}): ${errTxt.slice(0, 220)}` },
+          { error: `Planning Center nu a actualizat acordurile (eroarea ${patchRes.status}).` },
           { status: patchRes.status }
         )
       }
@@ -600,11 +620,7 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ error: 'Acțiune POST necunoscută.' }, { status: 400 })
-  } catch (err: any) {
-    console.error('[PCO POST Error]', err)
-    return NextResponse.json(
-      { error: err?.message || 'Eroare internă la scrierea către Planning Center.' },
-      { status: 500 }
-    )
+  } catch (err) {
+    return NextResponse.json({ error: failure(err) }, { status: 500 })
   }
 }

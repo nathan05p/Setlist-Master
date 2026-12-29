@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { AccentLevel, ClickConfig, DEFAULT_CLICK_CONFIG } from '@/lib/click/beatPlan'
+import { createSafeStorage } from '@/lib/safeStorage'
+import { CLICK_KEY } from '@/lib/storageKeys'
 
 export interface SavedClickPreset {
   id: string
@@ -113,7 +115,8 @@ export const useClickStore = create<ClickStoreState>()(
         })),
     }),
     {
-      name: 'setlist-click-store-v1',
+      name: CLICK_KEY,
+      storage: createSafeStorage(),
     }
   )
 )

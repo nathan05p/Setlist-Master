@@ -27,7 +27,7 @@ const oceans = () =>
     original_key: 'D',
     tempo: 66,
     transpose_steps: 2,
-    lyrics: '[Verse 1]\nYou call me out upon the waters',
+    lyrics: '[Verse 1]\nPașii mei pe mal se duc',
     structure: [{ id: 'x', name: 'Verse 1', progression: 'Bm  A  D', lyrics: '' }],
   })
 
@@ -211,7 +211,7 @@ describe('migrateToPrograms', () => {
     })
     const made = songs.filter((s) => s.title === 'Oceans')
     expect(made).toHaveLength(2)
-    expect(made[0].chart).toContain('You call me out')
+    expect(made[0].chart).toContain('Pașii mei pe mal')
     expect(made[1]).toMatchObject({ arrangement: 'Acustic', original_key: 'E', chart: '[Verse 1]\n[E]Alt aranjament' })
     expect(rows(programs[0])).toEqual([made[1].id])
     expect(rows(programs.find((p) => p.id === 'b1')!)).toEqual([made[1].id])
