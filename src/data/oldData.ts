@@ -1,17 +1,16 @@
 import type { OldData, OldLibrary } from '@/domain/migration'
 import { getBoardSongs, inReadingOrder, type BoardSong } from '@/lib/boardSongs'
+import { isRaw, isSavedValue, type Raw, type SavedValue } from '@/lib/safeStorage'
 import {
   CANVAS_KEY,
   OLD_LIBRARY_KEY,
   OLD_ORDER_KEY,
   WORKSPACE_STORAGE_KEY,
 } from '@/lib/storageKeys'
+import { isSavedCanvas } from '@/store/useCanvasStore'
 import type { CanvasLayer } from '@/types/canvas'
 import type { Song } from '@/types/database'
 import { LEGACY_SAMPLES } from './legacySamples'
-
-export type Raw = Record<string, unknown>
-export const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
 
 /** Saved data that is there but cannot be understood. The message is for the user. */
 export class UnreadableDataError extends Error {
@@ -25,7 +24,7 @@ const ORDER = 'ordinea pieselor'
 const BOARDS = 'tablele'
 
 /** The value a store saved under this key; null only when there is none */
-export function readSaved(key: string, what: string): { state: Raw; version: unknown } | null {
+export function readSaved(key: string, what: string): SavedValue | null {
   const saved = localStorage.getItem(key)
   if (saved === null) return null
   let value: unknown
@@ -34,7 +33,7 @@ export function readSaved(key: string, what: string): { state: Raw; version: unk
   } catch {
     throw new UnreadableDataError(what)
   }
-  if (!isRaw(value) || !isRaw(value.state)) throw new UnreadableDataError(what)
+  if (!isSavedValue(value)) throw new UnreadableDataError(what)
   return { state: value.state, version: value.version }
 }
 
@@ -64,19 +63,27 @@ function readWidgets(): [boardId: string, widget: Raw][] {
   return Object.entries(byBoard).filter((entry): entry is [string, Raw] => isRaw(entry[1]))
 }
 
+/** The saved boards; null only when there are none. Also used after the migration, as the key stays. */
+export function readCanvas(): { saved: SavedValue; layers: Raw[] } | null {
+  const saved = readSaved(CANVAS_KEY, BOARDS)
+  if (!saved) return null
+  if (!isSavedCanvas(saved)) throw new UnreadableDataError(BOARDS)
+  return { saved, layers: saved.state.layers as Raw[] }
+}
+
 interface DrawnBoard {
   layers: CanvasLayer[]
   songs: BoardSong[]
 }
 
 /** Every board that has layers, with the songs on it as the app finds them today */
-function drawnBoards(layers: unknown[], library: OldLibrary | null): Map<string, DrawnBoard> {
+function drawnBoards(layers: Raw[], library: OldLibrary | null): Map<string, DrawnBoard> {
   const songs = ((library ?? LEGACY_SAMPLES).songs as unknown[])
     .filter(isRaw)
     .map((s) => ({ ...s, title: typeof s.title === 'string' ? s.title : '' }) as Song)
   const byBoard = new Map<string, CanvasLayer[]>()
   for (const layer of layers) {
-    if (!isRaw(layer) || typeof layer.song_id !== 'string') continue
+    if (typeof layer.song_id !== 'string') continue
     const board = byBoard.get(layer.song_id) ?? []
     board.push(layer as unknown as CanvasLayer)
     byBoard.set(layer.song_id, board)
@@ -103,7 +110,7 @@ function readOpenProgramId(): string | null {
 /** Everything the app saved before programs existed. Throws rather than leave out damaged content. */
 export function readOldData(): OldData {
   const library = readLibrary()
-  const layers = listIn(readSaved(CANVAS_KEY, BOARDS)?.state ?? {}, 'layers', BOARDS)
+  const layers = readCanvas()?.layers ?? []
   const order = readWidgets().map(([id, widget]) => [
     id,
     { ...widget, items: listIn(widget, 'items', ORDER) },
@@ -142,11 +149,10 @@ export const readBoardWidgets = (): Record<string, Raw> =>
  */
 export function tieDrawingsToRows(
   placements: Record<string, Record<string, string>>
-): { before: string; after: string } | null {
-  const before = localStorage.getItem(CANVAS_KEY)
-  const saved = readSaved(CANVAS_KEY, BOARDS)
-  if (before === null || !saved) return null
-  const layers = listIn(saved.state, 'layers', BOARDS)
+): string | null {
+  const canvas = readCanvas()
+  if (!canvas) return null
+  const { saved, layers } = canvas
 
   const rowOf = new Map<unknown, string>()
   for (const [boardId, board] of drawnBoards(layers, readLibrary())) {
@@ -160,12 +166,12 @@ export function tieDrawingsToRows(
   let changed = false
   const tied = layers.map((layer) => {
     // A tie already there was left by a migration that did not finish
-    if (!isRaw(layer) || layer.programItemId === rowOf.get(layer)) return layer
+    if (layer.programItemId === rowOf.get(layer)) return layer
     changed = true
-    const next = { ...layer, programItemId: rowOf.get(layer) }
+    const next: Raw = { ...layer, programItemId: rowOf.get(layer) }
     if (!next.programItemId) delete next.programItemId
     return next
   })
   if (!changed) return null
-  return { before, after: JSON.stringify({ ...saved, state: { ...saved.state, layers: tied } }) }
+  return JSON.stringify({ ...saved, state: { ...saved.state, layers: tied } })
 }

@@ -3,6 +3,23 @@ import type { PersistStorage, StorageValue } from 'zustand/middleware'
 export type StorageStatus = 'saved' | 'error'
 type StorageListener = (status: StorageStatus) => void
 
+export type Raw = Record<string, unknown>
+export const isRaw = (v: unknown): v is Raw => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** What `persist` keeps under a key, before anything is known about the state inside */
+export interface SavedValue {
+  state: Raw
+  version: unknown
+}
+export const isSavedValue = (v: unknown): v is SavedValue & Raw => isRaw(v) && isRaw(v.state)
+
+interface SafeStorageOptions {
+  /** Refuse to write until the saved value has been read, and for as long as it is damaged */
+  readFirst?: boolean
+  /** With `readFirst`: whether the store can use this value. One it cannot use counts as damaged. */
+  accepts?: (value: SavedValue) => boolean
+}
+
 const listeners = new Set<StorageListener>()
 const failing = new Set<string>()
 
@@ -35,23 +52,27 @@ function sameFields(a: unknown, b: unknown): boolean {
  * localStorage adapter for zustand's `persist`.
  * - Skips writes when no persisted field changed (panning the stage fires dozens of sets a second).
  * - Reports failures such as a full quota instead of throwing inside a store update.
- * - With `readFirst`, refuses to write until the saved value has been read, and while it is damaged.
  */
-export function createSafeStorage<S>({ readFirst = false } = {}): PersistStorage<S> {
-  let lastWritten: S | undefined
+export function createSafeStorage<S>({
+  readFirst = false,
+  accepts = () => true,
+}: SafeStorageOptions = {}): PersistStorage<S> {
+  // The state in storage as this window last wrote or read it
+  let lastKnown: S | undefined
   let canWrite = !readFirst
 
   return {
     getItem: (name) => {
-      // Another window may have changed it, so going back to that value is a change again
-      lastWritten = undefined
+      lastKnown = undefined
+      canWrite = !readFirst
       try {
         const raw = localStorage.getItem(name)
-        const value = raw ? (JSON.parse(raw) as StorageValue<S>) : null
+        const value: unknown = raw === null ? null : JSON.parse(raw)
+        if (readFirst && raw !== null && !(isSavedValue(value) && accepts(value))) return null
         canWrite = true
-        return value
+        lastKnown = (value as StorageValue<S> | null)?.state
+        return value as StorageValue<S> | null
       } catch {
-        canWrite = !readFirst
         return null
       }
     },
@@ -60,10 +81,10 @@ export function createSafeStorage<S>({ readFirst = false } = {}): PersistStorage
         report(name, false)
         return
       }
-      if (lastWritten !== undefined && sameFields(lastWritten, value.state)) return
+      if (lastKnown !== undefined && sameFields(lastKnown, value.state)) return
       try {
         localStorage.setItem(name, JSON.stringify(value))
-        lastWritten = value.state
+        lastKnown = value.state
         report(name, true)
       } catch (error) {
         console.error(`Nu s-a putut salva „${name}” pe acest dispozitiv`, error)
@@ -71,7 +92,7 @@ export function createSafeStorage<S>({ readFirst = false } = {}): PersistStorage
       }
     },
     removeItem: (name) => {
-      lastWritten = undefined
+      lastKnown = undefined
       try {
         localStorage.removeItem(name)
       } catch {

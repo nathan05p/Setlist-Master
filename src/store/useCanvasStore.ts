@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { CanvasLayer } from '@/types/canvas'
-import { createSafeStorage } from '@/lib/safeStorage'
+import { createSafeStorage, isRaw, type SavedValue } from '@/lib/safeStorage'
 import { CANVAS_KEY } from '@/lib/storageKeys'
 import type { SongSection } from '@/types/database'
 import type { SetlistLayoutDirection, SetlistSongLayoutItem } from '@/lib/smartChords'
@@ -153,6 +153,37 @@ const recordHistory = (
 
 const boardIdsOf = (layers: CanvasLayer[], ids: string[]) =>
   layers.filter((l) => ids.includes(l.id)).map((l) => l.song_id)
+
+const CANVAS_VERSION = 3
+
+/** Whether these boards can be shown; `persist` itself drops other versions without a word */
+export const isSavedCanvas = ({ state, version }: SavedValue): boolean =>
+  (typeof version !== 'number' || version === CANVAS_VERSION) &&
+  Array.isArray(state.layers) &&
+  state.layers.every(isRaw)
+
+/** The boards just read, with the work under way in this window; drops what refers to older ones. */
+function mergeSaved(saved: unknown, current: CanvasState): CanvasState {
+  if (!saved) return current
+  const next = { ...current, ...(saved as Partial<CanvasState>) }
+  const present = new Set(next.layers.map((l) => l.id))
+  // The same list when nothing is gone, so that it does not count as a new selection
+  const known = (ids: string[]) =>
+    ids.every((id) => present.has(id)) ? ids : ids.filter((id) => present.has(id))
+  const contentOf = (layers: CanvasLayer[], boardId: string) =>
+    JSON.stringify(boardLayersOf(layers, boardId))
+  return {
+    ...next,
+    selectedLayerIds: known(current.selectedLayerIds),
+    recentlyAddedIds: known(current.recentlyAddedIds),
+    // Undo puts back a whole board, which would erase what another window changed on it
+    history: Object.fromEntries(
+      Object.entries(current.history).filter(
+        ([id]) => contentOf(current.layers, id) === contentOf(next.layers, id)
+      )
+    ),
+  }
+}
 
 const defaultDockConfig: DockConfig = {
   x: null,
@@ -426,8 +457,10 @@ export const useCanvasStore = create<CanvasState>()(
     }),
     {
       name: CANVAS_KEY,
-      version: 3,
-      storage: createSafeStorage(),
+      version: CANVAS_VERSION,
+      // The shared view uses this store without waiting for bootData, so it protects itself
+      storage: createSafeStorage({ readFirst: true, accepts: isSavedCanvas }),
+      merge: mergeSaved,
       partialize: (state) => ({
         layers: state.layers,
         backgroundStyle: state.backgroundStyle,

@@ -2,8 +2,17 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import type { MomentItem, Program, ProgramItem, SongItem } from '@/domain/model'
 import { moveItem } from '@/domain/program'
-import { createSafeStorage } from '@/lib/safeStorage'
+import { createSafeStorage, isRaw, type SavedValue } from '@/lib/safeStorage'
 import { PROGRAMS_KEY } from '@/lib/storageKeys'
+import { useLibraryStore } from '@/store/useLibraryStore'
+
+/** The version `persist` gives the stores that declare none */
+export const DATA_VERSION = 0
+
+export const isSavedPrograms = ({ state, version }: SavedValue): boolean =>
+  version === DATA_VERSION &&
+  Array.isArray(state.programs) &&
+  state.programs.every((p) => isRaw(p) && typeof p.id === 'string' && Array.isArray(p.items))
 
 export const newId = () => Math.random().toString(36).substring(2, 15)
 
@@ -32,7 +41,7 @@ interface ProgramStore {
   removeItem: (programId: string, itemId: string) => void
   moveItem: (programId: string, from: number, to: number) => void
   removeSongEverywhere: (songId: string) => void
-  /** Takes back the last removal or move of a row; false when there is none left */
+  /** Takes back the last removal or move of a row; false when there is none or it no longer applies */
   undo: (programId: string) => boolean
 }
 
@@ -46,9 +55,12 @@ function takeBack(items: ProgramItem[], change: Change): ProgramItem[] {
     const now = items.findIndex((i) => i.id === change.itemId)
     return moveItem(items, now, Math.min(change.from, items.length - 1))
   }
-  if (items.some((i) => i.id === change.item.id)) return items
+  const { item } = change
+  if (items.some((i) => i.id === item.id)) return items
+  // Without its song the row could not be shown
+  if (item.kind === 'song' && !useLibraryStore.getState().songs.some((s) => s.id === item.songId)) return items
   const next = [...items]
-  next.splice(change.index, 0, change.item)
+  next.splice(change.index, 0, item)
   return next
 }
 
@@ -158,9 +170,11 @@ export const useProgramStore = create<ProgramStore>()(
 
         removeSongEverywhere: (songId) => {
           const uses = (i: ProgramItem) => i.kind === 'song' && i.songId === songId
-          // Bringing back a row of a deleted song would leave it without a song
+          const rows = new Set(get().programs.flatMap((p) => p.items.filter(uses).map((i) => i.id)))
+          // There is no row left to bring back or to move
           for (const [programId, list] of changes) {
-            changes.set(programId, list.filter((c) => c.kind !== 'remove' || !uses(c.item)))
+            const left = list.filter((c) => (c.kind === 'remove' ? !uses(c.item) : !rows.has(c.itemId)))
+            changes.set(programId, left)
           }
           set((state) => ({
             programs: editItems(
@@ -172,24 +186,21 @@ export const useProgramStore = create<ProgramStore>()(
         },
 
         undo: (programId) => {
-          const left = [...(changes.get(programId) ?? [])]
-          let undone = false
-          while (left.length && !undone) {
-            const change = left.pop()!
-            const items = itemsOf(programId)
-            const next = takeBack(items, change)
-            if (next === items) continue
-            edit(programId, () => next)
-            undone = true
-          }
-          changes.set(programId, left)
-          return undone
+          const list = changes.get(programId) ?? []
+          const change = list.at(-1)
+          if (!change || !get().programs.some((p) => p.id === programId)) return false
+          changes.set(programId, list.slice(0, -1))
+          const items = itemsOf(programId)
+          const next = takeBack(items, change)
+          if (next === items) return false
+          edit(programId, () => next)
+          return true
         },
       }
     },
     {
       name: PROGRAMS_KEY,
-      storage: createSafeStorage({ readFirst: true }),
+      storage: createSafeStorage({ readFirst: true, accepts: isSavedPrograms }),
       // Read back by bootData, once the old data has been moved here
       skipHydration: true,
       partialize: (state) => ({ programs: state.programs }),

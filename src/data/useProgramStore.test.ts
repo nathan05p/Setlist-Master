@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { row } from '@/domain/testData'
+import { row, song } from '@/domain/testData'
 import { PROGRAMS_KEY } from '@/lib/storageKeys'
 import { installMemoryStorage, snapshot } from './memoryStorage'
 
 let useProgramStore: typeof import('./useProgramStore').useProgramStore
+let useLibraryStore: typeof import('@/store/useLibraryStore').useLibraryStore
 
 const store = () => useProgramStore.getState()
 const get = (id: string) => store().programs.find((p) => p.id === id)!
@@ -20,6 +21,9 @@ beforeEach(async () => {
   vi.resetModules()
   useProgramStore = (await import('./useProgramStore')).useProgramStore
   await useProgramStore.persist.rehydrate()
+  useLibraryStore = (await import('@/store/useLibraryStore')).useLibraryStore
+  const songs = [...'abcxy'].map((id) => ({ ...song(`song-${id}`), lyrics: null, structure: null }))
+  useLibraryStore.setState({ songs })
 })
 afterEach(() => {
   vi.useRealTimers()
@@ -149,6 +153,35 @@ describe('undo', () => {
     store().addItems(id, [row('a', 'song-a')])
     expect(store().undo(id)).toBe(false)
     expect(ids(id)).toEqual(['b', 'a'])
+  })
+
+  it('does nothing for a program that is gone', () => {
+    const id = create(['a', 'b'])
+    store().removeItem(id, 'a')
+    // Deleted in another window, so removeProgram did not run here
+    useProgramStore.setState({ programs: [] })
+    expect(store().undo(id)).toBe(false)
+    expect(store().programs).toEqual([])
+  })
+
+  it('does not bring back a row whose song is gone, and drops that change', () => {
+    const id = create(['a', 'b', 'c'])
+    store().moveItem(id, 2, 0)
+    store().removeItem(id, 'a')
+    const { songs } = useLibraryStore.getState()
+    useLibraryStore.setState({ songs: songs.filter((s) => s.id !== 'song-a') })
+    expect(store().undo(id)).toBe(false)
+    expect(ids(id)).toEqual(['c', 'b'])
+    expect(store().undo(id)).toBe(true)
+    expect(ids(id)).toEqual(['b', 'c'])
+  })
+
+  it('brings back a moment', () => {
+    const id = create(['a'])
+    const moment = store().addMoment(id, 'Predică', null)
+    store().removeItem(id, moment)
+    expect(store().undo(id)).toBe(true)
+    expect(ids(id)).toEqual(['a', moment])
   })
 
   it('is not saved', () => {

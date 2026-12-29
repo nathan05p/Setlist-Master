@@ -85,6 +85,9 @@ const LAYERS = [
   layer('n1', 'sl1', 'NOTE', { text: 'liber' }, { x: 5000 }),
   layer('n2', 'b9', 'NOTE', { text: 'altă tablă' }),
 ]
+const tied = (layers: { programItemId?: string }[]) => layers.filter((l) => l.programItemId).length
+const savedTies = () => tied(read(CANVAS_KEY).state.layers)
+
 const WIDGET = { visible: true, collapsed: true, locked: false, position: { x: 7, y: 9 }, activeItemId: 'r2' }
 
 function seedOldUser() {
@@ -217,10 +220,20 @@ describe('first start of an existing user', () => {
     const page = await openPage()
     expect(page.useCanvasStore.persist.hasHydrated()).toBe(true)
     page.bootData()
-    const tied = (layers: { programItemId?: string }[]) => layers.filter((l) => l.programItemId).length
     expect(tied(page.useCanvasStore.getState().layers)).toBe(6)
     page.useCanvasStore.getState().updateLayer('n1', { x: 1 })
-    expect(tied(read(CANVAS_KEY).state.layers)).toBe(6)
+    expect(savedTies()).toBe(6)
+  })
+
+  it('keeps the ties when another window migrated after this one had read the boards', async () => {
+    seedOldUser()
+    const here = await openPage()
+    const there = await openPage()
+    expect(there.bootData()).toEqual({ status: 'ready' })
+    expect(here.bootData()).toEqual({ status: 'ready' })
+    expect(tied(here.useCanvasStore.getState().layers)).toBe(6)
+    here.useCanvasStore.getState().updateLayer('n1', { x: 1 })
+    expect(savedTies()).toBe(6)
   })
 
   it('does not rewrite boards that have no songs on them', async () => {
@@ -286,6 +299,7 @@ describe('when something goes wrong', () => {
     [OLD_ORDER_KEY, { byBoard: [] }],
     [OLD_ORDER_KEY, { byBoard: { sl1: { items: 'x' } } }],
     [CANVAS_KEY, { layers: {} }],
+    [CANVAS_KEY, { layers: LAYERS }], // saved under version 0
   ])('reports content of the wrong kind in %s', async (key, state) => {
     seedOldUser()
     save(key, state)
@@ -309,6 +323,115 @@ describe('when something goes wrong', () => {
   })
 })
 
+describe('when taking back a failed migration also fails', () => {
+  it('still takes back what it can, and the next start migrates everything', async () => {
+    const old = seedOldUser()
+    const page = await openPage()
+    const { setItem, removeItem } = localStorage
+    failOn(PROGRAMS_KEY)
+    localStorage.setItem = (key, value) => {
+      setItem(key, value)
+      // The boards can be saved once, then never put back
+      if (key === CANVAS_KEY) failOn(CANVAS_KEY)
+    }
+    localStorage.removeItem = (key) => {
+      if (key === LIBRARY_KEY) throw new Error('blocat')
+      removeItem(key)
+    }
+    expect(page.bootData()).toMatchObject({ status: 'failed' })
+    expect([PROGRAMS_KEY, BOARD_WIDGET_KEY].map((k) => localStorage.getItem(k))).toEqual([null, null])
+    expect(localStorage.getItem(LIBRARY_KEY)).not.toBeNull()
+    expect([OLD_LIBRARY_KEY, OLD_ORDER_KEY].map((k) => localStorage.getItem(k))).toEqual([
+      old[OLD_LIBRARY_KEY],
+      old[OLD_ORDER_KEY],
+    ])
+    // Nothing on the boards differs except the ties
+    const untied = read(CANVAS_KEY).state.layers.map((l: object) => ({ ...l, programItemId: undefined }))
+    expect(untied).toEqual(JSON.parse(old[CANVAS_KEY]).state.layers)
+
+    const left = snapshot()
+    installMemoryStorage()
+    for (const [key, value] of Object.entries(left)) localStorage.setItem(key, value)
+    expect((await openPage()).bootData()).toEqual({ status: 'ready' })
+    expect(read(LIBRARY_KEY).state.songs).toHaveLength(3)
+    const ties = read(CANVAS_KEY).state.layers.flatMap((l: { programItemId?: string }) => l.programItemId ?? [])
+    expect(new Set(ties)).toEqual(new Set(songRows('sl1').map((r) => r.id)))
+  })
+})
+
+describe('two windows migrating at the same instant', () => {
+  /** Runs once, right after this window saves the key */
+  const afterSaving = (key: string, run: () => void) => {
+    const { setItem } = localStorage
+    localStorage.setItem = (k, value) => {
+      setItem(k, value)
+      if (k !== key) return
+      localStorage.setItem = setItem
+      run()
+    }
+  }
+
+  it('gives way to a window that finished while this one was still reading', async () => {
+    seedOldUser()
+    const [here, there] = [await openPage(), await openPage()]
+    const { getItem } = localStorage
+    localStorage.getItem = (key) => {
+      if (key === WORKSPACE_STORAGE_KEY) {
+        localStorage.getItem = getItem
+        there.bootData()
+        finished = snapshot()
+      }
+      return getItem(key)
+    }
+    let finished = {}
+    expect(here.bootData()).toEqual({ status: 'ready' })
+    expect(finished).toHaveProperty([PROGRAMS_KEY])
+    expect(snapshot()).toEqual(finished)
+    expect(here.useProgramStore.getState().programs).toEqual(programs())
+  })
+
+  it.each([LIBRARY_KEY, BOARD_WIDGET_KEY, CANVAS_KEY])(
+    'gives way to a window that finished right after this one saved %s',
+    async (key) => {
+      seedOldUser()
+      const [here, there] = [await openPage(), await openPage()]
+      let finished = {}
+      afterSaving(key, () => {
+        there.bootData()
+        finished = snapshot()
+      })
+      expect(here.bootData()).toEqual({ status: 'ready' })
+      expect(finished).toHaveProperty([PROGRAMS_KEY])
+      expect(snapshot()).toEqual(finished)
+    }
+  )
+
+  it('puts back the library of the window that finished, if it had written over it', async () => {
+    seedOldUser()
+    const [here, there] = [await openPage(), await openPage()]
+    there.bootData()
+    const finished = snapshot()
+    // The other window has saved everything but the programs when this one starts
+    localStorage.removeItem(PROGRAMS_KEY)
+    afterSaving(LIBRARY_KEY, () => {
+      expect(localStorage.getItem(LIBRARY_KEY)).not.toBe(finished[LIBRARY_KEY])
+      localStorage.setItem(PROGRAMS_KEY, finished[PROGRAMS_KEY])
+    })
+    expect(here.bootData()).toEqual({ status: 'ready' })
+    expect(snapshot()).toEqual(finished)
+  })
+
+  it('takes back only its own values after a failure', async () => {
+    const old = seedOldUser()
+    const page = await openPage()
+    failOn(PROGRAMS_KEY)
+    const theirs = '{"state":{"songs":[],"customDraggables":{}},"version":0}'
+    afterSaving(LIBRARY_KEY, () => localStorage.setItem(LIBRARY_KEY, theirs))
+    expect(page.bootData()).toMatchObject({ status: 'failed' })
+    expect(snapshot()).toEqual({ ...old, [LIBRARY_KEY]: theirs })
+  })
+})
+
 describe('after an interrupted migration', () => {
   it('runs again from the old keys, with fresh ties', async () => {
     seedOldUser()
@@ -320,6 +443,17 @@ describe('after an interrupted migration', () => {
     const ties = read(CANVAS_KEY).state.layers.flatMap((l: { programItemId?: string }) => l.programItemId ?? [])
     expect(new Set(ties)).toEqual(new Set(rowIds))
     expect(read(LIBRARY_KEY).state.songs).toHaveLength(3)
+  })
+
+  it('does not double the songs it had made, when there is no old library', async () => {
+    save(CANVAS_KEY, { layers: placed('p', 'sl1', 'Cântec nou', 0) }, 3)
+    ;(await openPage()).bootData()
+    const first = read(LIBRARY_KEY)
+    localStorage.removeItem(PROGRAMS_KEY)
+    expect((await openPage()).bootData()).toEqual({ status: 'ready' })
+    expect(read(LIBRARY_KEY)).toEqual(first)
+    const made = first.state.songs.find((s: { title: string }) => s.title === 'Cântec nou')
+    expect(songRows('sl1').map((r) => r.songId)).toContain(made.id)
   })
 
   it('never empties a library when there is no old data to run again from', async () => {
@@ -352,6 +486,12 @@ describe('later starts', () => {
     expect(read(LIBRARY_KEY).state.songs).toHaveLength(1)
   })
 
+  it('saves the boards of someone who has none yet', async () => {
+    const { useCanvasStore } = await openPage()
+    useCanvasStore.getState().setGridSnap(true)
+    expect(read(CANVAS_KEY)).toMatchObject({ state: { layers: [], gridSnap: true }, version: 3 })
+  })
+
   it('reads the programs back', async () => {
     const first = await openPage()
     first.bootData()
@@ -372,13 +512,27 @@ describe('later starts', () => {
     [LIBRARY_KEY, '{rupt'],
     [LIBRARY_KEY, '{"state":{"songs":7},"version":0}'],
     [LIBRARY_KEY, '{"state":{"songs":[]},"version":7}'],
+    [LIBRARY_KEY, null],
     [CANVAS_KEY, '{rupt'],
+    [CANVAS_KEY, ''],
+    [CANVAS_KEY, 'null'],
+    [CANVAS_KEY, '{"state":{},"version":3}'],
+    [CANVAS_KEY, '{"state":{"layers":{}},"version":3}'],
+    [CANVAS_KEY, '{"state":{"layers":[null]},"version":3}'],
+    [CANVAS_KEY, '{"state":{"layers":[]},"version":9}'],
   ])('reports damage in %s (%s) and never writes over it', async (key, damaged) => {
     seedOldUser()
     ;(await openPage()).bootData()
-    localStorage.setItem(key, damaged)
+    if (damaged === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, damaged)
     const before = snapshot()
     const page = await openPage()
+    if (key === CANVAS_KEY) {
+      // The shared view uses this store too, and never waits for bootData
+      page.useCanvasStore.getState().setGridSnap(true)
+      page.useCanvasStore.getState().setStageConfig({ position: { x: 1, y: 1 } })
+      expect(snapshot()).toEqual(before)
+    }
     expect(page.bootData()).toEqual({ status: 'failed', message: expect.stringContaining('nu au fost modificate') })
     page.useProgramStore.getState().createProgram({ title: 'x' })
     expect(snapshot()).toEqual(before)
@@ -429,9 +583,54 @@ describe('two windows', () => {
     changedElsewhere(PREFS_KEY)
     expect(here.usePrefsStore.getState().liveFontScale).toBe(2)
 
+    localStorage.setItem(PROGRAMS_KEY, '{"state":{"programs":null},"version":0}')
+    changedElsewhere(PROGRAMS_KEY)
+    expect(here.useProgramStore.getState().programs.map((p) => p.id)).toEqual([id])
+
     stop()
     there.useProgramStore.getState().removeProgram(id)
     changedElsewhere(PROGRAMS_KEY)
     expect(here.useProgramStore.getState().programs).toHaveLength(1)
+  })
+
+  it('shows the boards as the other window left them, with the work here still in hand', async () => {
+    vi.stubGlobal('window', new EventTarget())
+    seedOldUser()
+    const here = await openPage()
+    here.bootData()
+    here.watchOtherWindows()
+    const there = await openPage()
+    there.bootData()
+
+    const mine = here.useCanvasStore.getState
+    mine().updateLayer('n1', { x: 1 })
+    mine().updateLayer('n2', { x: 2 })
+    changedElsewhere(null)
+    there.useCanvasStore.persist.rehydrate()
+    mine().setCurrentTool('pencil')
+    mine().setStageConfig({ scale: 2, position: { x: 30, y: 40 } })
+    mine().selectLayers(['n1', 'n2'])
+    there.useCanvasStore.getState().removeLayer('n1')
+
+    const before = writtenKeys().length
+    changedElsewhere(CANVAS_KEY)
+    expect(mine().layers).toEqual(read(CANVAS_KEY).state.layers)
+    expect(mine()).toMatchObject({
+      currentTool: 'pencil',
+      stageScale: 2,
+      stagePosition: { x: 30, y: 40 },
+      selectedLayerIds: ['n2'],
+    })
+    // Undo would put this window's old copy of the board over the other window's work
+    expect(Object.keys(mine().history)).toEqual(['b9'])
+
+    const selected = mine().selectedLayerIds
+    changedElsewhere(CANVAS_KEY)
+    expect(mine().selectedLayerIds).toBe(selected)
+    mine().setStageConfig({ position: { x: 31, y: 40 } })
+    expect(writtenKeys()).toHaveLength(before)
+    mine().updateLayer('n2', { x: 3 })
+    expect(writtenKeys().slice(before)).toEqual([CANVAS_KEY])
+    expect(savedTies()).toBe(6)
   })
 })
