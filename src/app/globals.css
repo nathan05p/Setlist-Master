@@ -1057,6 +1057,22 @@
   }
 }
 
+/* Things arriving on a screen, one after another with a delay on each */
+@keyframes rise {
+  from {
+    transform: translate3d(0, 10px, 0);
+    opacity: 0;
+  }
+}
+.rise {
+  animation: rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise {
+    animation: none;
+  }
+}
+
 /* Someone with a session is on the way to /acasa: keep the landing page out of sight */
 html[data-restoring] .sl-landing {
   display: none;

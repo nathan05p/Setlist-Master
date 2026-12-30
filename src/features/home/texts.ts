@@ -4,7 +4,8 @@ import { counted } from '@/lib/romanian'
 const quoted = (title: string) => `„${title}”`
 
 export const homeTexts = {
-  title: 'Programe',
+  hello: (name: string) => (name ? `Salutare, ${name}, bine ai revenit` : 'Bine ai revenit'),
+  helloFirst: (name: string) => `Salutare, ${name}`,
   add: 'Adaugă program',
 
   emptyTitle: 'Pregătește primul program',
@@ -24,6 +25,20 @@ export const homeTexts = {
   noChart: (n: number) => `${n} fără acorduri`,
   noKey: (n: number) => `${n} fără tonalitate`,
   prepare: 'Continuă pregătirea',
+  more: (n: number) => `încă ${n}`,
+  hear: (title: string, bpm: number) => `Ascultă tempoul piesei ${title}, ${bpm} BPM`,
+
+  doors: 'Deschide',
+  thread: 'Fir',
+  threadHint: 'Ordinea programului, de sus în jos',
+  board: 'Tablă',
+  boardHint: 'Spațiul liber, cu acorduri și notițe',
+  chords: 'Acorduri',
+  chordsHint: 'Pune acordurile pe versuri',
+  map: 'Hartă',
+  mapHint: 'Toate programele, legate între ele',
+  tools: 'Instrumente',
+  toolsHint: 'Pian, game și metronom',
   live: 'Live',
   liveNeedsSong: 'Adaugă o piesă ca să pornești Live',
 
