@@ -266,7 +266,7 @@ export function DawTransportDock({
             }
           }}
           onDoubleClick={() => setOffset({ x: 0, y: 0 })}
-          title="Trage bara DAW oriunde pe tablă (dublu-click pentru recentrare)"
+          title="Trage bara oriunde pe tablă (dublu-click pentru recentrare)"
           className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-grab active:cursor-grabbing touch-none"
         >
           <GripVertical className="w-3.5 h-3.5" />

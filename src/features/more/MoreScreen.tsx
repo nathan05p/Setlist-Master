@@ -10,14 +10,12 @@ import {
   FileText,
   Music,
   Settings,
-  Sliders,
   Timer,
 } from 'lucide-react'
 import { moreHref, type MoreSection } from '@/features/shell/routes'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { AccountPanel } from './AccountPanel'
 import { AudioSection } from './AudioSection'
-import { DawSection } from './DawSection'
 import { DocumentsSection } from './DocumentsSection'
 import { ScoresSection } from './ScoresSection'
 import { SettingsSection } from './SettingsSection'
@@ -28,7 +26,6 @@ const SECTIONS: { id: MoreSection; icon: React.ComponentType<{ className?: strin
   { id: 'audio', icon: Music },
   { id: 'documente', icon: FileText },
   { id: 'click', icon: Timer },
-  { id: 'opendaw', icon: Sliders },
   { id: 'setari', icon: Settings },
 ]
 
@@ -60,17 +57,6 @@ export function MoreScreen() {
       {t.title}
     </Link>
   )
-
-  if (section === 'opendaw') {
-    return (
-      <main className="flex h-full flex-col">
-        <div className="shrink-0 border-b border-[#DFDDD5] px-5">{back}</div>
-        <div className="min-h-0 flex-1 overflow-auto">
-          <DawSection />
-        </div>
-      </main>
-    )
-  }
 
   return (
     <main className={PAGE}>

@@ -79,7 +79,6 @@ interface AuthState {
   switchAccount: (accountId: string) => AuthResult
   continueAsGuest: () => AppAccount
   signOut: () => Promise<void>
-  toggleVip: (enabled?: boolean) => void
   removeSavedAccount: (accountId: string) => void
 }
 
@@ -383,17 +382,6 @@ export const useAuthStore = create<AuthState>()(
           // ignore offline signOut errors
         }
         set({ currentAccount: null })
-      },
-
-      toggleVip: (enabled) => {
-        const current = get().currentAccount
-        if (!current) return
-        const nextVip = enabled !== undefined ? enabled : !current.isVip
-        const updated = { ...current, isVip: nextVip }
-        set((state) => ({
-          currentAccount: updated,
-          savedAccounts: state.savedAccounts.map((a) => (a.id === updated.id ? updated : a)),
-        }))
       },
 
       removeSavedAccount: (accountId) => {

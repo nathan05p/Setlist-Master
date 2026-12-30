@@ -35,11 +35,6 @@ export function AccountPanel() {
         <div className="min-w-0">
           <p className="truncate text-[16px] font-extrabold">
             {currentAccount.name}
-            {currentAccount.isVip && (
-              <span className="ml-2 rounded bg-[#8E7334]/15 px-1.5 py-0.5 align-middle text-[12px] font-bold text-[#6B5520]">
-                VIP
-              </span>
-            )}
           </p>
           <p className="truncate text-[13px] text-[#5C5A54]">{currentAccount.role}</p>
         </div>

@@ -381,7 +381,7 @@ export function CanvasSetlistWidget({
             <button
               type="button"
               onClick={() => setVisible(boardId, false)}
-              title="Ascunde lista (o poți redeschide din bara DAW)"
+              title="Ascunde lista (o poți redeschide din bara de jos)"
               className="p-1 rounded-lg opacity-60 hover:opacity-100 hover:bg-current/10 transition-colors"
             >
               <X className="w-3.5 h-3.5" />
@@ -573,7 +573,7 @@ export function CanvasSetlistWidget({
                           <button
                             type="button"
                             onClick={(e) => handleAuditionKey(e, row)}
-                            title={`Ascultă tonalitatea ${row.key} și setează pe bara DAW`}
+                            title={`Ascultă tonalitatea ${row.key} și setează pe bara de jos`}
                             className={cn(
                               'inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-mono text-[11px] font-bold border transition-all active:scale-95',
                               auditioningItemId === item.id

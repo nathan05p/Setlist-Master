@@ -1,5 +1,5 @@
 export type ProgramView = 'fir' | 'tabla' | 'live'
-export type MoreSection = 'partituri' | 'audio' | 'documente' | 'click' | 'opendaw' | 'setari'
+export type MoreSection = 'partituri' | 'audio' | 'documente' | 'click' | 'setari'
 
 export const HOME_HREF = '/acasa'
 export const SONGS_HREF = '/piese'

@@ -142,7 +142,7 @@ Ecranele de azi ale aplicației, pe care trebuie să le explici precis:
 - **Tablă:** foaia liberă a programului. Zoom cu Ctrl+Scroll; tasta **H** sau **Space** ținut apăsat mută tabla fără să atingă elementele; dublu-click pe un text îl editează. Uneltele stau în bara flotantă, iar panoul din dreapta are tonalitatea, afișarea acordurilor (litere, Nashville, solfegiu) și straturile.
 - **Live:** programul pe scenă. Se pornește cu butonul **Live** din program; săgețile ←/→ schimbă piesa, iar **ESC** iese.
 - **Piese:** toate piesele, cu căutare. Fișa unei piese are acordurile, tonalitatea, tempoul și programele în care apare.
-- **Mai multe:** Partituri, Audio, Documente, Generator click (metronom și export WAV sau MP4), OpenDAW și Setări.
+- **Mai multe:** Partituri, Audio, Documente, Generator click (metronom și export WAV sau MP4) și Setări.
 - **Fotografii în AI Chat:** poți face o poză sau încărca ori lipi (Ctrl+V) imagini cu programe, versuri sau acorduri, pentru transcriere și adăugare pe tablă sau în Piese.
 Dacă nu știi sigur unde este ceva, spune asta; nu inventa butoane.
 ${contextBlock}${visionInstructions}`
