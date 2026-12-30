@@ -2,16 +2,16 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, GalleryHorizontal, GalleryVertical } from 'lucide-react'
-import type { Direction } from '@/lib/boardArrange'
+import { ArrowRight } from 'lucide-react'
 import { programHref } from '@/features/shell/routes'
 import { cn } from '@/lib/utils'
 import { stepTexts as t } from './texts'
-import type { BoardStep } from './useBoardStep'
+import type { BoardLayout, BoardStep } from './useBoardStep'
 
-const WAYS: [Direction, string, string, typeof GalleryVertical][] = [
-  ['vertical', t.vertical, t.verticalHint, GalleryVertical],
-  ['horizontal', t.horizontal, t.horizontalHint, GalleryHorizontal],
+const WAYS: [BoardLayout, string, string][] = [
+  ['vertical', t.vertical, t.verticalHint],
+  ['horizontal', t.horizontal, t.horizontalHint],
+  ['a4', t.a4, t.a4Hint],
 ]
 const MAIN =
   'inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#FAF9F6] px-4 text-[15px] font-bold text-[#1F1F1D] transition-colors hover:bg-[#D9CCA8]'
@@ -56,12 +56,12 @@ export function BoardStepControls({ programId, step, isReplace = false }: BoardS
       <fieldset className="min-w-0">
         <legend className="sr-only">{t.direction}</legend>
         <div className="flex rounded-full bg-white/10 p-0.5">
-          {WAYS.map(([id, label, hint, Icon]) => (
+          {WAYS.map(([id, label, hint]) => (
             <label
               key={id}
               title={hint}
               className={cn(
-                'relative flex h-11 cursor-pointer items-center gap-2 rounded-full px-3.5 text-[14px] font-bold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#D9CCA8]',
+                'relative flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full px-3 text-[14px] font-bold transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[#D9CCA8]',
                 direction === id ? 'bg-[#D9CCA8] text-[#1F1F1D]' : 'text-[#C8C5BA] hover:text-[#FAF9F6]'
               )}
             >
@@ -73,7 +73,6 @@ export function BoardStepControls({ programId, step, isReplace = false }: BoardS
                 onChange={() => setDirection(id)}
                 className="absolute inset-0 cursor-pointer opacity-0"
               />
-              <Icon aria-hidden="true" className="h-4 w-4" />
               {label}
             </label>
           ))}

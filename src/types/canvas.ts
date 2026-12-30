@@ -40,4 +40,12 @@ export interface CanvasLayer {
   programItemId?: string
   /** Tells whether the song's chart has changed since these layers were made */
   chartStamp?: string
+  /** Set while the board is on A4 pages: the width of a page, the place on the free board and the one it was given */
+  sheet?: {
+    width: number
+    from?: { x: number; y: number; width?: number; height?: number }
+    at?: { x: number; y: number }
+  }
+  /** The song on whose page this was put, when it stands too far from it on the free board to tell */
+  withSong?: string
 }

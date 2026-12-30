@@ -15,6 +15,7 @@ Ramura `feat/meniu-unelte-harta`, pornită din `2e34408`. Ideile vin din documen
 | Meniu | Bara din stânga a dispărut: cardurile de pe Acasă sunt meniul pe ecran mare, iar celelalte ecrane au „Acasă” sus. Telefonul își păstrează bara de jos. |
 | Intrarea în program (`view=intrare`) | Fir și Tablă mari, în centru; dedesubt piesele cu tonalități, ce e de completat și metronomul. Comutatorul dintre ele stă în mijlocul barei. |
 | De la Fir la Tablă | Întâi Firul, apoi piesele se așază singure pe tablă, vertical sau orizontal (`src/lib/boardArrange.ts`). Ce e scris pe o piesă se mută odată cu ea; piesele așezate de mână nu se mută decât la cerere. |
+| Foi A4 | Tabla se vede Liber sau pe foi A4, una sub alta (`src/lib/boardPages.ts`). Fiecare lucru ține minte locul liber (`sheet`), deci trecerea nu pierde nimic; PDF-ul are aceleași foi. |
 
 ## Hotărâri
 

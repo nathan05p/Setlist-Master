@@ -1,7 +1,7 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Stage, Layer, Transformer } from 'react-konva'
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Group, Layer, Rect, Stage, Text, Transformer } from 'react-konva'
 import { isKeyboardFocused, isTypingTarget } from '@/lib/keyboard'
 import { useCanvasStore, DraggingSongPreview } from '@/store/useCanvasStore'
 import { selectActiveBoardId, useWorkspaceStore } from '@/store/useWorkspaceStore'
@@ -11,7 +11,9 @@ import { useBoardProgram } from '@/hooks/use-board-program'
 import { createChordLabeler, getBoardSongs, type LabelContext } from '@/lib/boardSongs'
 import { editChord } from '@/lib/boardChords'
 import { fitBounds, getLayersBounds } from '@/lib/boardGeometry'
+import { pageOf, pagesOf } from '@/lib/boardPages'
 import { cancelStageMotion, moveStageTo } from '@/lib/stageMotion'
+import { boardCursor, type BoardCursor } from './boardCursor'
 import { BoardLayerNode, resolveAdaptiveColor } from './BoardLayerNode'
 import type { CanvasLayer } from '@/types/canvas'
 import {
@@ -40,6 +42,10 @@ import {
   Sparkles,
   X,
 } from 'lucide-react'
+
+/** How long the board takes to turn into pages, and the most things that glide on the way */
+const SWITCH_MS = 460
+const MOST_GLIDING = 1500
 
 interface CanvasBoardProps {
   isDarkSurface?: boolean
@@ -129,6 +135,9 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
     [presentation?.layers, allLayers, activeBoardId]
   )
 
+  const pages = useMemo(() => pagesOf(layers), [layers])
+  const isPages = pages.length > 0
+
   const isDarkCanvas =
     isDarkSurface !== undefined
       ? isDarkSurface
@@ -176,15 +185,33 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
   // Songs laid just before, from the program: they are all shown, not only the first
   const isArriving = useRef(recentlyAddedIds.length > 0)
   useEffect(() => {
-    if (mode !== 'EDIT' || size.width === 0 || framedBoardRef.current === activeBoardId) return
-    framedBoardRef.current = activeBoardId
+    const view = `${activeBoardId} ${isPages ? 'pages' : 'free'}`
+    if (mode !== 'EDIT' || size.width === 0 || framedBoardRef.current === view) return
+    const isSwitch = !!framedBoardRef.current?.startsWith(`${activeBoardId} `)
+    framedBoardRef.current = view
     const songsOnBoard = getBoardSongs(layers, songs)
-    const all = isArriving.current ? getLayersBounds(layers) : null
+    const isArrival = isArriving.current
     isArriving.current = false
-    const target =
-      all ??
-      (songsOnBoard.find((s) => s.songId === currentSongId) ?? songsOnBoard[0])?.bounds ??
-      getLayersBounds(layers)
+    const current = songsOnBoard.find((s) => s.songId === currentSongId)
+    if (isPages) {
+      const page = current && !isArrival ? pageOf(pages, current.bounds) : pages[0]
+      const isNarrow = size.width < 640
+      const side = isNarrow ? 10 : 48
+      // A whole page is too small to read on a phone, so its empty right side may stay out of view
+      const ink = getLayersBounds(layers.filter((l) => l.type === 'TEXT' && l.x < page.width))
+      const width = isNarrow && ink ? Math.min(page.width, Math.max(page.width * 0.58, ink.x + ink.width + 24)) : page.width
+      moveStageTo(
+        fitBounds({ ...page, width }, {
+          viewport: size,
+          inset: { top: isNarrow ? 76 : 96, right: side, bottom: 96, left: side },
+          readingScale: 1,
+        }),
+        isSwitch ? SWITCH_MS : 0
+      )
+      return
+    }
+    const all = isArrival ? getLayersBounds(layers) : null
+    const target = all ?? (current ?? songsOnBoard[0])?.bounds ?? getLayersBounds(layers)
     if (!target) {
       resetView()
       return
@@ -196,9 +223,30 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
         minScale: all ? 0.42 : 0.5,
         readingScale: all && all.width > all.height ? undefined : 1,
       }),
-      0
+      isSwitch ? SWITCH_MS : 0
     )
-  }, [mode, size, activeBoardId, layers, songs, currentSongId, resetView])
+  }, [mode, size, activeBoardId, layers, songs, currentSongId, resetView, isPages, pages])
+
+  // Between the free board and the pages everything glides to its new place
+  const shownRef = useRef({ boardId: activeBoardId, isPages, layers })
+  useLayoutEffect(() => {
+    const before = shownRef.current
+    shownRef.current = { boardId: activeBoardId, isPages, layers }
+    const stage = stageRef.current
+    if (!stage || before.boardId !== activeBoardId || before.isPages === isPages) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const from = new Map(before.layers.map((l) => [l.id, l]))
+    layers.slice(0, MOST_GLIDING).forEach((l) => {
+      const old = from.get(l.id)
+      const node = stage.findOne(`#layer-${l.id}`)
+      if (!old || !node || (old.x === l.x && old.y === l.y)) return
+      node.position({ x: old.x, y: old.y })
+      node.to({ x: l.x, y: l.y, duration: SWITCH_MS / 1000, easing: Konva.Easings.EaseInOut })
+    })
+    const sheets = stage.findOne('#pages')
+    sheets?.opacity(0)
+    sheets?.to({ opacity: 1, duration: SWITCH_MS / 1000 })
+  }, [activeBoardId, isPages, layers])
 
   // Smooth staggered Konva spring-drop animation for newly added layers
   const animTimeoutsRef = useRef<ReturnType<typeof setTimeout>[]>([])
@@ -992,7 +1040,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
     labelOf({ ...layer, content: { ...layer.content, display_format: 'letters' } })
 
   // Cursor style
-  const getCursorStyle = () => {
+  const getCursorStyle = (): BoardCursor => {
     if (placingLyrics || placingChords || placingSetlist) return 'crosshair'
     if (isViewPanMode) return isStageDragging ? 'grabbing' : 'grab'
     if (currentTool === 'pencil' || currentTool === 'highlighter') return 'crosshair'
@@ -1529,7 +1577,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
       )}
 
       <Stage
-        style={{ cursor: getCursorStyle() }}
+        style={{ cursor: boardCursor(getCursorStyle(), isDarkCanvas) }}
         ref={stageRef}
         width={Math.max(1, size.width)}
         height={Math.max(1, size.height)}
@@ -1562,6 +1610,40 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
           }
         }}
       >
+        {/* On a surface of their own, so that the eraser does not cut through the paper */}
+        {isPages && (
+          <Layer listening={false}>
+            <Group id="pages">
+              {pages.map((page, i) => (
+                <Group key={i} x={page.x} y={page.y}>
+                  <Rect
+                    width={page.width}
+                    height={page.height}
+                    cornerRadius={4}
+                    fill={isDarkCanvas ? '#1E1E1B' : '#FFFFFF'}
+                    stroke={isDarkCanvas ? '#3A3A36' : '#DFDDD5'}
+                    strokeWidth={1}
+                    shadowColor={isDarkCanvas ? 'rgba(0, 0, 0, 0.5)' : 'rgba(26, 26, 24, 0.16)'}
+                    shadowBlur={26}
+                    shadowOffsetY={10}
+                  />
+                  <Text
+                    x={page.width - 155}
+                    y={44}
+                    width={100}
+                    align="right"
+                    text={`${i + 1} / ${pages.length}`}
+                    fontSize={14}
+                    lineHeight={1.6}
+                    fontFamily="JetBrains Mono"
+                    fontStyle="bold"
+                    fill={isDarkCanvas ? '#A9A69B' : '#6F6D66'}
+                  />
+                </Group>
+              ))}
+            </Group>
+          </Layer>
+        )}
         <Layer>
           {layers.map((layer) => {
             const canInteract = !isViewPanMode && currentTool === 'pointer'

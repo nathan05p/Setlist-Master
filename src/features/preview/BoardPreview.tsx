@@ -5,6 +5,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { LibrarySong, Program } from '@/domain/model'
 import { songsForProgram } from '@/domain/program'
 import { chordPillWidth, getLayersBounds } from '@/lib/boardGeometry'
+import { isHiddenOnPages, pagesOf } from '@/lib/boardPages'
 import { createChordLabeler, keyRowsOf } from '@/lib/boardSongs'
 import { cn } from '@/lib/utils'
 import { useCanvasStore } from '@/store/useCanvasStore'
@@ -34,7 +35,8 @@ export const BoardPreview = memo(function BoardPreview({ program, songs, span = 
   const rows = useMemo(() => songsForProgram(program, songs), [program, songs])
 
   const picture = useMemo(() => {
-    const bounds = getLayersBounds(layers)
+    const pages = pagesOf(layers)
+    const bounds = pages[0] ?? getLayersBounds(layers)
     if (!bounds) return null
     const labelOf = createChordLabeler(layers, {
       songs,
@@ -45,7 +47,9 @@ export const BoardPreview = memo(function BoardPreview({ program, songs, span = 
     const width = Math.min(bounds.width + 80, span)
     return {
       box: [bounds.x - 40, bounds.y - 40, width, width * 0.6].join(' '),
+      pages: pages.slice(0, 2),
       shapes: layers
+        .filter((l) => !isHiddenOnPages(l))
         .filter((l) => l.x < bounds.x + span && l.y < bounds.y + span * 1.2)
         .sort((a, b) => a.z_index - b.z_index)
         .slice(0, MOST)
@@ -63,6 +67,9 @@ export const BoardPreview = memo(function BoardPreview({ program, songs, span = 
     >
       {picture ? (
         <svg viewBox={picture.box} preserveAspectRatio="xMinYMin slice" className="h-full w-full">
+          {picture.pages.map((page) => (
+            <rect key={page.y} {...page} rx={4} fill="#FFFFFF" stroke="#D6D3C9" strokeWidth={2} />
+          ))}
           {picture.shapes}
         </svg>
       ) : (

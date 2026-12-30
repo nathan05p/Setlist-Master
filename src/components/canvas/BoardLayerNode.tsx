@@ -1,6 +1,7 @@
 import React from 'react'
 import { Arrow, Ellipse, Group, Line, Rect, Text } from 'react-konva'
 import { chordPillWidth } from '@/lib/boardGeometry'
+import { isHiddenOnPages } from '@/lib/boardPages'
 import type { CanvasLayer } from '@/types/canvas'
 
 const DARK_INK_SET = new Set([
@@ -68,6 +69,8 @@ export function BoardLayerNode({
   isPrint = false,
   interaction,
 }: BoardLayerNodeProps) {
+  if (isHiddenOnPages(layer)) return null
+
   const { content } = layer
   const base = {
     id: `layer-${layer.id}`,

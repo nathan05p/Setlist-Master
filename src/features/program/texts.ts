@@ -55,6 +55,8 @@ export const stepTexts = {
   verticalHint: 'Una sub alta, ca pe foaie. Bun pe telefon și tabletă.',
   horizontal: 'Orizontal',
   horizontalHint: 'Una lângă alta. Bun pe un ecran lat.',
+  a4: 'A4',
+  a4Hint: 'Fiecare piesă pe foaia ei, gata de tipărit.',
 
   place: 'Așază pe tablă',
   byHand: 'Le așez eu',

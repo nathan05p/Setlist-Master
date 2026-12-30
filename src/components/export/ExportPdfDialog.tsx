@@ -15,8 +15,10 @@ import {
 import { Button } from '@/components/ui/button'
 import { BoardLayerNode } from '@/components/canvas/BoardLayerNode'
 import { useBoardProgram } from '@/hooks/use-board-program'
+import { useCanvasStore } from '@/store/useCanvasStore'
 import { usePcoStore } from '@/store/usePcoStore'
 import { createBoardPdf, type PdfOptions } from '@/lib/boardPdf'
+import { isOnPages } from '@/lib/boardPages'
 import { createChordLabeler, type LiveProgram } from '@/lib/boardSongs'
 import { downloadBlob, toFileName } from '@/lib/fileName'
 import { uploadToPco } from '@/lib/pcoApi'
@@ -35,6 +37,12 @@ interface Result {
   pages: number
 }
 
+const PAGES = {
+  id: 'pages' as const,
+  label: 'Foile de pe tablă',
+  hint: 'Exact foile A4 pe care le vezi pe tablă',
+  icon: LayoutGrid,
+}
 const LAYOUTS = [
   {
     id: 'songs' as const,
@@ -56,14 +64,16 @@ export default function ExportPdfDialog({
   onOpenPcoDashboard,
   onOpenChordPro,
 }: ExportPdfDialogProps) {
-  const { title, songs, labelContext, buildProgram } = useBoardProgram()
+  const { boardId, title, songs, labelContext, buildProgram } = useBoardProgram()
+  const isPages = useCanvasStore((s) => isOnPages(s.layers.filter((l) => l.song_id === boardId)))
+  const layouts = isPages ? [PAGES, LAYOUTS[0]] : LAYOUTS
   const currentPlanId = usePcoStore((s) => s.currentPlanId)
 
-  const [options, setOptions] = useState<PdfOptions>({
-    layout: 'songs',
+  const [chosen, setOptions] = useState<Partial<Pick<PdfOptions, 'layout'>> & Omit<PdfOptions, 'layout'>>({
     includeNotes: true,
     includeChords: true,
   })
+  const options: PdfOptions = { ...chosen, layout: (layouts.find((l) => l.id === chosen.layout) ?? layouts[0]).id }
   const [printing, setPrinting] = useState<LiveProgram | null>(null)
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -114,7 +124,7 @@ export default function ExportPdfDialog({
 
   const handleGenerate = () => {
     reset()
-    setPrinting(buildProgram())
+    setPrinting(buildProgram(options.layout === 'pages' ? 'pages' : 'free'))
   }
 
   const handleUpload = async () => {
@@ -180,7 +190,7 @@ export default function ExportPdfDialog({
             <fieldset disabled={!!printing}>
               <legend className="mb-2 text-sm font-bold">Așezare în pagină</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {LAYOUTS.map(({ id, label, hint, icon: Icon }) => (
+                {layouts.map(({ id, label, hint, icon: Icon }) => (
                   <label
                     key={id}
                     className={cn(

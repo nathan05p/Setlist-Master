@@ -90,9 +90,7 @@ export function ProgramIntro({ program }: { program: Program }) {
                     ? stepTexts.boardWaits
                     : stage === 'placed' && !step.isTurned
                       ? t.boardHint
-                      : step.direction === 'vertical'
-                        ? stepTexts.verticalHint
-                        : stepTexts.horizontalHint
+                      : stepTexts[`${step.direction}Hint`]
                 }
                 badge={
                   stage === 'placed'

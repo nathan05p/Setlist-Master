@@ -11,7 +11,7 @@ export type Direction = 'horizontal' | 'vertical'
 const GAP: Record<Direction, number> = { horizontal: 76, vertical: 64 }
 const HEADER_HEIGHT = 34
 /** What a placed program has besides its songs: its name above them and the arrows between them */
-const TRIMMING_RE = /^slb-.*-(header|arrow-\d+)$/
+export const TRIMMING_RE = /^slb-.*-(header|arrow-\d+)$/
 
 export interface BoardState {
   /** Songs of the program that are not on its board, in program order */
@@ -64,7 +64,7 @@ export interface Arrangement {
 const shifted = (layers: CanvasLayer[], dx: number, dy: number) =>
   layers.map((l) => ({ ...l, x: Math.round(l.x + dx), y: Math.round(l.y + dy) }))
 
-const isInside = ({ x, y, width, height }: Bounds, box: Bounds) => {
+export const isInside = ({ x, y, width, height }: Bounds, box: Bounds) => {
   const cx = x + width / 2
   const cy = y + height / 2
   return cx >= box.x - 40 && cx <= box.x + box.width + 40 && cy >= box.y - 40 && cy <= box.y + box.height + 40
@@ -72,6 +72,15 @@ const isInside = ({ x, y, width, height }: Bounds, box: Bounds) => {
 
 const overlap = (a: Bounds, b: Bounds) =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+/** A heading with the number of its song in the program */
+export const withNumber = (heading: CanvasLayer, order: number): CanvasLayer => ({
+  ...heading,
+  content: {
+    ...heading.content,
+    text: String(heading.content.text).replace(/^\d{2}(?=\s{2})/, String(order).padStart(2, '0')),
+  },
+})
 
 /** Songs that are not on the board yet, each as a card at 0, 0; all of the same width */
 function newCards(rows: ProgramSong[], boardId: string, startZ: number) {
@@ -108,18 +117,13 @@ export function arrangeProgram({ boardId, layers, rows, songs, direction, title 
   const blocks = rows.map(({ item, order }) => {
     const song = drawn.get(item.id)
     if (!song) return cards.get(item.id)!
-    const number = String(order).padStart(2, '0')
     const own = layers.filter(
       (l) =>
         !moved.has(l.id) &&
         (song.layerIds.has(l.id) || (free.includes(l) && isInside(getLayersBounds([l])!, song.bounds)))
     )
     own.forEach((l) => moved.add(l.id))
-    return own.map((l) =>
-      l.id === song.headingId
-        ? { ...l, content: { ...l.content, text: String(l.content.text).replace(/^\d{2}(?=\s{2})/, number) } }
-        : l
-    )
+    return own.map((l) => (l.id === song.headingId ? withNumber(l, order) : l))
   })
 
   const boxes = blocks.map((block) => getLayersBounds(block)!)
