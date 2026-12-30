@@ -19,17 +19,21 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { Plus } from 'lucide-react'
 import { useProgramStore } from '@/data/useProgramStore'
 import type { LibrarySong, MomentItem, SongItem } from '@/domain/model'
+import { minutesOf } from '@/domain/duration'
 import { isTypingTarget } from '@/lib/keyboard'
+import { counted } from '@/lib/romanian'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { AddMomentDialog } from './AddMomentDialog'
 import { AddSongDialog } from './AddSongDialog'
 import { giveBackRoom, holdPlace } from './heldPlace'
 import { MomentRow } from './MomentRow'
 import { prefersReducedMotion, slideFrom } from './motion'
+import { ProgramClick } from './ProgramClick'
 import { moveRow, redoLast, removeRow, undoLast } from './programActions'
 import { KeyFact, SongRow } from './SongRow'
 import { headerTexts, threadTexts as t } from './texts'
 import { ThreadNode } from './ThreadNode'
+import { ToBoard } from './ToBoard'
 
 type Entry = { title: string } & (
   | { item: SongItem; song: LibrarySong; order: number }
@@ -42,7 +46,7 @@ const MODIFIERS = [onlyUpAndDown]
 const POINTER = { activationConstraint: { distance: 4 } }
 const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: 'auto' as const }
 const DROP = { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
-const ADD = 'inline-flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-bold transition-colors'
+const ADD = 'inline-flex h-12 items-center gap-2 rounded-full px-4 text-[15px] font-bold transition-colors sm:px-5'
 const QUIET = 'border border-[#C9C6BC] bg-[#FAF9F6] hover:border-[#354659]'
 const DARK = 'bg-[#1F1F1D] text-[#FAF9F6] hover:bg-[#354659]'
 
@@ -235,6 +239,8 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
   if (!program) return null
   const lifted = entries.find((e) => e.item.id === liftedId)
   const hasSongs = entries.some((e) => e.song)
+  const songCount = entries.filter((e) => e.song).length
+  const momentSeconds = program.items.reduce((sum, i) => sum + (i.kind === 'moment' ? (i.durationSec ?? 0) : 0), 0)
   const row = { programId, onToggle: toggle, onMove: move, onTakeOut: takeOut }
 
   return (
@@ -249,6 +255,18 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               <p className="mt-2 max-w-[44ch] text-balance text-[15px] leading-relaxed text-[#5C5A54]">{t.emptyHint}</p>
             </div>
           ) : (
+            <div className="flex flex-1 flex-col sm:my-7 sm:rounded-[14px] sm:border sm:border-[#E4E1D9] sm:bg-[#FDFCFA] sm:px-5 sm:shadow-[0_30px_60px_-44px_rgba(26,26,24,0.5)]">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 pt-3 text-[14px] text-[#5C5A54] sm:border-b sm:border-[#E4E1D9] sm:py-3">
+              <p>
+                {[
+                  songCount > 0 && counted(songCount, 'piesă', 'piese'),
+                  momentSeconds > 0 && t.moments(minutesOf(momentSeconds)),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {program.metronome && <ProgramClick programId={programId} metronome={program.metronome} />}
+            </div>
             <DndContext
               id={`fir-${programId}`}
               sensors={sensors}
@@ -260,7 +278,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               onDragCancel={letGo}
             >
               <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-                <ol ref={listRef} aria-label={t.rows} className="flex-1 pb-4 pt-3 sm:pt-6">
+                <ol ref={listRef} aria-label={t.rows} className="flex-1 pb-4 pt-2 sm:pt-4">
                   {entries.map((entry, i) => {
                     const shared = {
                       ...row,
@@ -287,12 +305,13 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
                 {lifted && <LiftedRow entry={lifted} />}
               </DragOverlay>
             </DndContext>
+            </div>
           )}
         </div>
       </div>
 
       <div className="shrink-0 border-t border-[#DFDDD5] pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-2.5 px-4 sm:px-6">
+        <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-2 px-3 sm:gap-2.5 sm:px-6">
           <button ref={addRef} type="button" onClick={() => setAdding('song')} className={`${ADD} ${hasSongs ? QUIET : DARK}`}>
             <Plus aria-hidden="true" className="h-4 w-4" />
             {t.addSong}
@@ -306,6 +325,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               {headerTexts.liveNeedsSong}
             </p>
           )}
+          <ToBoard program={program} />
         </div>
       </div>
 

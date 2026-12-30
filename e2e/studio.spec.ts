@@ -50,8 +50,8 @@ test('the chord studio leaves a chart as it was written', async ({ page }) => {
   await expect(studio).toBeVisible()
   await expect(studio.getByRole('button', { name: /Tabla/ })).toHaveCount(0)
   // Looking at the other views must not rewrite the text either
-  await studio.getByRole('button', { name: 'PCO Code' }).click()
-  await studio.getByRole('button', { name: 'Versuri', exact: true }).click()
+  await studio.getByRole('button', { name: 'ChordPro' }).click()
+  await studio.getByRole('button', { name: 'Text', exact: true }).click()
   await expect(studio.getByLabel('Text ChordPro')).toHaveValue(HAND_WRITTEN)
   await studio.getByRole('button', { name: 'Închide' }).click()
   await expect(studio).toHaveCount(0)
@@ -226,7 +226,7 @@ test('a kept draft can be dropped, and leaving on purpose keeps none', async ({ 
 test('text pasted in the studio is kept, and asks when the chart was changed since', async ({ page }) => {
   const pasted = '  G    D\nLampa   arde sus\n\n'
   await openStudio(page)
-  await press(page, 'Versuri')
+  await press(page, 'Text')
   await studioOf(page).getByLabel('Text ChordPro').fill(pasted)
   await page.goBack()
   await expect(studioOf(page).getByText('Ai modificări nesalvate.')).toBeVisible()

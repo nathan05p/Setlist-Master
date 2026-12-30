@@ -947,7 +947,7 @@ export function ClickGeneratorModal({ isOpen, onClose }: ClickGeneratorModalProp
             <div className={cn('p-5 rounded-3xl border space-y-4 flex-1 flex flex-col', cardCls)}>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold uppercase tracking-wider flex items-center gap-1.5">
-                  <Download className="w-4 h-4 text-[#354659]" /> Export Offline (DAW-ready)
+                  <Download className="w-4 h-4 text-[#354659]" /> Export pentru alte programe
                 </span>
                 <span className="font-mono text-[12px] font-bold text-[#4A4944]">
                   ~{formatFileSize(exportEstimate.estimatedBytes)}

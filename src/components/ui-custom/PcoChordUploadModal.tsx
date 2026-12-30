@@ -38,6 +38,8 @@ interface PcoChordUploadModalProps {
   onOpenChange: (open: boolean) => void
   initialPlanId?: string | null
   initialItem?: PcoItem | null
+  /** The song to send, where there is no board; without it, the one chosen on the board */
+  songId?: string
 }
 
 type SourceKind = 'board' | 'song' | 'pco'
@@ -47,6 +49,7 @@ export function PcoChordUploadModal({
   onOpenChange,
   initialPlanId,
   initialItem,
+  songId,
 }: PcoChordUploadModalProps) {
   const { layers, boardKey } = useCanvasStore()
   const { currentSongId } = useWorkspaceStore()
@@ -54,9 +57,9 @@ export function PcoChordUploadModal({
   const { plans, setPlansData, currentPlanId, currentPlanItems } = usePcoStore()
 
   const activeBoardId = useWorkspaceStore(selectActiveBoardId)
-  const activeSong = songs.find((s) => s.id === currentSongId) || null
+  const activeSong = songs.find((s) => s.id === (songId ?? currentSongId)) || null
 
-  const [source, setSource] = useState<SourceKind>('board')
+  const [source, setSource] = useState<SourceKind>(songId ? 'song' : 'board')
   const [normalizeHeaders, setNormalizeHeaders] = useState(true)
   const [chordPro, setChordPro] = useState('')
 

@@ -46,7 +46,7 @@ export function SongScreen() {
 
   return (
     <main className="mx-auto max-w-[1180px] px-3 pb-8 pt-2 sm:px-9 sm:pb-9 lg:grid lg:grid-cols-12 lg:gap-6 lg:pt-9">
-      <div className="hidden lg:sticky lg:top-9 lg:col-span-4 lg:block lg:h-[calc(100dvh-72px)]">
+      <div className="hidden lg:sticky lg:top-9 lg:col-span-4 lg:block lg:h-[calc(100dvh-124px)]">
         <SongList openId={id} />
       </div>
       <div ref={sheetRef} className="min-w-0 lg:col-span-8">

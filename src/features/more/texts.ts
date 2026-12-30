@@ -5,13 +5,13 @@ import { counted } from '@/lib/romanian'
 export const moreTexts = {
   title: 'Mai multe',
   sections: {
+    instrumente: { label: 'Instrumente', hint: 'Pian, game, acorduri și metronom' },
     partituri: { label: 'Partituri', hint: 'Foi în format ChordPro' },
     audio: { label: 'Audio', hint: 'Stem-uri, negative și demo-uri' },
     documente: { label: 'Documente', hint: 'Notițe pentru repetiții și echipă' },
     click: { label: 'Generator click', hint: 'Metronom și export WAV sau MP4' },
-    opendaw: { label: 'OpenDAW', hint: 'Mixer cu mai multe piste, în browser' },
     setari: { label: 'Setări', hint: 'Contul, notația acordurilor și copia datelor' },
-  } satisfies Record<MoreSection, { label: string; hint: string }>,
+  } satisfies Record<MoreSection | 'instrumente', { label: string; hint: string }>,
 }
 
 export const accountTexts = {
@@ -46,6 +46,7 @@ const SPARE_PARTS: Record<LeftOut, string> = {
   lists: 'așezarea listelor pe table',
   prefs: 'notația acordurilor și afișarea din Live',
   click: 'clickurile salvate',
+  map: 'așezarea hărții',
 }
 
 /** Also on the screen shown when the data cannot be opened */
@@ -92,8 +93,6 @@ export const audioTexts = {
   title: 'Audio',
   kinds: { stem: 'Stem', track: 'Negativ', click: 'Click', demo: 'Demo' },
   upload: 'Importă audio',
-  openDaw: 'OpenDAW',
-  openInDaw: 'Deschide în OpenDAW',
   sample: 'exemplu',
   instrument: 'Audio',
   stop: (title: string) => `Oprește ${title}`,
@@ -121,12 +120,4 @@ export const scoresTexts = {
   confirmText: 'Partitura nu mai poate fi recuperată.',
   contentLabel: 'Partitura în format ChordPro',
   empty: 'Nicio partitură încă. Scrie un titlu și apasă Adaugă.',
-}
-
-export const dawTexts = {
-  badge: 'Funcție Premium · VIP',
-  title: 'OpenDAW',
-  description:
-    'Mixer multitrack complet în browser: piste audio și MIDI, import de stem-uri, Piano Roll, înregistrare de la microfon, Master Bus și export WAV.',
-  activate: 'Activează previzualizarea VIP',
 }

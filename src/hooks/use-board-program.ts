@@ -12,6 +12,7 @@ import {
   type LabelContext,
   type LiveProgram,
 } from '@/lib/boardSongs'
+import { isOnPages, layFree, layOnPages } from '@/lib/boardPages'
 import { writeHeardChords } from '@/lib/boardChords'
 import type { CanvasLayer } from '@/types/canvas'
 
@@ -74,14 +75,15 @@ export function useBoardProgram() {
     [boardId, labelContext]
   )
 
+  /** As the board shows it, or as it is when free or on A4 pages */
   const buildProgram = useCallback(
-    (): LiveProgram =>
-      buildLiveProgram(
-        boardId,
-        useCanvasStore.getState().layers.filter((l) => l.song_id === boardId),
-        rows,
-        songs
-      ),
+    (view: 'shown' | 'free' | 'pages' = 'shown'): LiveProgram => {
+      const layers = useCanvasStore.getState().layers.filter((l) => l.song_id === boardId)
+      const program = buildLiveProgram(boardId, view === 'free' ? layFree(layers, songs) : layers, rows, songs)
+      // Songs that are not on the board get pages too
+      const isWhole = isOnPages(layers) && program.layers.length === layers.length
+      return view === 'pages' && !isWhole ? { ...program, layers: layOnPages(program.layers, rows, songs) } : program
+    },
     [boardId, rows, songs]
   )
 

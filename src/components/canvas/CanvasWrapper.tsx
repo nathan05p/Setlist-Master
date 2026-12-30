@@ -17,6 +17,7 @@ import { AiStudioPanel } from '@/components/ai/AiStudioPanel'
 import { SmartChordStudioModal } from '@/components/ui-custom/SmartChordStudioModal'
 import { CanvasBoard } from './LazyBoard'
 import { LiveStage } from './LiveStage'
+import { PagesSwitch } from './PagesSwitch'
 import { BoardUpdatesBar } from './BoardUpdatesBar'
 import { AskKeyDialog, type AskKey } from './AskKeyDialog'
 import { stepsOf, transposeTo, type KeyTarget } from '@/data/songKey'
@@ -532,6 +533,8 @@ export default function CanvasWrapper({ onExitLive }: CanvasWrapperProps) {
                 ))}
               </div>
             )}
+
+            <PagesSwitch key={activeBoardId} isDarkSurface={isDarkCanvas} />
 
             <div
               className={cn(

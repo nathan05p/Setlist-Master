@@ -6,6 +6,7 @@ import {
   CLICK_KEY,
   HUB_KEY,
   LIBRARY_KEY,
+  MAP_KEY,
   PREFS_KEY,
   PROGRAMS_KEY,
 } from '@/lib/storageKeys'
@@ -47,6 +48,7 @@ const isProgram = shape({
   date: optional(isDay),
   lastOpenedAt: optional(isText),
   source: optional(shape(each(isText, 'serviceTypeId', 'planId'))),
+  metronome: optional(shape({ bpm: isNumber, meter: isText })),
   items: listById((row) => isSongRow(row) || isMoment(row)),
 })
 
@@ -124,4 +126,9 @@ export const ACCEPTS: Record<string, (value: SavedValue) => boolean> = {
     })(state),
   [CLICK_KEY]: ({ state }) =>
     shape({ config: isClick, presets: listOf(shape({ ...each(isText, 'id', 'name'), config: isClick })) })(state),
+  [MAP_KEY]: ({ state }) =>
+    isRaw(state.places) &&
+    Object.values(state.places).every(shape(each(isNumber, 'x', 'y'))) &&
+    listById(shape(each(isText, 'id', 'title')))(state.groups) &&
+    listOf(shape(each(isText, 'from', 'to')))(state.links),
 }

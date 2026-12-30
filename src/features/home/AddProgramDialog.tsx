@@ -87,7 +87,7 @@ function NewProgramForm({ nameRef, onCancel }: NewProgramFormProps) {
     }
     isCreated.current = true
     const id = useProgramStore.getState().createProgram({ title, date: date || null })
-    router.push(programHref(id, 'fir'))
+    router.push(programHref(id, 'intrare'))
   }
 
   return (

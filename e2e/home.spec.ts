@@ -31,7 +31,7 @@ test('a new user creates a program', async ({ page }) => {
   await page.getByLabel('Numele programului').fill('Duminică dimineața')
   await page.getByLabel('Data').fill('2027-01-03')
   await page.getByRole('button', { name: 'Creează' }).click()
-  await expect(page).toHaveURL(/\/program\?id=.+&view=fir/)
+  await expect(page).toHaveURL(/\/program\?id=.+&view=intrare/)
   expect((await stored(page, 'setlist-programs-v1')).programs).toMatchObject([
     { title: 'Duminică dimineața', date: '2027-01-03', items: [] },
   ])
@@ -43,7 +43,7 @@ test('a double press creates one program and one step back', async ({ page }) =>
   await page.getByLabel('Numele programului').fill('Duminică dimineața')
   const before = await page.evaluate(() => history.length)
   await page.getByRole('button', { name: 'Creează' }).dblclick()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   expect((await stored(page, 'setlist-programs-v1')).programs).toHaveLength(1)
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
   await page.goBack()
@@ -56,7 +56,7 @@ test('a double press creates one program and one step back', async ({ page }) =>
     input.form!.requestSubmit()
     input.form!.requestSubmit()
   })
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   expect((await stored(page, 'setlist-programs-v1')).programs).toHaveLength(2)
 })
 
@@ -64,7 +64,7 @@ test('a double press on the example or on the card counts once', async ({ page }
   await openAs(page, {}, '/acasa')
   const before = await page.evaluate(() => history.length)
   await page.getByRole('button', { name: 'Vezi un exemplu' }).dblclick()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   expect((await stored(page, 'setlist-programs-v1')).programs).toHaveLength(1)
   expect(await songTitles(page)).toHaveLength(2)
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
@@ -73,7 +73,7 @@ test('a double press on the example or on the card counts once', async ({ page }
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Exemplu: program de duminică')
   await page.goBack()
   await page.getByRole('link', { name: 'Continuă pregătirea' }).dblclick()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   expect(await page.evaluate(() => history.length)).toBe(before + 1)
 })
 
@@ -92,7 +92,7 @@ test('the example is added only on request and can be deleted', async ({ page })
   await expect(page.getByRole('button', { name: 'Vezi un exemplu' })).toBeVisible()
   expect((await stored(page, 'setlist-programs-v1')).programs).toEqual([])
   await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
-  await expect(page).toHaveURL(/\/program\?id=.+&view=fir/)
+  await expect(page).toHaveURL(/\/program\?id=.+&view=intrare/)
 
   const { programs } = await stored(page, 'setlist-programs-v1')
   const { songs } = await stored(page, 'setlist-library-v3')
@@ -117,7 +117,7 @@ test('the example is added only on request and can be deleted', async ({ page })
 test('a changed song of the example stays when the example is deleted', async ({ page }) => {
   await openAs(page, {}, '/acasa')
   await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   await change(page, 'setlist-library-v3', `state.songs[0].notes = 'Intru încet'`)
   await page.getByRole('button', { name: /^Șterge/ }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Șterge' }).click()
@@ -128,7 +128,7 @@ test('a changed song of the example stays when the example is deleted', async ({
 test('a song of the example with a recording tied to it stays too', async ({ page }) => {
   await openAs(page, {}, '/acasa')
   await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   const { songs } = await stored(page, 'setlist-library-v3')
   await page.goto('/acasa')
   // The same database and store as src/lib/audio/audioStorage.ts
@@ -175,7 +175,7 @@ test('the other programs are grouped, and the past ones open on request', async 
   await expect(list(page, 'Trecute')).toContainText('Duminică, 20 decembrie')
   await expect(list(page, 'Trecute').getByText('acum 9 zile', { exact: true })).toBeVisible()
   await page.getByRole('link', { name: 'Listă veche' }).click()
-  await expect(page).toHaveURL('/program?id=p4&view=fir')
+  await expect(page).toHaveURL('/program?id=p4&view=intrare')
 })
 
 test('what is missing leads to the first song that lacks it', async ({ page }) => {
@@ -348,7 +348,7 @@ test('Planning Center opens from the empty screen and from the dialog', async ({
   await expect(page.getByRole('button', { name: 'Din Planning Center' })).toBeFocused()
 
   await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   await page.goto('/acasa')
   const add = page.getByRole('button', { name: 'Adaugă program' })
   await add.click()

@@ -9,6 +9,7 @@ export const PREFS_KEY = 'setlist-prefs-v1'
 export const CANVAS_KEY = 'setlist-canvas-v3'
 export const HUB_KEY = 'setlist-hub-store-v1'
 export const CLICK_KEY = 'setlist-click-store-v1'
+export const MAP_KEY = 'setlist-map-v1'
 /** In sessionStorage: each tab has its own unsaved work */
 export const STUDIO_DRAFTS_KEY = 'setlist-studio-drafts-v1'
 /** In sessionStorage, for each program: where Live is, for a reload during the service */

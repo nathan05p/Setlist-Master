@@ -1,3 +1,5 @@
+import { counted } from '@/lib/romanian'
+
 const quoted = (title: string) => `„${title}”`
 
 export const programTexts = {
@@ -33,6 +35,63 @@ export const headerTexts = {
     `Ai acum ${quoted(title)}, fără dată. Notele „doar duminica asta” au rămas la original.`,
 }
 
+/** The way from Fir to Tablă */
+export const stepTexts = {
+  emptyTitle: 'Începe cu Firul',
+  emptyHint: 'Pune piesele în ordine. Apoi Tabla le primește gata așezate.',
+  newTitle: 'Cum vrei programul pe tablă?',
+  newHint: 'Piesele din Fir se așază singure, în ordine. Pe tablă le poți muta oricând.',
+  partialTitle: 'Ai piese noi în Fir',
+  partialHint: 'Nu sunt încă pe tablă. Le poți adăuga dintr-o apăsare.',
+
+  firstStep: 'primul pas',
+  nextStep: 'urmează',
+  inThread: (count: number) => `${counted(count, 'piesă', 'piese')} în ordine`,
+  newSongs: (count: number) => counted(count, 'piesă nouă', 'piese noi'),
+  boardWaits: 'Se deschide cu piesele puse în Fir',
+
+  direction: 'Așezarea pe tablă',
+  vertical: 'Vertical',
+  verticalHint: 'Una sub alta, ca pe foaie. Bun pe telefon și tabletă.',
+  horizontal: 'Orizontal',
+  horizontalHint: 'Una lângă alta. Bun pe un ecran lat.',
+  a4: 'A4',
+  a4Hint: 'Fiecare piesă pe foaia ei, gata de tipărit.',
+
+  place: 'Așază pe tablă',
+  byHand: 'Le așez eu',
+  add: 'Adaugă pe tablă',
+  turn: 'Rearanjează',
+  asItIs: 'Doar deschide',
+  reorder: 'Ordinea din Fir',
+  openBoard: 'Deschide Tabla',
+  openEmpty: 'Deschide tabla goală',
+  toBoard: 'Pune pe tablă',
+  toBoardShort: 'Pe tablă',
+
+  arranged: 'Piesele sunt pe tablă, în ordinea din Fir.',
+  added: 'Piesele noi sunt pe tablă.',
+  undo: 'Anulează',
+}
+
+export const introTexts = {
+  title: 'Cum vrei să lucrezi?',
+  hint: 'Același program, văzut în două feluri. Poți trece oricând de la unul la altul.',
+  threadHint: 'Ordinea serviciului, de sus în jos',
+  boardHint: 'Spațiu liber pentru acorduri, notițe și idei',
+  last: 'aici ai rămas',
+  order: 'În program',
+  keys: 'Tonalitățile, în ordine',
+  firstSong: 'Adaugă prima piesă',
+  missing: 'De completat',
+  noChart: 'fără acorduri',
+  noKey: 'fără ton',
+  others: (count: number) => `și încă ${count}`,
+  nothingMissing: 'Fiecare piesă are acorduri și ton',
+  metronome: 'Metronomul programului',
+  addMetronome: 'Alege un tempo',
+}
+
 export const threadTexts = {
   rows: 'Ordinea programului',
   emptyTitle: 'Programul începe cu o piesă',
@@ -61,6 +120,11 @@ export const threadTexts = {
   moved: (title: string, isDown: boolean) => `Am mutat ${quoted(title)} mai ${isDown ? 'jos' : 'sus'}.`,
   putBack: (title: string) => `Am pus ${quoted(title)} înapoi.`,
   cannotUndo: 'Nu se mai poate anula: rândul sau piesa nu mai există.',
+
+  moments: (minutes: number) => `${minutes} min de momente`,
+  programClick: (bpm: number, meter: string) => `Metronomul programului, ${bpm} BPM, ${meter}`,
+  removeClick: 'Scoate metronomul din program',
+  clickRemoved: 'Metronomul a fost scos din program.',
 
   note: 'Notiță',
   addTransition: '+ tranziție',

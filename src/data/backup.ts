@@ -7,6 +7,7 @@ import {
   CLICK_KEY,
   HUB_KEY,
   LIBRARY_KEY,
+  MAP_KEY,
   OLD_LIBRARY_KEY,
   OLD_ORDER_KEY,
   PREFS_KEY,
@@ -31,6 +32,7 @@ export const BACKUP_KEYS = [
   CANVAS_KEY,
   HUB_KEY,
   CLICK_KEY,
+  MAP_KEY,
   // Kept as they were before the migration; the only data in a copy made before it
   OLD_LIBRARY_KEY,
   OLD_ORDER_KEY,
@@ -74,7 +76,7 @@ export function downloadBackup(keys?: string[]): void {
 }
 
 /** Holds no program and no song, so one that is damaged is left out instead of refusing the copy */
-const SPARE = { [BOARD_WIDGET_KEY]: 'lists', [PREFS_KEY]: 'prefs', [CLICK_KEY]: 'click' } as const
+const SPARE = { [BOARD_WIDGET_KEY]: 'lists', [PREFS_KEY]: 'prefs', [CLICK_KEY]: 'click', [MAP_KEY]: 'map' } as const
 export type LeftOut = (typeof SPARE)[keyof typeof SPARE]
 
 type Texts = Record<string, string>

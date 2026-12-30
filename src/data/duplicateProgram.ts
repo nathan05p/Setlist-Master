@@ -7,7 +7,7 @@ import { newId, useProgramStore } from './useProgramStore'
  * for that day of a song stays behind. Returns its id.
  */
 export function duplicateProgram(id: string, title: string): string | null {
-  const { programs, createProgram } = useProgramStore.getState()
+  const { programs, createProgram, updateProgram } = useProgramStore.getState()
   const source = programs.find((p) => p.id === id)
   if (!source) return null
 
@@ -20,6 +20,7 @@ export function duplicateProgram(id: string, title: string): string | null {
     return { ...copy, note: '', ...(copy.keyHint && source.source && { keyHintFrom: 'plan' as const }) }
   })
   const copyId = createProgram({ title, details: source.details, items })
+  if (source.metronome) updateProgram(copyId, { metronome: source.metronome })
 
   // The end of a layer's id says what it is, so the old one stays inside the new one
   const layerId = (old: string) => `${copyId}-${old}`

@@ -82,7 +82,7 @@ function ProgramRow({ program, songs, today, onDated, onDeleted }: ProgramRowPro
       <div className="min-w-0 flex-1 py-1 sm:flex sm:items-center sm:justify-between sm:gap-6">
         <div className="min-w-0">
           <Link
-            href={programHref(program.id, 'fir')}
+            href={programHref(program.id, 'intrare')}
             data-program={program.id}
             className="text-[16px] font-bold leading-snug [overflow-wrap:anywhere] after:absolute after:inset-0"
           >

@@ -1,11 +1,13 @@
 import type Konva from 'konva'
 import type { CanvasLayer } from '@/types/canvas'
 import { getLayerBounds, getLayersBounds, type Bounds } from '@/lib/boardGeometry'
+import { pagesOf } from '@/lib/boardPages'
 import { getBoardSongs, type LiveProgram } from '@/lib/boardSongs'
 import type { Song } from '@/types/database'
 
 export interface PdfOptions {
-  layout: 'songs' | 'board'
+  /** 'pages' prints the A4 pages of the board as they are */
+  layout: 'songs' | 'board' | 'pages'
   includeNotes: boolean
   includeChords: boolean
 }
@@ -171,7 +173,14 @@ export async function createBoardPdf(
 
   const pages: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; label: string }[] = []
 
-  if (options.layout === 'board') {
+  if (options.layout === 'pages') {
+    const visible = new Set(wanted(program.layers, options).map((l) => l.id))
+    for (const area of pagesOf(program.layers)) {
+      const page = newPage(false)
+      draw(page.ctx, visible, area, page.canvas.width / area.width, 0, 0)
+      pages.push({ ...page, label: '' })
+    }
+  } else if (options.layout === 'board') {
     const layers = wanted(program.layers, options)
     const content = getLayersBounds(layers)
     if (content) {
@@ -225,7 +234,8 @@ export async function createBoardPdf(
     const numberWidth = ctx.measureText(number).width
     ctx.fillText(number, canvas.width - MARGIN - numberWidth, MARGIN)
     const heading = label && pages[i - 1]?.label === label ? `${title} · ${label} (continuare)` : title
-    ctx.fillText(heading, MARGIN, MARGIN, canvas.width - MARGIN * 2 - numberWidth - mm(6))
+    // The pages of the board carry the name of the program themselves
+    if (options.layout !== 'pages') ctx.fillText(heading, MARGIN, MARGIN, canvas.width - MARGIN * 2 - numberWidth - mm(6))
 
     const landscape = canvas.width > canvas.height
     const [w, h] = landscape ? [A4.long, A4.short] : [A4.short, A4.long]

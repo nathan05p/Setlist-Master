@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { openAs, PROGRAMS } from './support'
 
 // Text that stays in the code of each library after it is made smaller
-const HEAVY = { 'the sound engine': /TONE_SILENCE_LOGGING/, 'the board': /Konva (has|warning|error)/, OpenDAW: /co-inginerul OpenDAW/ }
+const HEAVY = { 'the sound engine': /TONE_SILENCE_LOGGING/, 'the board': /Konva (has|warning|error)/ }
 
 /** The heavy parts of the app that were downloaded, also ahead of time for the pages linked here */
 function watch(page: Page) {

@@ -68,7 +68,7 @@ export function DawTransportDock({
   // The click starts from the tempo, meter and key of the song being worked on
   // A row can have its own key and tempo for this program
   // A song whose key is unknown leaves the board's key, which its chords are read in
-  const { rows, song, currentRow, keyTarget } = useBoardProgram()
+  const { rows, song, currentRow, keyTarget, program } = useBoardProgram()
   const songKey =
     currentRow?.key ||
     (song?.original_key ? transposeKeyName(song.original_key, song.transpose_steps || 0) : null)
@@ -81,8 +81,10 @@ export function DawTransportDock({
   const known = keysFrom(song?.original_key || '')
   const songKeys = known.length ? known : KEY_CHOICES
   const offered = !song ? roots : songKey && !songKeys.includes(songKey) ? [songKey, ...songKeys] : songKeys
-  const songTempo = currentRow?.bpm || song?.tempo
-  const songMeter = currentRow?.meter || song?.time_signature
+  // Without a chosen song, the metronome attached to the program is meant
+  const programClick = song ? null : program?.metronome
+  const songTempo = currentRow?.bpm || song?.tempo || programClick?.bpm
+  const songMeter = currentRow?.meter || song?.time_signature || programClick?.meter
   useEffect(() => {
     if (!songKey) {
       setPitchMode('major')
@@ -266,7 +268,7 @@ export function DawTransportDock({
             }
           }}
           onDoubleClick={() => setOffset({ x: 0, y: 0 })}
-          title="Trage bara DAW oriunde pe tablă (dublu-click pentru recentrare)"
+          title="Trage bara oriunde pe tablă (dublu-click pentru recentrare)"
           className="p-1 rounded-lg opacity-50 hover:opacity-100 cursor-grab active:cursor-grabbing touch-none"
         >
           <GripVertical className="w-3.5 h-3.5" />

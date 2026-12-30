@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { dataWith, listen, LONG_PROGRAM, newProgram, openAs, PROGRAMS, savedSong } from './support'
+import { dataWith, listen, LONG_PROGRAM, newProgram, enter, openAs, PROGRAMS, savedSong } from './support'
 
 const thread = (page: Page) => page.getByRole('list', { name: 'Ordinea programului' })
 const row = (page: Page, title: string) =>
@@ -421,6 +421,7 @@ test('an empty program invites the first song and explains why Live is off', asy
 test('the example shows its songs and moments', async ({ page }) => {
   await openAs(page, {}, '/acasa')
   await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
+  await enter(page, 'Fir')
   await expect(page).toHaveURL(/view=fir/)
   for (const title of ['Amazing Grace', 'Predică', 'O, ce veste minunată'])
     await expect(row(page, title)).toBeVisible()
@@ -568,15 +569,15 @@ for (const [where, open, dragged, neighbour, order] of [
 ] as const)
   test(`a row is dragged one place: ${where}`, async ({ page }) => {
     await openAs(page, songsUpTo(6), LONG)
+    const topOfList = () => thread(page).evaluate((list) => list.getBoundingClientRect().top - list.closest('main')!.getBoundingClientRect().top + list.closest('main > div')!.scrollTop)
+    const top = await topOfList()
     await opener(page, n(open)).click()
     await expect(page.getByLabel('La piesă')).toBeVisible()
     await page.getByRole('button', { name: `Trage: ${n(dragged)}` }).scrollIntoViewIfNeeded()
     await dragPast(page, n(dragged), n(neighbour))
     await expect.poll(() => titles(page)).toEqual(order.map(n))
     // Nothing is left of the room made while it was carried
-    await expect
-      .poll(() => thread(page).evaluate((list) => list.getBoundingClientRect().top - list.closest('main')!.getBoundingClientRect().top + list.closest('main > div')!.scrollTop))
-      .toBeLessThan(30)
+    await expect.poll(async () => Math.abs((await topOfList()) - top)).toBeLessThan(2)
   })
 
 for (const [where, open, dragged, neighbour] of [

@@ -99,9 +99,8 @@ export function WorkspaceHeader({ back }: WorkspaceHeaderProps) {
     >
       {/* Row 1: Way back, title and Live */}
       <div className="flex h-[60px] items-center justify-between gap-2 border-b border-[#EAE8E1] px-2 sm:gap-3 sm:px-4">
-        <BackLink {...back} />
-
-        <div className="flex min-w-0 flex-1">
+        <div className="flex min-w-0 flex-1 items-center gap-2 sm:basis-0 sm:gap-3">
+          <BackLink {...back} />
           {program ? (
             <ProgramTitle program={program} />
           ) : (
@@ -111,9 +110,10 @@ export function WorkspaceHeader({ back }: WorkspaceHeaderProps) {
           )}
         </div>
 
+        {program && <ViewSwitch programId={program.id} view="tabla" />}
+
         {/* Right Utility Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0">
-          {program && <ViewSwitch programId={program.id} view="tabla" />}
+        <div className="flex items-center gap-1.5 sm:gap-3 flex-shrink-0 lg:flex-1 lg:basis-0 lg:justify-end">
           {/* Reflects real writes to this browser's storage */}
           <div
             role="status"

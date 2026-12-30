@@ -1,10 +1,8 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import { Play, Sliders, Square, Trash2, Upload } from 'lucide-react'
+import { Play, Square, Trash2, Upload } from 'lucide-react'
 import { confirmDelete, showToast } from '@/components/ui/feedback'
-import { moreHref } from '@/features/shell/routes'
 import { playMetronomeTick } from '@/lib/landingSetlist'
 import { cn } from '@/lib/utils'
 import { useHubStore, type HubAudioAsset } from '@/store/useHubStore'
@@ -112,13 +110,6 @@ export function AudioSection() {
             <Upload aria-hidden="true" className="h-4 w-4" />
             {t.upload}
           </button>
-          <Link
-            href={moreHref('opendaw')}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-[#ECE9E2] px-5 text-[13px] font-bold transition-colors hover:bg-[#DFDDD5]"
-          >
-            <Sliders aria-hidden="true" className="h-4 w-4" />
-            {t.openDaw}
-          </Link>
         </div>
       </div>
 
@@ -165,12 +156,6 @@ export function AudioSection() {
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1">
-                  <Link
-                    href={moreHref('opendaw')}
-                    className="hidden h-11 items-center rounded-full bg-[#ECE9E2] px-4 text-[13px] font-bold transition-colors hover:bg-[#354659] hover:text-[#FAF9F6] sm:inline-flex"
-                  >
-                    {t.openInDaw}
-                  </Link>
                   <button
                     type="button"
                     onClick={() => askToRemove(asset)}

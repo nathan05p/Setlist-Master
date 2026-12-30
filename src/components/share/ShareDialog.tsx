@@ -41,7 +41,7 @@ export function ShareDialog({ open, onOpenChange }: ShareDialogProps) {
     let cancelled = false
     setState({ status: 'loading' })
     setCopied(null)
-    const program = buildProgram()
+    const program = buildProgram('free')
     if (program.layers.length === 0) {
       setState({ status: 'empty' })
       return

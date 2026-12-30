@@ -15,7 +15,6 @@ import {
   ArrowRight,
   Cloud,
   HardDrive,
-  Sparkles,
   Trash2,
   UserPlus,
   LogIn,
@@ -55,7 +54,6 @@ export function AuthModal({
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [role, setRole] = useState<MusicianRole>('Music Director')
-  const [enableVip, setEnableVip] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -121,7 +119,6 @@ export function AuthModal({
       email,
       password,
       role,
-      isVip: enableVip,
     })
     if (!res.ok) {
       setError(res.error || 'Crearea contului a eșuat.')
@@ -288,11 +285,6 @@ export function AuthModal({
                                 <p className="text-[14px] font-bold text-[#1A1A18] truncate">
                                   {acc.name}
                                 </p>
-                                {acc.isVip && (
-                                  <span className="px-1.5 py-0.5 rounded bg-[#8E7334]/15 text-[#6B5520] text-[11px] font-mono font-bold uppercase">
-                                    VIP
-                                  </span>
-                                )}
                               </div>
                               <p className="text-[12px] text-[#6C6961] truncate">
                                 {acc.role} · {acc.email}
@@ -465,42 +457,6 @@ export function AuthModal({
                   ))}
                 </select>
               </div>
-
-              {/* Optional VIP Access Preview for OpenDAW */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={enableVip}
-                onClick={() => setEnableVip((v) => !v)}
-                className={cn(
-                  'w-full flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl border text-left transition-colors',
-                  enableVip
-                    ? 'bg-[#8E7334]/10 border-[#8E7334]/35 text-[#1A1A18]'
-                    : 'bg-[#F5F4F0] border-[#DFDDD5] text-[#6C6961]'
-                )}
-              >
-                <div className="flex items-center gap-2.5">
-                  <Sparkles className={cn('w-4 h-4', enableVip ? 'text-[#8E7334]' : 'text-[#A5A29A]')} />
-                  <div>
-                    <p className="text-[12px] font-bold leading-tight">
-                      Include acces VIP · OpenDAW Studio
-                    </p>
-                    <p className="text-[11px] opacity-75">
-                      Mixer multitrack, MIDI Piano Roll, Stems & export WAV
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={cn(
-                    'w-4 h-4 rounded-full border flex items-center justify-center shrink-0',
-                    enableVip
-                      ? 'bg-[#8E7334] border-[#8E7334]'
-                      : 'border-[#A5A29A]'
-                  )}
-                >
-                  {enableVip && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
-                </span>
-              </button>
 
               <button
                 type="submit"
