@@ -13,6 +13,8 @@ export interface Program {
     lastPulledAt: string
   }
   lastView: 'fir' | 'tabla'
+  /** A click for the whole program, beside the ones of its songs */
+  metronome?: { bpm: number; meter: string } | null
   createdAt: string
   updatedAt: string
   lastOpenedAt: string | null

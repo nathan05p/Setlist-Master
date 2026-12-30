@@ -18,7 +18,7 @@ export const isSavedPrograms = ({ state, version }: SavedValue): boolean =>
 export const newId = () => Math.random().toString(36).substring(2, 15)
 
 type ProgramPatch = Partial<
-  Pick<Program, 'title' | 'date' | 'details' | 'source' | 'lastView' | 'lastOpenedAt'>
+  Pick<Program, 'title' | 'date' | 'details' | 'source' | 'lastView' | 'lastOpenedAt' | 'metronome'>
 >
 type ItemPatch = Partial<Omit<SongItem, 'id' | 'kind'>> | Partial<Omit<MomentItem, 'id' | 'kind'>>
 

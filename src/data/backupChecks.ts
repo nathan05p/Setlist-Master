@@ -47,6 +47,7 @@ const isProgram = shape({
   date: optional(isDay),
   lastOpenedAt: optional(isText),
   source: optional(shape(each(isText, 'serviceTypeId', 'planId'))),
+  metronome: optional(shape({ bpm: isNumber, meter: isText })),
   items: listById((row) => isSongRow(row) || isMoment(row)),
 })
 
