@@ -12,6 +12,8 @@ Ramura `feat/meniu-unelte-harta`, pornită din `2e34408`. Ideile vin din documen
 | Acasă | Salut cu numele din cont, programul următor cu piesele lui, uși care arată ce deschid. |
 | Hartă (`/harta`) | Programele, legate de luni și grupuri. Poziții, grupuri și legături în `setlist-map-v1`, incluse în copia de rezervă. |
 | Fir | Foaie cu rezumat, metronomul programului și primele acorduri ale fiecărei piese. |
+| Meniu | Bara din stânga a dispărut: cardurile de pe Acasă sunt meniul pe ecran mare, iar celelalte ecrane au „Acasă” sus. Telefonul își păstrează bara de jos. |
+| Intrarea în program (`view=intrare`) | Fir și Tablă mari, în centru; dedesubt piesele cu tonalități, ce e de completat și metronomul. Comutatorul dintre ele stă în mijlocul barei. |
 
 ## Hotărâri
 

@@ -1,7 +1,7 @@
 import { readFile } from 'fs/promises'
 import { deflateRawSync } from 'zlib'
 import { expect, test, type Page } from '@playwright/test'
-import { OLD_USER_FULL, goToBoardLive, openAs } from './support'
+import { OLD_USER_FULL, goToBoardLive, enter, openAs } from './support'
 
 /** The texts drawn on the board, left to right and then down. */
 const drawnTexts = (page: Page, kind: 'chords' | 'all' = 'all') =>
@@ -119,6 +119,7 @@ test('a new user starts empty, and every place works without songs', async ({ pa
   await page.getByLabel('Numele programului').fill('Primul')
   await page.getByRole('button', { name: 'Creează' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Primul')
+  await enter(page, 'Fir')
   await expect(page.getByRole('heading', { name: 'Programul începe cu o piesă' })).toBeVisible()
   await page.getByRole('link', { name: 'Tablă', exact: true }).click()
   await expect(page.locator('canvas').first()).toBeVisible()

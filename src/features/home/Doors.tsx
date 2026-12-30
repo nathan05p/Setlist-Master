@@ -2,11 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
-import { ArrowUpRight, ListMusic, Music2, PanelTop, Piano, Waypoints, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, Ellipsis, FileMusic, FileText, ListMusic, Mic, Music2, PanelTop, Piano, Waypoints} from 'lucide-react'
 import type { LibrarySong, Program } from '@/domain/model'
 import { BoardPreview } from '@/features/preview/BoardPreview'
 import { SheetPreview } from '@/features/preview/SheetPreview'
-import { CHORDS_HREF, MAP_HREF, programHref, TOOLS_HREF } from '@/features/shell/routes'
+import { ChordIcon } from '@/features/shell/AppNav'
+import { CHORDS_HREF, MAP_HREF, moreHref, programHref, SONGS_HREF, TOOLS_HREF } from '@/features/shell/routes'
 import { cn } from '@/lib/utils'
 import { homeTexts as t } from './texts'
 
@@ -29,7 +30,7 @@ interface DoorProps {
   href: string
   title: string
   hint: string
-  icon: LucideIcon
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>
   isSmall?: boolean
   children: React.ReactNode
 }
@@ -51,7 +52,7 @@ function Door({ href, title, hint, icon: Icon, isSmall = false, children }: Door
           isSmall ? 'right-5 top-5 h-6 w-6 max-sm:left-3 max-sm:top-3.5' : 'left-5 top-5 h-8 w-8'
         )}
       />
-      <div className={PREVIEW}>{children}</div>
+      <div aria-hidden="true" className={PREVIEW}>{children}</div>
       <span
         className={cn(
           'relative flex items-end justify-between gap-3 bg-gradient-to-t from-[#ECE9E2] from-[66%] to-transparent pb-3.5 sm:px-5 sm:pb-4',
@@ -60,23 +61,25 @@ function Door({ href, title, hint, icon: Icon, isSmall = false, children }: Door
       >
         <span className="min-w-0">
           <span className={cn('block font-extrabold tracking-[-0.02em]', isSmall ? 'text-[16px] max-sm:text-[14px]' : 'text-[21px]')}>{title}</span>
-          <span className={cn('block text-[13px] leading-snug text-[#5C5A54]', isSmall && 'max-sm:hidden')}>{hint}</span>
+          <span className={cn('block text-[13px] leading-snug text-[#5C5A54]', isSmall && 'truncate max-lg:hidden')}>{hint}</span>
         </span>
-        <ArrowUpRight
+        {!isSmall && <ArrowUpRight
           aria-hidden="true"
           className="mb-0.5 h-5 w-5 shrink-0 text-[#5C5A54] transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transition-none max-sm:hidden"
-        />
+        />}
       </span>
     </Link>
   )
 }
 
 /** The ways into the app. Each one shows, when the cursor rests on it, what it opens. */
-export function Doors({ program, songs }: { program: Program; songs: LibrarySong[] }) {
+export function Doors({ program, songs }: { program: Program | null; songs: LibrarySong[] }) {
   const isSettled = useSettled()
   return (
-    <nav aria-label={t.doors} className="grid grid-cols-6 gap-3 sm:gap-4">
-      <div className="col-span-3">
+    <nav aria-label={t.doors} className="grid grid-cols-6 gap-3 sm:gap-4 md:grid-cols-10">
+      {program && (
+        <>
+      <div className="col-span-3 md:col-span-5">
         <Door href={programHref(program.id, 'fir')} icon={ListMusic} title={t.thread} hint={t.threadHint}>
           {isSettled && (
             <SheetPreview
@@ -87,13 +90,27 @@ export function Doors({ program, songs }: { program: Program; songs: LibrarySong
           )}
         </Door>
       </div>
-      <div className="col-span-3">
+      <div className="col-span-3 md:col-span-5">
         <Door href={programHref(program.id, 'tabla')} icon={PanelTop} title={t.board} hint={t.boardHint}>
           {isSettled && <BoardPreview program={program} songs={songs} className="h-full w-full" />}
         </Door>
       </div>
+        </>
+      )}
+      <div className="col-span-2 max-md:hidden">
+        <Door isSmall href={SONGS_HREF} icon={Music2} title={t.songsPlace} hint={t.songsHint}>
+          <ul className="space-y-1.5 px-5 pt-3.5 text-[13px] font-bold">
+            {songs.slice(0, 3).map((song) => (
+              <li key={song.id} className="flex justify-between gap-3">
+                <span className="truncate">{song.title}</span>
+                <span className="text-[#354659]">{song.original_key}</span>
+              </li>
+            ))}
+          </ul>
+        </Door>
+      </div>
       <div className="col-span-2">
-        <Door isSmall href={CHORDS_HREF} icon={Music2} title={t.chords} hint={t.chordsHint}>
+        <Door isSmall href={CHORDS_HREF} icon={ChordIcon} title={t.chords} hint={t.chordsHint}>
           <div className="space-y-2.5 px-5 pt-4 text-[14px]">
             <p className="flex gap-7 font-mono text-[13px] font-bold text-[#354659]">
               {['G', 'D/F♯', 'Em7', 'C'].map((chord) => (
@@ -128,6 +145,17 @@ export function Doors({ program, songs }: { program: Program; songs: LibrarySong
               <rect key={i} x={i * 27 + 16} y="-8" width="16" height="62" rx="4" fill="#262623" />
             ))}
           </svg>
+        </Door>
+      </div>
+      <div className="col-span-2 max-md:hidden">
+        <Door isSmall href={moreHref()} icon={Ellipsis} title={t.morePlace} hint={t.moreHint}>
+          <div className="grid grid-cols-3 gap-2 px-5 pt-4 text-[#354659]">
+            {[FileMusic, Mic, FileText].map((Icon, i) => (
+              <span key={i} className="flex h-11 items-center justify-center rounded-xl bg-[#FDFCFA]">
+                <Icon aria-hidden="true" className="h-5 w-5" />
+              </span>
+            ))}
+          </div>
         </Door>
       </div>
     </nav>

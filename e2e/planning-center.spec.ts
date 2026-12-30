@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openAs, PROGRAMS, savedSongs } from './support'
+import { enter, openAs, PROGRAMS, savedSongs } from './support'
 
 const DISABLED = 'Importul din Planning Center merge deocamdată doar din versiunea pornită pe calculatorul tău.'
 const PICKER = 'Alege un plan din Planning Center'
@@ -135,8 +135,9 @@ test('a plan becomes a program, and brought again it opens the same one and offe
   await openPicker(page)
   await picker(page).getByRole('button', { name: /^Botez/ }).click()
 
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Botez')
+  await enter(page, 'Fir')
   await expect(rows(page)).toHaveText(['Izvor', 'Predică', 'Har'])
   await expect(news(page)).toHaveCount(0)
   const made = await broughtProgram(page)
@@ -225,7 +226,7 @@ test('two presses make one program, and closing midway makes none', async ({ pag
 
   await openPicker(page)
   await botez.dblclick()
-  await expect(page).toHaveURL(/view=fir/)
+  await expect(page).toHaveURL(/view=intrare/)
   expect(await savedPrograms(page)).toHaveLength(5)
   expect(pco.calls.filter((c) => c === 'plan-details')).toHaveLength(2)
 })
@@ -349,7 +350,7 @@ test('the Planning Center window brings a plan in the same way', async ({ page }
   const dashboard = page.getByRole('dialog', { name: DASHBOARD })
   await dashboard.getByRole('button', { name: 'Adu în programele mele' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Botez')
-  await expect(page).toHaveURL(/view=fir/)
+  await enter(page, 'Fir')
   await expect(dashboard).toHaveCount(0)
   await expect(rows(page)).toHaveText(['Izvor', 'Predică', 'Har'])
 })

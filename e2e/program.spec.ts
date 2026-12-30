@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { listen, OLD_USER, openAs, playedBpm } from './support'
+import { listen, OLD_USER, enter, openAs, playedBpm } from './support'
 
 /** Where the seeded data is; the first start copies it to the new key */
 const LIBRARY = 'setlist-library-storage-v2'
@@ -196,7 +196,7 @@ for (const way of ['through Acasă', 'straight'])
   test(`an armed placement does not survive to another program, ${way}`, async ({ page }) => {
     await openAs(page, OLD_USER, '/acasa')
     await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
-    await page.getByRole('link', { name: 'Tablă', exact: true }).click()
+    await enter(page, 'Tablă')
     await page.getByRole('button', { name: /Așază tot programul pe tablă/ }).click()
     await expect(page.getByText('dă click oriunde pe tablă')).toBeVisible()
     if (way === 'straight') {
@@ -205,8 +205,9 @@ for (const way of ['through Acasă', 'straight'])
       await page.evaluate(() => (window as any).next.router.push('/program?id=b1&view=tabla'))
     } else {
       await page.goBack()
+      await page.goBack()
       await page.getByRole('link', { name: 'Repetiție joi' }).click()
-      await page.getByRole('link', { name: 'Tablă', exact: true }).click()
+      await enter(page, 'Tablă')
     }
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Repetiție joi')
     await expect(page.getByRole('button', { name: 'Oceans', exact: true })).toBeVisible()
@@ -219,7 +220,7 @@ for (const way of ['through Acasă', 'straight'])
 test('an open window does not survive to another program', async ({ page }, info) => {
   await openAs(page, OLD_USER, '/acasa')
   await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
-  await page.getByRole('link', { name: 'Tablă', exact: true }).click()
+  await enter(page, 'Tablă')
   if (info.project.name === 'telefon') {
     await page.getByRole('button', { name: 'Mai multe unelte' }).click()
     await page.getByRole('menuitem', { name: 'Audio pe tablă' }).click()
@@ -228,8 +229,9 @@ test('an open window does not survive to another program', async ({ page }, info
   }
   await expect(page.getByRole('dialog')).toBeVisible()
   await page.goBack()
+  await page.goBack()
   await page.getByRole('link', { name: 'Repetiție joi' }).click()
-  await page.getByRole('link', { name: 'Tablă', exact: true }).click()
+  await enter(page, 'Tablă')
   await expect(page.getByRole('button', { name: 'Oceans', exact: true })).toBeVisible()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })

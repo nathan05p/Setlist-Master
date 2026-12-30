@@ -80,7 +80,7 @@ export function usePlanImport() {
         if (filled.length) showToast(t.chordsBrought(filled.map((s) => s.title)))
         // What could not be asked for is named on the page of the program
         else if (!isNew && !newCount && !failedCount) showToast(t.nothingNew)
-        router.push(programHref(programId, 'fir'))
+        router.push(programHref(programId, isNew ? 'intrare' : 'fir'))
         return { programId, newCount }
       } catch (e) {
         if (id === run.current) {

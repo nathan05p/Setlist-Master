@@ -14,6 +14,7 @@ import { cn } from '@/lib/utils'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { ProgramHeader } from './ProgramHeader'
 import { closeProgram, followSelection, openProgram } from './programSession'
+import { ProgramIntro } from './ProgramIntro'
 import { ProgramThread } from './ProgramThread'
 import { programTexts as t } from './texts'
 
@@ -43,7 +44,7 @@ export function ProgramScreen() {
     <OpenProgram
       key={id}
       id={id}
-      view={view === 'fir' || view === 'tabla' || view === 'live' ? view : null}
+      view={view === 'intrare' || view === 'fir' || view === 'tabla' || view === 'live' ? view : null}
       onDeleted={() => {
         setDeletedId(id)
         router.replace(HOME_HREF)
@@ -68,7 +69,7 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
   // The view Live was opened from decides which Live it is and where it leads back. It stays so for as
   // long as Live is open, also when the page is loaded again: only Live of the thread keeps a place.
   const [behind, setBehind] = useState(() => (heldPlace(id) ? 'fir' : lastView))
-  if (view !== 'live' && view !== behind) setBehind(view)
+  if (view !== 'live' && view !== 'intrare' && view !== behind) setBehind(view)
   const [openRow, setOpenRow] = useState<string | null>(null)
 
   const isReady = useWorkspaceStore(
@@ -82,8 +83,8 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
   useLayoutEffect(() => {
     useWorkspaceStore.getState().setMode(isLive ? 'LIVE' : 'EDIT')
     // Nothing in the thread shows what was started on the board
-    if (view === 'fir') closeProgram()
-    if (view !== 'live') useProgramStore.getState().updateProgram(id, { lastView: view })
+    if (view === 'fir' || view === 'intrare') closeProgram()
+    if (view !== 'live' && view !== 'intrare') useProgramStore.getState().updateProgram(id, { lastView: view })
     // Left by another address, Live of the thread did not get to drop it
     if (view !== 'live' || behind === 'tabla') dropPlace(id)
   }, [id, isLive, view, behind])
@@ -118,10 +119,18 @@ function OpenProgram({ id, view: asked, onDeleted }: OpenProgramProps) {
 
   if (!isReady) return null
 
+  if (view === 'intrare') {
+    return (
+      <div className={cn('flex h-full flex-col overflow-hidden', isJustLeft && 'pointer-events-none')}>
+        <ProgramHeader program={program} view={null} onDeleted={onDeleted} />
+        <ProgramIntro program={program} />
+      </div>
+    )
+  }
   if (view === 'fir') {
     return (
       <div className={cn('flex h-full flex-col overflow-hidden', isJustLeft && 'pointer-events-none')}>
-        <ProgramHeader program={program} onDeleted={onDeleted} />
+        <ProgramHeader program={program} view="fir" onDeleted={onDeleted} />
         <ProgramThread programId={id} openId={openRow} onOpen={setOpenRow} />
       </div>
     )

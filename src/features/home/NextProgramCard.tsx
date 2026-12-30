@@ -84,7 +84,7 @@ export function NextProgramCard({ program, songs, today, onDated, onDeleted }: N
 
         <div className="mt-auto flex flex-wrap items-center gap-3 pt-6">
           <Link
-            href={programHref(id, 'fir')}
+            href={programHref(id, 'intrare')}
             data-program={id}
             className={`${ACTION} bg-[#FAF9F6] text-[#1F1F1D] transition-colors hover:bg-[#D9CCA8]`}
           >

@@ -5,7 +5,7 @@ test('every place has an address and Back works', async ({ page }) => {
   await openAs(page, OLD_USER, '/')
   await expect(page).toHaveURL(/\/acasa$/)
   await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
-  await expect(page).toHaveURL('/program?id=sl1&view=fir')
+  await expect(page).toHaveURL('/program?id=sl1&view=intrare')
   await page.getByRole('link', { name: 'Acasă' }).click()
   await page.getByRole('link', { name: 'Piese' }).click()
   await expect(page).toHaveURL(/\/piese$/)
@@ -25,11 +25,20 @@ for (const [from, to] of [
 
 test('the menu has its places and no Mesaje', async ({ page, viewport }) => {
   await openAs(page, OLD_USER, '/acasa')
-  // A phone has no room for the tools in its bar: there they are in Mai multe
+  // On a large screen the cards of Acasă are the menu, and the other screens lead back to them
   const isWide = viewport!.width >= 768
-  await expect(
-    page.getByRole('navigation', { name: 'Meniu principal' }).getByRole('link').filter({ visible: true })
-  ).toHaveText(['Acasă', 'Piese', 'Acorduri', 'Hartă', ...(isWide ? ['Instrumente'] : []), 'Mai multe'])
+  const menu = page.getByRole('navigation', { name: 'Meniu principal' }).getByRole('link')
+  const cards = page.getByRole('navigation', { name: 'Deschide' })
+  if (isWide) {
+    await expect(menu).toHaveCount(0)
+    for (const [name, url] of [['Piese', '/piese'], ['Acorduri', '/acorduri'], ['Hartă', '/harta'], ['Instrumente', '/instrumente'], ['Mai multe', '/mai-multe']]) {
+      await cards.getByRole('link', { name: new RegExp(`^${name}`) }).click()
+      await expect(page).toHaveURL(url)
+      await expect(menu).toHaveText(['Acasă'])
+      await menu.click()
+      await expect(page).toHaveURL('/acasa')
+    }
+  } else await expect(menu).toHaveText(['Acasă', 'Piese', 'Acorduri', 'Hartă', 'Mai multe'])
   await page.goto('/mai-multe')
   await page.getByRole('main').getByRole('link', { name: /^Instrumente/ }).click()
   await expect(page).toHaveURL('/instrumente')
@@ -76,14 +85,14 @@ test('Live opens from its address, survives a reload and returns to the last vie
 test('after Live, Back goes where the program was opened from', async ({ page }) => {
   await openAs(page, OLD_USER, '/acasa')
   await page.getByRole('link', { name: 'Duminică, 3 aug' }).click()
-  await expect(page).toHaveURL('/program?id=sl1&view=fir')
+  await expect(page).toHaveURL('/program?id=sl1&view=intrare')
   await page.getByRole('link', { name: 'Live' }).click()
   await expect(page).toHaveURL('/program?id=sl1&view=live')
   // The address changes a moment before Live is there to hear the key
   await expect(page.getByRole('button', { name: 'Ieși din Live' })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(page.getByRole('link', { name: 'Live' })).toBeVisible()
-  await expect(page).toHaveURL('/program?id=sl1&view=fir')
+  await expect(page).toHaveURL('/program?id=sl1&view=intrare')
   await page.goBack()
   await expect(page).toHaveURL('/acasa')
 })
@@ -128,7 +137,7 @@ test('a new program opens, and Acasă shows it as the last one opened', async ({
   await page.getByRole('button', { name: 'Adaugă program' }).click()
   await page.getByLabel('Numele programului').fill('Vineri seara')
   await page.getByRole('button', { name: 'Creează' }).click()
-  await expect(page).toHaveURL(/\/program\?id=.+&view=fir$/)
+  await expect(page).toHaveURL(/\/program\?id=.+&view=intrare$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Vineri seara')
   await page.getByRole('link', { name: 'Acasă' }).click()
   const last = page.getByRole('region', { name: 'Ultimul program deschis' })
@@ -140,5 +149,22 @@ test('a song opens the program it belongs to', async ({ page }) => {
   await openAs(page, OLD_USER, '/piese')
   await page.getByRole('link', { name: /Cât de Mare Ești/ }).click()
   await page.getByRole('region', { name: 'Folosită în' }).getByRole('link').first().click()
-  await expect(page).toHaveURL('/program?id=sl2&view=fir')
+  await expect(page).toHaveURL('/program?id=sl2&view=intrare')
+})
+
+test('a program is entered by choosing Fir or Tablă, and Back returns to the choice', async ({ page }) => {
+  await openAs(page, OLD_USER, '/program?id=sl1&view=intrare')
+  const ways = page.getByRole('navigation', { name: 'Vederea programului' })
+  await expect(ways.getByRole('link')).toHaveCount(2)
+  await ways.getByRole('link', { name: /^Tablă/ }).click()
+  await expect(page).toHaveURL('/program?id=sl1&view=tabla')
+  await expect(page.locator('canvas').first()).toBeVisible()
+  // Between the two views there is no step back, only out of them
+  await ways.getByRole('link', { name: 'Fir', exact: true }).click()
+  await expect(page).toHaveURL('/program?id=sl1&view=fir')
+  await page.goBack()
+  await expect(page).toHaveURL('/program?id=sl1&view=intrare')
+  await expect(ways.getByRole('link', { name: /^Fir.*aici ai rămas/ })).toBeVisible()
+  await page.setViewportSize({ width: 360, height: 700 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })

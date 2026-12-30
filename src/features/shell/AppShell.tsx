@@ -125,8 +125,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <>
-      {/* The menu comes first for the keyboard; on a phone it is drawn at the bottom */}
-      <div className="flex min-h-0 flex-1 flex-col-reverse md:flex-row">
+      {/* The menu comes first for the keyboard; on a phone its bar is drawn at the bottom */}
+      <div className="flex min-h-0 flex-1 flex-col">
         {hasNav && canShow && <AppNav path={path} />}
         <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto bg-[#F5F4F0] text-[#1A1A18]">
           {canShow && children}

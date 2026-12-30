@@ -3,7 +3,7 @@
 import { useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Popover } from '@base-ui/react/popover'
-import { ChevronLeft, Pencil, Play } from 'lucide-react'
+import { ChevronLeft, ListMusic, PanelTop, Pencil, Play } from 'lucide-react'
 import { useProgramStore } from '@/data/useProgramStore'
 import type { Program } from '@/domain/model'
 import { songsForProgram, toLocalDate } from '@/domain/program'
@@ -134,20 +134,21 @@ export function ViewSwitch({ programId, view, className }: ViewSwitchProps) {
     <nav aria-label={t.views} className={cn('flex shrink-0 rounded-full bg-[#ECE9E2]', className)}>
       {(
         [
-          ['fir', t.thread],
-          ['tabla', t.board],
+          ['fir', t.thread, ListMusic],
+          ['tabla', t.board, PanelTop],
         ] as const
-      ).map(([id, label]) => (
+      ).map(([id, label, Icon]) => (
         <Link
           key={id}
           href={programHref(programId, id)}
           replace
           aria-current={view === id ? 'page' : undefined}
           className={cn(
-            'flex h-11 min-w-11 flex-1 items-center justify-center rounded-full px-3.5 text-[14px] font-bold transition-colors sm:px-4',
+            'flex h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded-full px-3.5 text-[14px] font-bold transition-colors sm:px-4 lg:px-6 lg:text-[15px]',
             view === id ? 'bg-[#354659] text-[#FAF9F6]' : 'text-[#4A4944] hover:text-[#1A1A18]'
           )}
         >
+          <Icon aria-hidden="true" className="h-4 w-4 shrink-0 max-lg:hidden" />
           {label}
         </Link>
       ))}
@@ -184,12 +185,14 @@ export function LiveLink({ programId, className, isShort = false }: LiveLinkProp
 
 interface ProgramHeaderProps {
   program: Program
+  /** Null where the view is still to be chosen */
+  view: Program['lastView'] | null
   /** The program is gone, and the screen with it */
   onDeleted: () => void
 }
 
-/** The header of the thread. On a phone, how the program is seen goes under its name. */
-export function ProgramHeader({ program, onDeleted }: ProgramHeaderProps) {
+/** The header of the entrance and of the thread. On a phone, how the program is seen goes under its name. */
+export function ProgramHeader({ program, view, onDeleted }: ProgramHeaderProps) {
   const songs = useLibraryStore((s) => s.songs)
   const hasSongs = songsForProgram(program, songs).length > 0
 
@@ -199,12 +202,13 @@ export function ProgramHeader({ program, onDeleted }: ProgramHeaderProps) {
       style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}
     >
       <div className="flex min-h-[60px] flex-wrap items-center gap-x-2 px-2 py-1.5 sm:flex-nowrap sm:gap-x-3 sm:px-4">
-        <BackLink />
-        <div className="flex min-w-0 flex-1">
+        <div className={cn('flex min-w-0 flex-1 items-center gap-x-2 sm:basis-0 sm:gap-x-3', view && 'max-sm:basis-[calc(100%-56px)]')}>
+          <BackLink />
           <ProgramTitle program={program} />
         </div>
-        <div className="order-last flex basis-full gap-2 px-1 pb-1 pt-1.5 sm:order-none sm:basis-auto sm:gap-3 sm:p-0">
-          <ViewSwitch programId={program.id} view="fir" className="flex-1 sm:flex-none" />
+        {view && <ViewSwitch programId={program.id} view={view} className="order-last mb-1 ml-1 mt-1.5 max-sm:flex-1 sm:order-none sm:m-0" />}
+        <div className={cn('flex shrink-0 items-center gap-2 sm:gap-3 lg:flex-1 lg:basis-0 lg:justify-end', view && 'max-sm:contents')}>
+          <span className={cn('flex', view && 'max-sm:order-last max-sm:mb-1 max-sm:mr-1 max-sm:mt-1.5')}>
           {hasSongs ? (
             <LiveLink programId={program.id} />
           ) : (
@@ -218,8 +222,9 @@ export function ProgramHeader({ program, onDeleted }: ProgramHeaderProps) {
               {t.live}
             </button>
           )}
+          </span>
+          <ProgramMenu program={program} onDeleted={onDeleted} />
         </div>
-        <ProgramMenu program={program} onDeleted={onDeleted} />
       </div>
       <PlanNews program={program} />
     </header>

@@ -283,7 +283,7 @@ test('the programs of a song are listed and open from its sheet', async ({ page 
   const used = page.getByRole('region', { name: 'Folosită în' })
   await expect(used.getByRole('link')).toHaveCount(3)
   await used.getByRole('link', { name: 'Duminică, 10 ianuarie' }).click()
-  await expect(page).toHaveURL('/program?id=p2&view=fir')
+  await expect(page).toHaveURL('/program?id=p2&view=intrare')
 })
 
 test('the own board of a song opens, stays on that song and leads back', async ({ page }) => {

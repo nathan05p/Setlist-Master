@@ -33,6 +33,24 @@ export const headerTexts = {
     `Ai acum ${quoted(title)}, fără dată. Notele „doar duminica asta” au rămas la original.`,
 }
 
+export const introTexts = {
+  title: 'Cum vrei să lucrezi?',
+  hint: 'Același program, văzut în două feluri. Poți trece oricând de la unul la altul.',
+  threadHint: 'Ordinea serviciului, de sus în jos',
+  boardHint: 'Spațiu liber pentru acorduri, notițe și idei',
+  last: 'aici ai rămas',
+  order: 'În program',
+  keys: 'Tonalitățile, în ordine',
+  firstSong: 'Adaugă prima piesă',
+  missing: 'De completat',
+  noChart: 'fără acorduri',
+  noKey: 'fără ton',
+  others: (count: number) => `și încă ${count}`,
+  nothingMissing: 'Fiecare piesă are acorduri și ton',
+  metronome: 'Metronomul programului',
+  addMetronome: 'Alege un tempo',
+}
+
 export const threadTexts = {
   rows: 'Ordinea programului',
   emptyTitle: 'Programul începe cu o piesă',

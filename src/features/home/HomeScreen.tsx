@@ -69,7 +69,7 @@ export function HomeScreen() {
   const showExample = () => {
     if (isLeaving) return
     setIsLeaving(true)
-    router.push(programHref(addExample(), 'fir'))
+    router.push(programHref(addExample(), 'intrare'))
   }
   const shared = { songs, today, onDated: focusProgram, onDeleted: focusHeading }
 
@@ -109,6 +109,10 @@ export function HomeScreen() {
           >
             {t.example}
           </button>
+          {/* On a phone the bar at the bottom leads there */}
+          <div className="mt-12 w-full text-left max-md:hidden">
+            <Doors program={null} songs={songs} />
+          </div>
         </div>
       ) : (
         <>

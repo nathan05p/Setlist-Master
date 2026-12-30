@@ -124,7 +124,7 @@ export function MetronomeTool() {
           onPick={(program) => {
             useProgramStore.getState().updateProgram(program.id, { metronome: { bpm, meter } })
             showToast(t.attached(program.title), {
-              action: { label: t.open, onClick: () => router.push(programHref(program.id, 'fir')) },
+              action: { label: t.open, onClick: () => router.push(programHref(program.id, 'intrare')) },
             })
           }}
         />

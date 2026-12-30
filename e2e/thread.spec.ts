@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { dataWith, listen, LONG_PROGRAM, newProgram, openAs, PROGRAMS, savedSong } from './support'
+import { dataWith, listen, LONG_PROGRAM, newProgram, enter, openAs, PROGRAMS, savedSong } from './support'
 
 const thread = (page: Page) => page.getByRole('list', { name: 'Ordinea programului' })
 const row = (page: Page, title: string) =>
@@ -421,6 +421,7 @@ test('an empty program invites the first song and explains why Live is off', asy
 test('the example shows its songs and moments', async ({ page }) => {
   await openAs(page, {}, '/acasa')
   await page.getByRole('button', { name: 'Vezi un exemplu' }).click()
+  await enter(page, 'Fir')
   await expect(page).toHaveURL(/view=fir/)
   for (const title of ['Amazing Grace', 'Predică', 'O, ce veste minunată'])
     await expect(row(page, title)).toBeVisible()

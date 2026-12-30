@@ -16,6 +16,10 @@ const ACCOUNT = {
  * Opens a path as a signed-in user whose browser already holds the given data.
  * A string is stored as it is, an object as JSON. Reloading keeps what the app wrote since.
  */
+/** From the entrance of a program to one of its two views */
+export const enter = (page: Page, view: 'Fir' | 'Tablă') =>
+  page.getByRole('navigation', { name: 'Vederea programului' }).getByRole('link', { name: new RegExp(`^${view}`) }).click()
+
 export async function openAs(page: Page, storage: Record<string, unknown>, path: string) {
   const entries = Object.entries({
     'setlist-auth-store-v1': {
