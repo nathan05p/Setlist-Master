@@ -2,18 +2,37 @@
 
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { Ellipsis, House, Music2 } from 'lucide-react'
+import { Ellipsis, House, Music2, Piano, Waypoints } from 'lucide-react'
 import { BrandMark } from '@/components/landing/LandingMotion'
 import { cn } from '@/lib/utils'
-import { HOME_HREF, SONGS_HREF, moreHref } from './routes'
+import { CHORDS_HREF, HOME_HREF, MAP_HREF, SONGS_HREF, TOOLS_HREF, moreHref } from './routes'
 
-const PLACES = [
+const PLACES: {
+  href: string
+  label: string
+  icon: React.ComponentType<{ className?: string }>
+  paths: string[]
+  /** On a phone it is found in Mai multe, to leave room for the others */
+  isWideOnly?: boolean
+}[] = [
   { href: HOME_HREF, label: 'Acasă', icon: House, paths: ['/acasa'] },
   { href: SONGS_HREF, label: 'Piese', icon: Music2, paths: ['/piese', '/piesa'] },
+  { href: CHORDS_HREF, label: 'Acorduri', icon: ChordIcon, paths: [CHORDS_HREF] },
+  { href: MAP_HREF, label: 'Hartă', icon: Waypoints, paths: [MAP_HREF] },
+  { href: TOOLS_HREF, label: 'Instrumente', icon: Piano, paths: [TOOLS_HREF], isWideOnly: true },
   { href: moreHref(), label: 'Mai multe', icon: Ellipsis, paths: ['/mai-multe'] },
 ]
 
-/** The three places of the app: a column on a large screen, a bar at the bottom of a phone. */
+/** A chord over a line of words */
+function ChordIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <path d="M3 13 6.5 4 10 13M4.4 9.6h4.2M15 5v8M15 9a2.6 2.6 0 1 1 0 3M3 19h9M16 19h5" />
+    </svg>
+  )
+}
+
+/** The places of the app: a column on a large screen, a bar at the bottom of a phone. */
 export function AppNav({ path }: { path: string }) {
   // The board of a song takes the whole screen, as the one of a program does
   const view = useSearchParams().get('view')
@@ -28,7 +47,7 @@ export function AppNav({ path }: { path: string }) {
         aria-label="Meniu principal"
         className="flex gap-1 px-2 py-1.5 md:flex-col md:px-3 md:py-2"
       >
-        {PLACES.map(({ href, label, icon: Icon, paths }) => {
+        {PLACES.map(({ href, label, icon: Icon, paths, isWideOnly }) => {
           const isActive = paths.includes(path)
           return (
             <Link
@@ -37,6 +56,7 @@ export function AppNav({ path }: { path: string }) {
               aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 rounded-xl text-[12px] font-bold transition-colors md:min-h-11 md:flex-none md:flex-row md:justify-start md:gap-3 md:px-3.5 md:text-[14px]',
+                isWideOnly && 'hidden md:flex',
                 isActive
                   ? 'bg-[#354659] text-[#FAF9F6]'
                   : 'text-[#C8C5BA] hover:bg-white/10 hover:text-[#FAF9F6]'

@@ -14,9 +14,11 @@ import { songsTexts as t } from './texts'
 interface NewSongDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Where to go with the new song; without it, to its sheet */
+  onCreated?: (songId: string) => void
 }
 
-export function NewSongDialog({ open, onOpenChange }: NewSongDialogProps) {
+export function NewSongDialog({ open, onOpenChange, onCreated }: NewSongDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -28,13 +30,13 @@ export function NewSongDialog({ open, onOpenChange }: NewSongDialogProps) {
             {t.addTitle}
           </DialogTitle>
         </DialogHeader>
-        <NewSongForm onClose={() => onOpenChange(false)} />
+        <NewSongForm onClose={() => onOpenChange(false)} onCreated={onCreated} />
       </DialogContent>
     </Dialog>
   )
 }
 
-function NewSongForm({ onClose }: { onClose: () => void }) {
+function NewSongForm({ onClose, onCreated }: { onClose: () => void } & Pick<NewSongDialogProps, 'onCreated'>) {
   const router = useRouter()
   const songs = useLibraryStore((s) => s.songs)
   const [title, setTitle] = useState('')
@@ -59,7 +61,8 @@ function NewSongForm({ onClose }: { onClose: () => void }) {
     const id = useLibraryStore.getState().addSong(newSong({ title: written }))
     // The new song may not match what was searched for
     useSongSearch.setState({ query: '' })
-    router.push(songHref(id))
+    if (onCreated) onCreated(id)
+    else router.push(songHref(id))
     onClose()
   }
 

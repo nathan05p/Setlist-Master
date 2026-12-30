@@ -48,15 +48,18 @@ import {
   Layers,
   Loader2,
   Plus,
+  Redo2,
   Repeat,
   Save,
   Search,
   Sparkles,
   Trash2,
+  Undo2,
   Volume2,
   Wand2,
   X,
 } from 'lucide-react'
+import { isTypingTarget } from '@/lib/keyboard'
 import { cn } from '@/lib/utils'
 
 const SECTION_TAGS = ['[Intro]', '[Verse 1]', '[Verse 2]', '[Pre-Chorus]', '[Chorus]', '[Bridge]', '[Instrumental]', '[Tag]', '[Outro]']
@@ -75,6 +78,8 @@ interface SmartChordStudioModalProps {
   boardId?: string | null
   /** Says in which key the chords are written, where the song is heard in another one */
   keyNote?: string
+  /** A place of its own in a page, instead of a window over it */
+  isPage?: boolean
 }
 
 export function SmartChordStudioModal({
@@ -83,6 +88,7 @@ export function SmartChordStudioModal({
   songId,
   boardId,
   keyNote,
+  isPage = false,
 }: SmartChordStudioModalProps) {
   const { currentSongId } = useWorkspaceStore()
   const { songs, updateSong } = useLibraryStore()
@@ -97,7 +103,10 @@ export function SmartChordStudioModal({
   const [viewMode, setViewMode] = useState<'visual' | 'text' | 'chordpro'>('visual')
   // Only what was changed here; everything else is read from the song
   const [edits, setEdits] = useState<StudioEdits>({})
-  const [lines, setLines] = useState<SmartLine[]>([])
+  const [lines, putLines] = useState<SmartLine[]>([])
+  // What Undo and Redo go to; only for as long as the studio is open
+  const [past, setPast] = useState<SmartLine[][]>([])
+  const [future, setFuture] = useState<SmartLine[][]>([])
   const [rawTextDraft, setRawTextDraft] = useState('')
   // The chart the work here started from
   const [base, setBase] = useState('')
@@ -132,6 +141,7 @@ export function SmartChordStudioModal({
   // AI Auto-Chord state
   const [aiHint, setAiHint] = useState('')
   const [isGeneratingAi, setIsGeneratingAi] = useState(false)
+  const [isAiOpen, setIsAiOpen] = useState(false)
 
   // Dragging a chord pill between words
   const [draggedChord, setDraggedChord] = useState<{
@@ -155,7 +165,32 @@ export function SmartChordStudioModal({
   const [extractingSongId, setExtractingSongId] = useState<string | null>(null)
   const [lyricsOnlyMode, setLyricsOnlyMode] = useState(false)
 
+  const setLines = (change: SmartLine[] | ((prev: SmartLine[]) => SmartLine[])) => {
+    const next = typeof change === 'function' ? change(lines) : change
+    if (next === lines) return
+    if (writeChart(next) !== writeChart(lines)) {
+      setPast((all) => [...all.slice(-79), lines])
+      setFuture([])
+    }
+    putLines(next)
+  }
+  const step = (direction: 'undo' | 'redo') => {
+    const [from, setFrom, setTo] =
+      direction === 'undo' ? ([past, setPast, setFuture] as const) : ([future, setFuture, setPast] as const)
+    const target = from[from.length - 1]
+    if (!target) return
+    setFrom((all) => all.slice(0, -1))
+    setTo((all) => [...all, lines])
+    putLines(target)
+    setRawTextDraft(writeChart(target))
+  }
+  const stepRef = useRef(step)
+  useEffect(() => {
+    stepRef.current = step
+  })
+
   const palette = useMemo(() => getKeyPalette(selectedKey), [selectedKey])
+  const variants = useMemo(() => variantsOf(activeStamp), [activeStamp])
   const sectionGroups = useMemo(() => groupSmartSections(lines), [lines])
   const chordProOutput = useMemo(
     () => serializeToChordPro(lines, normalizePco),
@@ -191,7 +226,7 @@ export function SmartChordStudioModal({
     workRef.current?.focus()
   }
 
-  useBackToClose(open, () => {
+  useBackToClose(open && !isPage, () => {
     if (isPcoUploadOpen) {
       setIsPcoUploadOpen(false)
       return false
@@ -209,7 +244,9 @@ export function SmartChordStudioModal({
     setBase(chart)
     setRawTextDraft(text)
     const parsed = parseToSmartLines(text)
-    setLines(parsed)
+    putLines(parsed)
+    setPast([])
+    setFuture([])
     return parsed
   }
 
@@ -316,6 +353,22 @@ export function SmartChordStudioModal({
       setExtractingSongId(null)
     }
   }
+
+  // Ctrl+Z here, before the board behind the window hears it; a field takes back its own letters
+  useEffect(() => {
+    if (!open || viewMode === 'text') return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return
+      const key = e.key.toLowerCase()
+      const isRedo = key === 'y' || (key === 'z' && e.shiftKey)
+      if ((key !== 'z' && !isRedo) || isTypingTarget(e.target)) return
+      e.preventDefault()
+      e.stopPropagation()
+      stepRef.current(isRedo ? 'redo' : 'undo')
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [open, viewMode])
 
   // Keyboard shortcuts 1–6 to pick diatonic chords, 0 for Eraser (when not typing in an input/textarea)
   useEffect(() => {
@@ -588,7 +641,7 @@ export function SmartChordStudioModal({
 
   const handleSave = (): boolean => {
     if (!saveSong()) return false
-    if (!hasBoard) {
+    if (!hasBoard && !isPage) {
       finish()
       showAppToast('Acordurile au fost salvate.')
       return true
@@ -657,59 +710,72 @@ export function SmartChordStudioModal({
     [lines]
   )
 
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
-      <DialogContent
-        showCloseButton={false}
-        className="max-w-[1180px] w-[96vw] h-[92vh] p-0 bg-[#FAF9F6] text-[#1A1A18] border border-[#DFDDD5] rounded-[28px] overflow-hidden flex flex-col gap-0 shadow-2xl"
-      >
-        <DialogTitle className="sr-only">Pune acorduri pe versuri</DialogTitle>
+  const body = (
+    <>
 
         {/* ==================== TOP STUDIO HEADER ==================== */}
-        <div className="relative px-5 py-3 bg-[#ECE9E2] border-b border-[#DFDDD5] flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex min-h-11 items-center gap-3 min-w-0 pr-14">
-            <div className="w-9 h-9 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white flex items-center justify-center shadow-xs shrink-0">
-              <Wand2 className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
+        <div className={cn('relative px-5 py-3 border-b border-[#DFDDD5] flex', isPage ? 'bg-[#FDFCFA]' : 'bg-[#ECE9E2]', 'flex-wrap items-center justify-between gap-3 shrink-0')}>
+          <div className={cn('flex min-h-11 items-center gap-3 min-w-0', isPage ? 'flex-1 basis-[240px]' : 'pr-14')}>
+            {!isPage && (
+              <div className="w-9 h-9 rounded-xl bg-[#354659] text-white flex items-center justify-center shadow-xs shrink-0">
+                <Wand2 className="w-4 h-4" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className={cn('flex items-center gap-2', !isPage && 'flex-wrap')}>
                 <input aria-label="Titlu piesă"
                   value={songTitle}
                   onChange={(e) => setEdits((prev) => ({ ...prev, title: e.target.value }))}
-                  className="bg-transparent font-extrabold text-sm sm:text-base text-[#1A1A18] focus:outline-none border-b border-transparent focus:border-[#354659] max-w-[240px] truncate"
+                  className={cn(
+                    'bg-transparent font-extrabold text-[#1A1A18] focus:outline-none border-b border-transparent hover:border-[#C9C6BC] focus:border-[#354659] truncate',
+                    isPage ? 'h-11 w-full min-w-0 max-w-[440px] text-[22px] tracking-[-0.03em]' : 'text-sm sm:text-base max-w-[240px]'
+                  )}
                   placeholder="Titlu piesă..."
                 />
-                <span className="px-2 py-0.5 rounded-full bg-[#EFF1F4] text-[#354659] font-mono text-[11px] font-extrabold">
+                <span className="shrink-0 px-2.5 py-0.5 rounded-full bg-[#EFF1F4] text-[#354659] text-[12px] font-bold tabular-nums">
                   {counted(totalStampedChords, 'acord', 'acorduri')}
                 </span>
               </div>
               {keyNote && <p className="mt-0.5 text-[14px] font-semibold text-[#354659]">{keyNote}</p>}
-              <p className="text-[12px] text-[#6C6961] hidden sm:block">
+              <p className={cn('text-[12px] text-[#6C6961] hidden', !isPage && 'sm:block')}>
                 Click pe orice cuvânt ca să pui acordul (taste 1–6) • Sincronizare secțiuni{hasBoard && <> • Compatibil PCO &amp; Tablă Smart</>}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap lg:pr-14">
+          <div className={cn('flex items-center gap-2 flex-wrap', !isPage && 'lg:pr-14')}>
             {/* Pull Lyrics Directly from Planning Center */}
             <button
               type="button"
               onClick={() => setShowPcoExtractor((v) => !v)}
               className={cn(
-                'flex items-center gap-1.5 h-8 [@media(pointer:coarse)]:min-h-11 px-3 rounded-xl border text-xs font-extrabold transition-all active:scale-95',
+                'flex items-center gap-1.5 h-9 [@media(pointer:coarse)]:min-h-11 px-3 rounded-xl border text-[13px] font-extrabold transition-all active:scale-95',
                 showPcoExtractor
                   ? 'bg-[#3E463D] border-[#3E463D] text-white shadow-xs'
-                  : 'bg-[#EDF0EC] hover:bg-[#E1ECE1] border-[#9BB099] text-[#3E463D]'
+                  : 'bg-white border-[#DFDDD5] text-[#354659] hover:border-[#8BA5BE]'
               )}
               title="Extrage versuri direct din catalogul Planning Center fără descărcare manuală"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>Extrage din PCO</span>
+              <span>{isPage ? 'Planning Center' : 'Extrage din PCO'}</span>
+            </button>
+
+            <button
+              type="button"
+              aria-expanded={isAiOpen}
+              onClick={() => setIsAiOpen((v) => !v)}
+              className={cn(
+                'flex items-center gap-1.5 h-9 [@media(pointer:coarse)]:min-h-11 px-3 rounded-xl border text-[13px] font-bold transition-colors',
+                isAiOpen ? 'border-[#1F1F1D] bg-[#1F1F1D] text-white' : 'border-[#DFDDD5] bg-white text-[#354659] hover:border-[#8BA5BE]'
+              )}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>AI</span>
             </button>
 
             {/* Key & BPM */}
             <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-xl border border-[#DFDDD5]">
-              <span className="text-[11px] font-bold uppercase text-[#6C6961]">Gamă</span>
+              <span className="text-[13px] text-[#5C5A54]">Gamă</span>
               <select
                 aria-label="Tonalitate"
                 value={songKey}
@@ -719,7 +785,7 @@ export function SmartChordStudioModal({
                   const pal = getKeyPalette(k)
                   setActiveStamp(pal.diatonic[0]?.chord || k)
                 }}
-                className="font-mono text-xs font-extrabold text-[#354659] bg-transparent [@media(pointer:coarse)]:min-h-11 focus:outline-none cursor-pointer"
+                className="font-mono text-[13px] font-extrabold text-[#354659] bg-transparent [@media(pointer:coarse)]:min-h-11 focus:outline-none cursor-pointer"
               >
                 {!songKey && <option value="">Alege</option>}
                 {keyChoices.map((k) => (
@@ -734,7 +800,7 @@ export function SmartChordStudioModal({
                 value={bpmStr}
                 onChange={(e) => setEdits((prev) => ({ ...prev, bpm: e.target.value }))}
                 placeholder="BPM"
-                className="w-12 [@media(pointer:coarse)]:h-11 font-mono text-xs font-bold text-[#6E5A28] bg-transparent focus:outline-none text-center"
+                className="w-12 [@media(pointer:coarse)]:h-11 font-mono text-[13px] font-bold text-[#6E5A28] bg-transparent focus:outline-none text-center"
               />
             </div>
 
@@ -742,14 +808,15 @@ export function SmartChordStudioModal({
             <div className="flex items-center gap-0.5 p-1 rounded-xl bg-white border border-[#DFDDD5]">
               {(
                 [
-                  ['visual', 'Tap Acorduri', Wand2],
-                  ['text', 'Versuri', FileText],
-                  ['chordpro', 'PCO Code', FileCode2],
+                  ['visual', 'Acorduri', Wand2],
+                  ['text', 'Text', FileText],
+                  ['chordpro', 'ChordPro', FileCode2],
                 ] as const
               ).map(([id, label, Icon]) => (
                 <button
                   key={id}
                   type="button"
+                  aria-pressed={viewMode === id}
                   onClick={() => handleSwitchMode(id)}
                   className={cn(
                     'flex items-center gap-1 px-2.5 py-1 [@media(pointer:coarse)]:min-h-11 rounded-lg text-[12px] font-bold transition-all',
@@ -764,14 +831,16 @@ export function SmartChordStudioModal({
               ))}
             </div>
 
-            <button
+            {!isPage && (
+              <button
                 aria-label="Închide"
-              type="button"
-              onClick={close}
-              className="absolute right-5 top-3 w-11 h-11 rounded-xl bg-white hover:bg-[#F5F4F0] border border-[#DFDDD5] flex items-center justify-center text-[#6C6961] hover:text-[#1A1A18]"
-            >
-              <X className="w-4 h-4" />
-            </button>
+                type="button"
+                onClick={close}
+                className="absolute right-5 top-3 w-11 h-11 rounded-xl bg-white hover:bg-[#F5F4F0] border border-[#DFDDD5] flex items-center justify-center text-[#6C6961] hover:text-[#1A1A18]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -820,7 +889,7 @@ export function SmartChordStudioModal({
                     value={pcoQuery}
                     onChange={(e) => setPcoQuery(e.target.value)}
                     placeholder={`Caută din cele ${pcoTotalCount || '300+'} piese din Planning Center...`}
-                    className="w-full h-8 pl-8 pr-3 rounded-xl bg-white border border-[#9BB099] text-xs font-semibold text-[#1A1A18] focus:outline-none focus:border-[#3E463D]"
+                    className="w-full h-8 pl-8 pr-3 rounded-xl bg-white border border-[#9BB099] text-[13px] font-semibold text-[#1A1A18] focus:outline-none focus:border-[#3E463D]"
                   />
                 </div>
                 <label className="flex items-center gap-1.5 text-[12px] font-bold text-[#3E463D] cursor-pointer whitespace-nowrap">
@@ -836,21 +905,21 @@ export function SmartChordStudioModal({
               <button
                 type="button"
                 onClick={() => setShowPcoExtractor(false)}
-                className="text-xs font-bold text-[#4A4944] hover:text-[#1A1A18]"
+                className="text-[13px] font-bold text-[#4A4944] hover:text-[#1A1A18]"
               >
                 Închide
               </button>
             </div>
 
             {isSearchingPco ? (
-              <div className="flex items-center gap-2 py-3 text-xs font-semibold text-[#4A4944]">
+              <div className="flex items-center gap-2 py-3 text-[13px] font-semibold text-[#4A4944]">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                 Se caută în catalogul Planning Center...
               </div>
             ) : pcoError ? (
               <p role="alert" className="text-sm text-[#1A1A18] py-2">{pcoError}</p>
             ) : pcoResults.length === 0 ? (
-              <p className="text-xs text-[#4A4944] py-2">
+              <p className="text-[13px] text-[#4A4944] py-2">
                 Nicio piesă găsită pentru „{pcoQuery}”.
               </p>
             ) : (
@@ -864,15 +933,15 @@ export function SmartChordStudioModal({
                     className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white hover:bg-[#FAF9F6] border border-[#C6D6C7] hover:border-[#3E463D] text-left transition-all active:scale-[0.99]"
                   >
                     <div className="min-w-0">
-                      <div className="text-xs font-bold text-[#1A1A18] truncate">{s.title}</div>
+                      <div className="text-[13px] font-bold text-[#1A1A18] truncate">{s.title}</div>
                       {s.author && (
-                        <div className="text-[11px] text-[#6C6961] truncate">{s.author}</div>
+                        <div className="text-[12px] text-[#6C6961] truncate">{s.author}</div>
                       )}
                     </div>
                     {extractingSongId === s.id ? (
                       <Loader2 className="w-3.5 h-3.5 text-[#4A4944] animate-spin shrink-0" />
                     ) : (
-                      <span className="px-2 py-0.5 rounded-lg bg-[#EDF0EC] text-[#3E463D] text-[11px] font-extrabold shrink-0">
+                      <span className="px-2 py-0.5 rounded-lg bg-[#EDF0EC] text-[#3E463D] text-[12px] font-extrabold shrink-0">
                         Extrage
                       </span>
                     )}
@@ -880,6 +949,38 @@ export function SmartChordStudioModal({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {isAiOpen && (
+          <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-[#DFDDD5] bg-[#F5F4F0] px-5 py-3">
+            <p className="min-w-[220px] flex-1 text-[14px] leading-snug text-[#4A4944]">
+              AI-ul pune acorduri noi pe toată piesa. Poți anula cu Ctrl+Z.
+            </p>
+              {/* AI Auto-Chord Quick Trigger */}
+              <div className="flex items-center gap-1.5 max-sm:w-full">
+                <Input
+                  value={aiHint}
+                  onChange={(e) => setAiHint(e.target.value)}
+                  aria-label="Indicație pentru AI, opțional"
+                  placeholder="Indicație, ex: refren G D A Bm"
+                  className="h-9 [@media(pointer:coarse)]:h-11 w-64 min-w-0 max-sm:flex-1 rounded-xl bg-white border-[#DFDDD5] text-[12px]"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleAiAutoChord}
+                  disabled={isGeneratingAi}
+                  className="h-9 [@media(pointer:coarse)]:h-11 px-3 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-[13px] font-extrabold flex items-center gap-1.5 shadow-xs"
+                >
+                  {isGeneratingAi ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isGeneratingAi ? 'Generez...' : 'Acorduri cu AI'}</span>
+                </Button>
+              </div>
           </div>
         )}
 
@@ -901,7 +1002,7 @@ export function SmartChordStudioModal({
                       }}
                       title={`Selectează ${d.chord} (Tasta ${idx + 1}) și ascultă`}
                       className={cn(
-                        'flex items-center gap-1.5 px-2.5 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-xl border font-mono text-xs font-extrabold transition-all active:scale-95',
+                        'flex items-center gap-1.5 px-2.5 py-1.5 [@media(pointer:coarse)]:min-h-11 rounded-xl border font-mono text-[13px] font-extrabold transition-all active:scale-95',
                         active
                           ? 'bg-[#354659] border-[#354659] text-white shadow-sm scale-[1.03]'
                           : 'bg-white border-[#DFDDD5] text-[#1A1A18] hover:border-[#8BA5BE]'
@@ -909,7 +1010,7 @@ export function SmartChordStudioModal({
                     >
                       <kbd
                         className={cn(
-                          'text-[11px] px-1 rounded',
+                          'text-[12px] px-1 rounded',
                           active ? 'bg-white/25 text-white' : 'bg-[#ECE9E2] text-[#6C6961]'
                         )}
                       >
@@ -918,7 +1019,7 @@ export function SmartChordStudioModal({
                       <span>{d.chord}</span>
                       <span
                         className={cn(
-                          'text-[11px] font-sans font-semibold',
+                          'text-[12px] font-sans font-semibold',
                           active ? 'text-white/75' : 'text-[#6C6961]'
                         )}
                       >
@@ -928,8 +1029,47 @@ export function SmartChordStudioModal({
                   )
                 })}
 
-                <div className="h-5 w-px bg-[#DFDDD5] mx-0.5 hidden sm:block" />
+                {/* Eraser Toggle (Key 0) */}
+                <button
+                  type="button"
+                  onClick={() => setActiveStamp(null)}
+                  aria-label="Radieră"
+                  title="Mod Radieră (Tasta 0) — click pe cuvânt șterge acordul"
+                  className={cn(
+                    'flex items-center gap-1 px-2.5 py-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 justify-center rounded-xl border text-[13px] font-bold transition-all',
+                    activeStamp === null
+                      ? 'bg-[#1F1F1D] border-[#1F1F1D] text-white'
+                      : 'bg-white border-[#DFDDD5] text-[#6C6961] hover:text-[#A33E2F]'
+                  )}
+                >
+                  <Eraser className="w-3.5 h-3.5" />
+                  <span className="hidden md:inline">Radieră</span>
+                </button>
 
+                <div className="flex items-center rounded-xl border border-[#DFDDD5] bg-white">
+                  {(
+                    [
+                      ['undo', 'Anulează (Ctrl+Z)', Undo2, past.length],
+                      ['redo', 'Refă (Ctrl+Y)', Redo2, future.length],
+                    ] as const
+                  ).map(([direction, label, Icon, count]) => (
+                    <button
+                      key={direction}
+                      type="button"
+                      onClick={() => step(direction)}
+                      disabled={!count}
+                      aria-label={label}
+                      title={label}
+                      className="flex h-9 w-9 [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:w-11 items-center justify-center rounded-xl text-[#354659] transition-colors enabled:hover:bg-[#EFF1F4] disabled:text-[#B9B6AC]"
+                    >
+                      <Icon className="h-4 w-4" />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+            </div>
+            <div className="-mx-5 flex items-center gap-1.5 overflow-x-auto px-5 py-0.5 [scrollbar-width:none] [&>*]:shrink-0">
                 {/* Slash & Worship Color Variants */}
                 {palette.extras.slice(0, 5).map((ch) => {
                   const active = activeStamp === ch
@@ -974,7 +1114,7 @@ export function SmartChordStudioModal({
                 })}
 
                 {/* Quick Custom Chord Input */}
-                <div className="flex items-center bg-white border border-[#DFDDD5] rounded-xl px-1.5 h-8 [@media(pointer:coarse)]:h-11">
+                <div className="flex items-center bg-white border border-[#DFDDD5] rounded-xl px-1.5 h-9 [@media(pointer:coarse)]:h-11">
                   <input aria-label="Alt acord"
                     value={customChordInput}
                     onChange={(e) => setCustomChordInput(e.target.value)}
@@ -992,47 +1132,27 @@ export function SmartChordStudioModal({
                   </button>
                 </div>
 
-                {/* Eraser Toggle (Key 0) */}
-                <button
-                  type="button"
-                  onClick={() => setActiveStamp(null)}
-                  aria-label="Radieră"
-                  title="Mod Radieră (Tasta 0) — click pe cuvânt șterge acordul"
-                  className={cn(
-                    'flex items-center gap-1 px-2.5 py-1.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 justify-center rounded-xl border text-xs font-bold transition-all',
-                    activeStamp === null
-                      ? 'bg-[#1F1F1D] border-[#1F1F1D] text-white'
-                      : 'bg-white border-[#DFDDD5] text-[#6C6961] hover:text-[#A33E2F]'
-                  )}
-                >
-                  <Eraser className="w-3.5 h-3.5" />
-                  <span className="hidden md:inline">Radieră</span>
-                </button>
+            {variants.length > 0 && (
+              <div
+                role="group"
+                aria-label={`Variante pentru ${activeStamp}`}
+                className="flex items-center gap-0.5 border-l border-[#DFDDD5] pl-2.5"
+              >
+                {variants.map((ch) => (
+                  <button
+                    key={ch}
+                    type="button"
+                    onClick={() => {
+                      setActiveStamp(ch)
+                      auditionChordText(ch, 4)
+                    }}
+                    className="h-8 shrink-0 rounded-full px-2.5 font-mono text-[13px] font-semibold text-[#354659] transition-colors hover:bg-[#EFF1F4] [@media(pointer:coarse)]:h-11 [@media(pointer:coarse)]:min-w-11"
+                  >
+                    {ch}
+                  </button>
+                ))}
               </div>
-
-              {/* AI Auto-Chord Quick Trigger */}
-              <div className="flex items-center gap-1.5 max-sm:w-full">
-                <Input
-                  value={aiHint}
-                  onChange={(e) => setAiHint(e.target.value)}
-                  placeholder="Hint AI (opțional, ex: Chorus G D A Bm)"
-                  className="h-8 [@media(pointer:coarse)]:h-11 w-52 min-w-0 max-sm:flex-1 rounded-xl bg-white border-[#DFDDD5] text-[12px]"
-                />
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={handleAiAutoChord}
-                  disabled={isGeneratingAi}
-                  className="h-8 [@media(pointer:coarse)]:h-11 px-3 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-xs"
-                >
-                  {isGeneratingAi ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Sparkles className="w-3.5 h-3.5" />
-                  )}
-                  <span>{isGeneratingAi ? 'Generez...' : 'Auto-Acorduri AI'}</span>
-                </Button>
-              </div>
+            )}
             </div>
           </div>
         )}
@@ -1053,12 +1173,12 @@ export function SmartChordStudioModal({
                   <h3 className="text-base font-extrabold text-[#1A1A18]">
                     Începe prin a lipi versurile piesei
                   </h3>
-                  <p className="text-xs text-[#6C6961] max-w-md mx-auto">
+                  <p className="text-[13px] text-[#6C6961] max-w-md mx-auto">
                     Lipește versurile simple (fără acorduri), apoi revino aici ca să pui acordurile cu un singur click pe fiecare cuvânt sau automat pe toată secțiunea.
                   </p>
                   <Button
                     onClick={() => handleSwitchMode('text')}
-                    className="rounded-xl bg-[#354659] hover:bg-[#28384A] text-white font-bold text-xs"
+                    className="rounded-xl bg-[#354659] hover:bg-[#28384A] text-white font-bold text-[13px]"
                   >
                     Lipește Versuri Acum
                   </Button>
@@ -1076,7 +1196,7 @@ export function SmartChordStudioModal({
                       {/* Section Smart Header Bar */}
                       <div className="px-4 py-2.5 bg-[#FAF9F6] border-b border-[#E5E2DA] flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-lg bg-[#3E463D] text-[#FAF9F6] text-[12px] font-extrabold uppercase tracking-wider">
+                          <span className="px-2.5 py-0.5 rounded-lg bg-[#354659] text-[#FAF9F6] text-[13px] font-bold">
                             {group.header}
                           </span>
                           <span className="text-[12px] text-[#6C6961] font-medium">
@@ -1094,7 +1214,7 @@ export function SmartChordStudioModal({
                                 type="button"
                                 onClick={() => handleApplySectionProgression(group, prog.chords)}
                                 title={`Distribuie ${prog.chords.join(' - ')} pe toată secțiunea`}
-                                className="px-2 py-1 rounded-lg bg-[#F2F1EC] hover:bg-[#EFF1F4] border border-[#DFDDD5] text-[11px] font-mono font-bold text-[#4A4944] hover:text-[#354659] transition-colors"
+                                className="px-2 py-1 rounded-lg bg-[#F2F1EC] hover:bg-[#EFF1F4] border border-[#DFDDD5] text-[12px] font-mono font-bold text-[#4A4944] hover:text-[#354659] transition-colors"
                               >
                                 {prog.chords.join(' ')}
                               </button>
@@ -1102,7 +1222,7 @@ export function SmartChordStudioModal({
                           </div>
 
                           {/* Custom progression distributor */}
-                          <div className="flex items-center bg-white border border-[#DFDDD5] rounded-xl overflow-hidden h-7">
+                          <div className="flex items-center bg-white border border-[#DFDDD5] rounded-xl overflow-hidden h-9">
                             <input
                 aria-label="Progresie de acorduri pentru secțiune"
                               value={sectionProgInputs[group.sectionLineIdx] || ''}
@@ -1121,7 +1241,7 @@ export function SmartChordStudioModal({
                             <button
                               type="button"
                               onClick={() => handleApplySectionProgression(group)}
-                              className="h-full px-2 bg-[#EFF1F4] hover:bg-[#354659] text-[#354659] hover:text-white text-[11px] font-extrabold transition-colors"
+                              className="h-full px-2 bg-[#EFF1F4] hover:bg-[#354659] text-[#354659] hover:text-white text-[12px] font-extrabold transition-colors"
                               title="Distribuie progresia automat pe rândurile secțiunii"
                             >
                               Distribuie
@@ -1134,7 +1254,7 @@ export function SmartChordStudioModal({
                               type="button"
                               onClick={() => handleSyncRepeatedSections(group)}
                               title="Copiază schema de acorduri din această secțiune pe toate celelalte secțiuni identice"
-                              className="inline-flex items-center gap-1 h-7 px-2.5 rounded-xl bg-[#EDF0EC] hover:bg-[#3E463D] border border-[#9BB099] text-[#3E463D] hover:text-white text-[11px] font-bold transition-all active:scale-95"
+                              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl bg-[#EDF0EC] hover:bg-[#3E463D] border border-[#9BB099] text-[#3E463D] hover:text-white text-[12px] font-bold transition-all active:scale-95"
                             >
                               <Repeat className="w-3 h-3" />
                               <span>Sincronizează ({sameFamilyCount})</span>
@@ -1193,7 +1313,7 @@ export function SmartChordStudioModal({
                                             chord: tok.chord!,
                                           })
                                         }
-                                        className="group/pill inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-[#EFF1F4] border border-[#8BA5BE] text-[#354659] font-mono text-xs font-extrabold cursor-grab active:cursor-grabbing shadow-2xs hover:bg-[#354659] hover:text-white transition-colors"
+                                        className="group/pill inline-flex items-center gap-0.5 px-2 py-0.5 rounded-lg bg-[#EFF1F4] border border-[#8BA5BE] text-[#354659] font-mono text-[13px] font-extrabold cursor-grab active:cursor-grabbing shadow-2xs hover:bg-[#354659] hover:text-white transition-colors"
                                       >
                                         {tokIdx > 0 && (
                                           <button
@@ -1245,7 +1365,7 @@ export function SmartChordStudioModal({
                                         </button>
                                       </div>
                                     ) : (
-                                      <span className="h-[22px] px-1.5 rounded-md border border-dashed border-transparent group-hover/word:border-[#8BA5BE]/60 group-hover/word:text-[#354659] text-[11px] font-mono font-bold text-transparent flex items-center transition-colors pointer-events-none">
+                                      <span className="h-[22px] px-1.5 rounded-md border border-dashed border-transparent group-hover/word:border-[#8BA5BE]/60 group-hover/word:text-[#354659] text-[12px] font-mono font-bold text-transparent flex items-center transition-colors pointer-events-none">
                                         {activeStamp ? `+${activeStamp}` : '×'}
                                       </span>
                                     )}
@@ -1277,7 +1397,7 @@ export function SmartChordStudioModal({
                                     ? `Adaugă acord final [${activeStamp}] la capătul rândului`
                                     : 'Selectează un acord'
                                 }
-                                className="mb-1 ml-1 px-1.5 py-0.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 rounded-lg border border-dashed border-[#DFDDD5] text-[11px] font-mono font-bold text-[#6C6961] hover:border-[#354659] hover:text-[#354659] opacity-80 hover:opacity-100 transition-all"
+                                className="mb-1 ml-1 px-1.5 py-0.5 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:min-w-11 rounded-lg border border-dashed border-[#DFDDD5] text-[12px] font-mono font-bold text-[#6C6961] hover:border-[#354659] hover:text-[#354659] opacity-80 hover:opacity-100 transition-all"
                               >
                                 +
                               </button>
@@ -1315,9 +1435,9 @@ export function SmartChordStudioModal({
                 <Button
                   size="sm"
                   onClick={() => handleSwitchMode('visual')}
-                  className="rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-xs font-extrabold"
+                  className="rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-[13px] font-extrabold"
                 >
-                  Treci la Tap Acorduri →
+                  Pune acordurile →
                 </Button>
               </div>
 
@@ -1334,7 +1454,7 @@ export function SmartChordStudioModal({
           {viewMode === 'chordpro' && (
             <div className="max-w-3xl mx-auto space-y-3">
               <div className="flex items-center justify-between gap-2">
-                <label className="flex items-center gap-2 text-xs font-bold text-[#4A4944] cursor-pointer">
+                <label className="flex items-center gap-2 text-[13px] font-bold text-[#4A4944] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={normalizePco}
@@ -1351,13 +1471,13 @@ export function SmartChordStudioModal({
                     setCopiedCode(true)
                     setTimeout(() => setCopiedCode(false), 1600)
                   }}
-                  className="rounded-xl bg-white border-[#DFDDD5] text-xs font-bold flex items-center gap-1.5"
+                  className="rounded-xl bg-white border-[#DFDDD5] text-[13px] font-bold flex items-center gap-1.5"
                 >
                   {copiedCode ? <Check className="w-3.5 h-3.5 text-[#4A4944]" /> : <Copy className="w-3.5 h-3.5" />}
                   {copiedCode ? 'Copiat!' : 'Copiază ChordPro'}
                 </Button>
               </div>
-              <pre className="w-full min-h-[52vh] p-4 rounded-2xl bg-[#1D1F1B] text-[#F2F1EC] font-mono text-xs leading-relaxed overflow-auto border border-[#383B33]">
+              <pre className="w-full min-h-[52vh] p-4 rounded-2xl bg-[#1D1F1B] text-[#F2F1EC] font-mono text-[13px] leading-relaxed overflow-auto border border-[#383B33]">
                 {chordProOutput || '(Fără conținut încă)'}
               </pre>
             </div>
@@ -1366,7 +1486,7 @@ export function SmartChordStudioModal({
 
         {/* Toast Feedback */}
         {toast && (
-          <div className="mx-5 mt-2 px-4 py-2 rounded-xl bg-[#EDF0EC] border border-[#9BB099] text-[#3E463D] text-xs font-bold flex items-center gap-2">
+          <div className="mx-5 mt-2 px-4 py-2 rounded-xl bg-[#EDF0EC] border border-[#9BB099] text-[#3E463D] text-[13px] font-bold flex items-center gap-2">
             <Check className="w-4 h-4 text-[#4A4944] shrink-0" />
             <span>{toast}</span>
           </div>
@@ -1412,7 +1532,50 @@ export function SmartChordStudioModal({
             </div>
           </div>
         )}
-        {(!question || question === 'leave') && (
+        {isPage && !question && (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[#DFDDD5] bg-[#FDFCFA] px-5 py-3">
+            <p role="status" className="mr-auto flex items-center gap-2 text-[14px] text-[#5C5A54]">
+              <span
+                aria-hidden="true"
+                className={cn('h-2 w-2 rounded-full transition-colors duration-300', isUnsaved ? 'bg-[#8E7334]' : 'bg-[#6F8A6C]')}
+              />
+              {isUnsaved ? 'Nesalvat încă în piesă' : 'Salvat'}
+            </p>
+            {isUnsaved && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  dropDraft(draftId)
+                  load()
+                }}
+                className={cn(FOOTER_BUTTON, 'border-[#DFDDD5] bg-white')}
+              >
+                Renunță
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => ask('send')}
+              className={cn(FOOTER_BUTTON, 'border-[#DFDDD5] bg-white')}
+            >
+              <CalendarCheck2 aria-hidden="true" className="h-4 w-4 text-[#8E7334]" />
+              <span>
+                Trimite<span className="max-sm:sr-only"> în Planning Center</span>
+              </span>
+            </Button>
+            <Button
+              type="button"
+              disabled={!isUnsaved}
+              onClick={() => ask('save')}
+              className={cn(FOOTER_BUTTON, 'px-6 hover:bg-[#354659]')}
+            >
+              Salvează
+            </Button>
+          </div>
+        )}
+        {!isPage && (!question || question === 'leave') && (
         <div className="px-5 py-3.5 bg-[#ECE9E2] border-t border-[#DFDDD5] flex flex-wrap items-center justify-between gap-2 shrink-0">
           {question === 'leave' ? (
             <p role="alert" className="text-[14px] font-bold text-[#1A1A18]">
@@ -1462,7 +1625,7 @@ export function SmartChordStudioModal({
                   type="button"
                   variant="outline"
                   onClick={() => ask('save')}
-                  className="h-9 rounded-xl bg-white border-[#DFDDD5] text-xs font-bold flex items-center gap-1.5"
+                  className="h-9 rounded-xl bg-white border-[#DFDDD5] text-[13px] font-bold flex items-center gap-1.5"
                 >
                   <Save className="w-3.5 h-3.5 text-[#4A4944]" />
                   Salvează în Piesă
@@ -1471,7 +1634,7 @@ export function SmartChordStudioModal({
                 <Button
                   type="button"
                   onClick={() => ask('send')}
-                  className="h-9 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-xs font-bold flex items-center gap-1.5"
+                  className="h-9 rounded-xl bg-[#1F1F1D] hover:bg-[#354659] text-white text-[13px] font-bold flex items-center gap-1.5"
                 >
                   <CalendarCheck2 className="w-3.5 h-3.5 text-[#D9CCA8]" />
                   Trimite în Planning Center
@@ -1480,7 +1643,7 @@ export function SmartChordStudioModal({
                 <Button
                   type="button"
                   onClick={() => ask('place')}
-                  className="h-9 px-4 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm"
+                  className="h-9 px-4 rounded-xl bg-[#354659] hover:bg-[#28384A] text-white text-[13px] font-extrabold flex items-center gap-1.5 shadow-sm"
                 >
                   <Layers className="w-3.5 h-3.5" />
                   Pune pe Tabla Smart
@@ -1490,14 +1653,40 @@ export function SmartChordStudioModal({
           </div>
         </div>
         )}
+    </>
+  )
+
+  if (isPage) {
+    return (
+      <section aria-label="Editorul de acorduri" className="flex h-full min-h-0 flex-col bg-[#FAF9F6] text-[#1A1A18]">
+        {body}
+        {isPcoUploadOpen && (
+          <PcoChordUploadModal open onOpenChange={setIsPcoUploadOpen} songId={activeSong?.id} />
+        )}
+      </section>
+    )
+  }
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())}>
+      <DialogContent
+        showCloseButton={false}
+        className="max-w-[1180px] w-[96vw] h-[92vh] p-0 bg-[#FAF9F6] text-[#1A1A18] border border-[#DFDDD5] rounded-[28px] overflow-hidden flex flex-col gap-0 shadow-2xl"
+      >
+        <DialogTitle className="sr-only">Pune acorduri pe versuri</DialogTitle>
+        {body}
       </DialogContent>
 
-      <PcoChordUploadModal
-        open={isPcoUploadOpen}
-        onOpenChange={setIsPcoUploadOpen}
-      />
+      <PcoChordUploadModal open={isPcoUploadOpen} onOpenChange={setIsPcoUploadOpen} />
     </Dialog>
   )
+}
+
+const QUALITIES = ['', 'm', '7', 'maj7', 'm7', '2', 'sus4', 'add9', '6', 'm9', 'dim', 'aug']
+
+/** The other chords on the same note as the chosen one, from the simple ones to the rich ones */
+function variantsOf(chord: string | null): string[] {
+  const root = chord?.match(/^[A-G][#b]?/)?.[0]
+  return root ? QUALITIES.map((quality) => root + quality).filter((c) => c !== chord) : []
 }
 
 const FOOTER_BUTTON = 'h-11 rounded-xl px-4 text-[14px] font-bold'

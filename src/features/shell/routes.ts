@@ -3,6 +3,9 @@ export type MoreSection = 'partituri' | 'audio' | 'documente' | 'click' | 'setar
 
 export const HOME_HREF = '/acasa'
 export const SONGS_HREF = '/piese'
+export const CHORDS_HREF = '/acorduri'
+export const TOOLS_HREF = '/instrumente'
+export const MAP_HREF = '/harta'
 
 function withParams(path: string, params: Record<string, string | undefined>): string {
   const query = new URLSearchParams()
@@ -15,6 +18,8 @@ export const programHref = (id: string, view?: ProgramView): string =>
   withParams('/program', { id, view })
 
 export const songHref = (id: string, view?: 'tabla'): string => withParams('/piesa', { id, view })
+
+export const chordsHref = (songId?: string): string => withParams(CHORDS_HREF, { id: songId })
 
 export const moreHref = (section?: MoreSection): string =>
   withParams('/mai-multe', { sectiune: section })
