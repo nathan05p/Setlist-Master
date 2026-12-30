@@ -62,6 +62,11 @@ export const threadTexts = {
   putBack: (title: string) => `Am pus ${quoted(title)} înapoi.`,
   cannotUndo: 'Nu se mai poate anula: rândul sau piesa nu mai există.',
 
+  moments: (minutes: number) => `${minutes} min de momente`,
+  programClick: (bpm: number, meter: string) => `Metronomul programului, ${bpm} BPM, ${meter}`,
+  removeClick: 'Scoate metronomul din program',
+  clickRemoved: 'Metronomul a fost scos din program.',
+
   note: 'Notiță',
   addTransition: '+ tranziție',
   transition: (title: string) => `Tranziție după ${title}`,

@@ -1,7 +1,10 @@
-import { memo } from 'react'
+import { memo, useMemo } from 'react'
 import Link from 'next/link'
 import { ChevronRight, FileText } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { usePrefsStore } from '@/data/usePrefsStore'
+import { chartSections, isRepeat, playedRows } from '@/domain/chart'
+import { chordLabel } from '@/domain/key'
 import type { LibrarySong, SongItem } from '@/domain/model'
 import { songHref } from '@/features/shell/routes'
 import { SongSheet } from '@/features/song/SongSheet'
@@ -43,6 +46,7 @@ export const SongRow = memo(function SongRow({ item, song, order, isFromPlan, ..
       }
       facts={
         <div className="flex min-w-12 shrink-0 flex-col items-end text-right sm:w-auto sm:flex-row sm:items-baseline sm:gap-4">
+          <Progression song={song} steps={item.transpose} />
           <KeyFact song={song} steps={item.transpose} />
           <span className="text-[14px] tabular-nums text-[#5C5A54] sm:w-[68px]">
             {(item.bpm ?? song.tempo) && (
@@ -76,6 +80,26 @@ export const SongRow = memo(function SongRow({ item, song, order, isFromPlan, ..
     </ThreadRow>
   )
 })
+
+/** The chords the song starts with, for remembering how it goes without opening it */
+function Progression({ song, steps }: { song: LibrarySong; steps: number }) {
+  const format = usePrefsStore((s) => s.format)
+  const chords = useMemo(() => {
+    for (const section of chartSections(song.chart)) {
+      const played = playedRows(section).flat().filter((text) => !isRepeat(text))
+      if (played.length) return played.slice(0, 5).map((chord) => chordLabel(chord, song.original_key, steps, format))
+    }
+    return []
+  }, [song.chart, song.original_key, steps, format])
+  if (!chords.length) return null
+  return (
+    <span aria-hidden="true" className="mr-5 hidden gap-3 font-mono text-[13px] font-medium text-[#6C6961] md:flex">
+      {chords.map((chord, i) => (
+        <span key={i}>{chord}</span>
+      ))}
+    </span>
+  )
+}
 
 export const firstLine = (text: string) => text.trim().split('\n')[0]
 

@@ -9,10 +9,11 @@ import {
   FileMusic,
   FileText,
   Music,
+  Piano,
   Settings,
   Timer,
 } from 'lucide-react'
-import { moreHref, type MoreSection } from '@/features/shell/routes'
+import { moreHref, TOOLS_HREF, type MoreSection } from '@/features/shell/routes'
 import { useWorkspaceStore } from '@/store/useWorkspaceStore'
 import { AccountPanel } from './AccountPanel'
 import { AudioSection } from './AudioSection'
@@ -72,10 +73,11 @@ export function MoreScreen() {
 function SectionList() {
   return (
     <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {SECTIONS.map(({ id, icon: Icon }) => (
+      {/* On a phone the menu has no room for it */}
+      {[{ id: 'instrumente' as const, icon: Piano, href: TOOLS_HREF }, ...SECTIONS.map((s) => ({ ...s, href: moreHref(s.id) }))].map(({ id, icon: Icon, href }) => (
         <li key={id}>
           <Link
-            href={moreHref(id)}
+            href={href}
             className="flex min-h-[76px] items-center gap-4 rounded-[20px] border border-[#DFDDD5] bg-[#FAF9F6] px-5 py-3 transition-colors hover:border-[#354659]"
           >
             <Icon aria-hidden="true" className="h-5 w-5 shrink-0 text-[#354659]" />

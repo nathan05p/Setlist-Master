@@ -5,12 +5,13 @@ import { counted } from '@/lib/romanian'
 export const moreTexts = {
   title: 'Mai multe',
   sections: {
+    instrumente: { label: 'Instrumente', hint: 'Pian, game, acorduri și metronom' },
     partituri: { label: 'Partituri', hint: 'Foi în format ChordPro' },
     audio: { label: 'Audio', hint: 'Stem-uri, negative și demo-uri' },
     documente: { label: 'Documente', hint: 'Notițe pentru repetiții și echipă' },
     click: { label: 'Generator click', hint: 'Metronom și export WAV sau MP4' },
     setari: { label: 'Setări', hint: 'Contul, notația acordurilor și copia datelor' },
-  } satisfies Record<MoreSection, { label: string; hint: string }>,
+  } satisfies Record<MoreSection | 'instrumente', { label: string; hint: string }>,
 }
 
 export const accountTexts = {

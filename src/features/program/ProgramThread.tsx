@@ -19,13 +19,16 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { Plus } from 'lucide-react'
 import { useProgramStore } from '@/data/useProgramStore'
 import type { LibrarySong, MomentItem, SongItem } from '@/domain/model'
+import { minutesOf } from '@/domain/duration'
 import { isTypingTarget } from '@/lib/keyboard'
+import { counted } from '@/lib/romanian'
 import { useLibraryStore } from '@/store/useLibraryStore'
 import { AddMomentDialog } from './AddMomentDialog'
 import { AddSongDialog } from './AddSongDialog'
 import { giveBackRoom, holdPlace } from './heldPlace'
 import { MomentRow } from './MomentRow'
 import { prefersReducedMotion, slideFrom } from './motion'
+import { ProgramClick } from './ProgramClick'
 import { moveRow, redoLast, removeRow, undoLast } from './programActions'
 import { KeyFact, SongRow } from './SongRow'
 import { headerTexts, threadTexts as t } from './texts'
@@ -235,12 +238,14 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
   if (!program) return null
   const lifted = entries.find((e) => e.item.id === liftedId)
   const hasSongs = entries.some((e) => e.song)
+  const songCount = entries.filter((e) => e.song).length
+  const momentSeconds = program.items.reduce((sum, i) => sum + (i.kind === 'moment' ? (i.durationSec ?? 0) : 0), 0)
   const row = { programId, onToggle: toggle, onMove: move, onTakeOut: takeOut }
 
   return (
     <main className="flex min-h-0 flex-1 flex-col">
       <div ref={scrollerRef} className="min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
-        <div ref={contentRef} className="mx-auto flex min-h-full max-w-[880px] flex-col px-2 sm:px-6">
+        <div ref={contentRef} className="mx-auto flex min-h-full max-w-[880px] flex-col px-2 sm:px-6 sm:py-7">
           {entries.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center">
               <h2 className="text-balance text-[24px] font-extrabold leading-tight tracking-[-0.03em] sm:text-[28px]">
@@ -249,6 +254,18 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               <p className="mt-2 max-w-[44ch] text-balance text-[15px] leading-relaxed text-[#5C5A54]">{t.emptyHint}</p>
             </div>
           ) : (
+            <div className="flex flex-1 flex-col sm:rounded-[14px] sm:border sm:border-[#E4E1D9] sm:bg-[#FDFCFA] sm:px-5 sm:shadow-[0_30px_60px_-44px_rgba(26,26,24,0.5)]">
+            <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 pt-3 text-[14px] text-[#5C5A54] sm:border-b sm:border-[#E4E1D9] sm:py-3">
+              <p>
+                {[
+                  songCount > 0 && counted(songCount, 'piesă', 'piese'),
+                  momentSeconds > 0 && t.moments(minutesOf(momentSeconds)),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+              {program.metronome && <ProgramClick programId={programId} metronome={program.metronome} />}
+            </div>
             <DndContext
               id={`fir-${programId}`}
               sensors={sensors}
@@ -260,7 +277,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               onDragCancel={letGo}
             >
               <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-                <ol ref={listRef} aria-label={t.rows} className="flex-1 pb-4 pt-3 sm:pt-6">
+                <ol ref={listRef} aria-label={t.rows} className="flex-1 pb-4 pt-2 sm:pt-4">
                   {entries.map((entry, i) => {
                     const shared = {
                       ...row,
@@ -287,6 +304,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
                 {lifted && <LiftedRow entry={lifted} />}
               </DragOverlay>
             </DndContext>
+            </div>
           )}
         </div>
       </div>
