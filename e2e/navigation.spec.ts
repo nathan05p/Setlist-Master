@@ -23,11 +23,16 @@ for (const [from, to] of [
     await expect(page).toHaveURL(to)
   })
 
-test('the menu has three places and no Mesaje', async ({ page }) => {
+test('the menu has its places and no Mesaje', async ({ page, viewport }) => {
   await openAs(page, OLD_USER, '/acasa')
+  // A phone has no room for the tools in its bar: there they are in Mai multe
+  const isWide = viewport!.width >= 768
   await expect(
-    page.getByRole('navigation', { name: 'Meniu principal' }).getByRole('link')
-  ).toHaveText(['Acasă', 'Piese', 'Mai multe'])
+    page.getByRole('navigation', { name: 'Meniu principal' }).getByRole('link').filter({ visible: true })
+  ).toHaveText(['Acasă', 'Piese', 'Acorduri', 'Hartă', ...(isWide ? ['Instrumente'] : []), 'Mai multe'])
+  await page.goto('/mai-multe')
+  await page.getByRole('main').getByRole('link', { name: /^Instrumente/ }).click()
+  await expect(page).toHaveURL('/instrumente')
   await expect(page.getByText('Mesaje')).toHaveCount(0)
 })
 

@@ -27,7 +27,8 @@ const PLACES: {
 function ChordIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      <path d="M3 13 6.5 4 10 13M4.4 9.6h4.2M15 5v8M15 9a2.6 2.6 0 1 1 0 3M3 19h9M16 19h5" />
+      <rect x="3" y="4" width="9" height="7" rx="2.5" />
+      <path d="M3 16h18M3 20.5h11" />
     </svg>
   )
 }

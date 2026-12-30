@@ -174,8 +174,9 @@ test('a plan becomes a program, and brought again it opens the same one and offe
 
   await news(page).getByRole('button', { name: 'Adaugă piesele noi (1)' }).click()
   await expect(rows(page)).toHaveText(['Izvor', 'Lumină', 'Har', 'Predică'])
-  await expect(news(page)).toHaveCount(0)
   await expect(rows(page).nth(1)).toBeFocused()
+  // The other key of the plan is told, and nothing is changed for it
+  await expect(news(page)).toContainText('Altă tonalitate în plan: „Izvor” în A')
   const after = (await broughtProgram(page)).items
   expect([after[0], after[2], after[3]]).toEqual(before)
   expect(before[0]).toMatchObject({ note: 'Încep singur', transpose: 2 })

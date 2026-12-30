@@ -6,6 +6,7 @@ import {
   CLICK_KEY,
   HUB_KEY,
   LIBRARY_KEY,
+  MAP_KEY,
   OLD_LIBRARY_KEY,
   OLD_ORDER_KEY,
   PREFS_KEY,
@@ -81,6 +82,7 @@ async function seedAll() {
   save(HUB_KEY, { documents: [{ id: 'd1', title: 'Ghid' }] })
   const { DEFAULT_CLICK_CONFIG } = await import('@/lib/click/beatPlan')
   save(CLICK_KEY, { config: DEFAULT_CLICK_CONFIG, presets: [{ id: 'c1', name: 'Rar', config: DEFAULT_CLICK_CONFIG }] })
+  save(MAP_KEY, { places: { p1: { x: 24, y: 48 } }, groups: [{ id: 'group:1', title: 'Tabără' }], links: [{ from: 'group:1', to: 'p1' }] })
   save(OLD_LIBRARY_KEY, OLD_DATA)
   save(OLD_ORDER_KEY, { byBoard: {} })
 }
@@ -255,6 +257,8 @@ describe('restoring', () => {
     [CLICK_KEY, text({ config: {}, presets: [] }), 'click'],
     [CLICK_KEY, '{rupt', 'click'],
     [CLICK_KEY, 5, 'click'],
+    [MAP_KEY, text({ places: { p1: { x: 'stânga', y: 0 } }, groups: [], links: [] }), 'map'],
+    [MAP_KEY, '{rupt', 'map'],
   ])('leaves out %s when it is damaged, says so and keeps the one from here', (key, value, name) => {
     const here = localStorage.getItem(key)
     const reading = page.readBackup(fileWith({ ...GOOD, [key]: value }))

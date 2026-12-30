@@ -64,12 +64,18 @@ export function HomeScreen() {
     })
 
   const openPlanning = () => setPlanning('open')
-  const showExample = () => router.push(programHref(addExample(), 'fir'))
+  // What is on screen stays until the example opens: a second press would land on what took its place
+  const [isLeaving, setIsLeaving] = useState(false)
+  const showExample = () => {
+    if (isLeaving) return
+    setIsLeaving(true)
+    router.push(programHref(addExample(), 'fir'))
+  }
   const shared = { songs, today, onDated: focusProgram, onDeleted: focusHeading }
 
   return (
     <main className="mx-auto min-h-full max-w-[1180px] px-5 py-6 sm:px-9 sm:py-9">
-      {programs.length === 0 ? (
+      {programs.length === 0 || isLeaving ? (
         <div className="flex min-h-[min(70dvh,560px)] flex-col items-center justify-center text-center">
           {name && <p className="mb-2 text-[17px] font-bold text-[#354659]">{t.helloFirst(name)}</p>}
           <h1

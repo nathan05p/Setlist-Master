@@ -568,15 +568,15 @@ for (const [where, open, dragged, neighbour, order] of [
 ] as const)
   test(`a row is dragged one place: ${where}`, async ({ page }) => {
     await openAs(page, songsUpTo(6), LONG)
+    const topOfList = () => thread(page).evaluate((list) => list.getBoundingClientRect().top - list.closest('main')!.getBoundingClientRect().top + list.closest('main > div')!.scrollTop)
+    const top = await topOfList()
     await opener(page, n(open)).click()
     await expect(page.getByLabel('La piesă')).toBeVisible()
     await page.getByRole('button', { name: `Trage: ${n(dragged)}` }).scrollIntoViewIfNeeded()
     await dragPast(page, n(dragged), n(neighbour))
     await expect.poll(() => titles(page)).toEqual(order.map(n))
     // Nothing is left of the room made while it was carried
-    await expect
-      .poll(() => thread(page).evaluate((list) => list.getBoundingClientRect().top - list.closest('main')!.getBoundingClientRect().top + list.closest('main > div')!.scrollTop))
-      .toBeLessThan(30)
+    await expect.poll(async () => Math.abs((await topOfList()) - top)).toBeLessThan(2)
   })
 
 for (const [where, open, dragged, neighbour] of [
