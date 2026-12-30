@@ -40,9 +40,9 @@ const layerCount = (page: Page, programId: string) =>
 const textOnBoard = (page: Page, text: string) =>
   page.evaluate((wanted) => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const stage = (window as any).Konva.stages[0]
+    const stage = (window as any).Konva?.stages[0]
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const node = stage.find('Text').find((n: any) => n.text().includes(wanted))
+    const node = stage?.find('Text').find((n: any) => n.text().includes(wanted))
     if (!node) return null
     const box = node.getClientRect()
     const frame = stage.container().getBoundingClientRect()
@@ -428,7 +428,7 @@ test('a program made from a Planning Center plan has its songs in order on Tabl�
   await page.getByRole('dialog').getByRole('button', { name: 'Din Planning Center' }).click()
   await page.getByRole('button', { name: /^Serviciu/ }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Serviciu')
-  await page.getByRole('link', { name: 'Tablă' }).click()
+  await enter(page, 'Tablă')
   await expect(row(page, 'Cântec din plan')).toHaveAttribute('aria-current', 'true')
   expect(await savedRows(page, 'Serviciu')).toEqual(['Cântec din plan  0', 'Oceans D 2'])
 })

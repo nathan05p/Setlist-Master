@@ -173,11 +173,16 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
 
   // Opening a board shows its content instead of wherever the previous board was scrolled to
   const framedBoardRef = useRef<string | null>(null)
+  // Songs laid just before, from the program: they are all shown, not only the first
+  const isArriving = useRef(recentlyAddedIds.length > 0)
   useEffect(() => {
     if (mode !== 'EDIT' || size.width === 0 || framedBoardRef.current === activeBoardId) return
     framedBoardRef.current = activeBoardId
     const songsOnBoard = getBoardSongs(layers, songs)
+    const all = isArriving.current ? getLayersBounds(layers) : null
+    isArriving.current = false
     const target =
+      all ??
       (songsOnBoard.find((s) => s.songId === currentSongId) ?? songsOnBoard[0])?.bounds ??
       getLayersBounds(layers)
     if (!target) {
@@ -188,8 +193,8 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
       fitBounds(target, {
         viewport: size,
         inset: { top: 112, right: 48, bottom: 96, left: 48 },
-        minScale: 0.5,
-        readingScale: 1,
+        minScale: all ? 0.42 : 0.5,
+        readingScale: all && all.width > all.height ? undefined : 1,
       }),
       0
     )
@@ -212,24 +217,35 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
     requestAnimationFrame(() => {
       const stage = stageRef.current
       if (!stage) return
+      // Another run may have started them already
+      const waiting = new Set(useCanvasStore.getState().recentlyAddedIds)
+      const fresh = idsSnapshot.filter((id) => waiting.has(id))
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        clearRecentlyAdded(fresh)
+        return
+      }
+      const groups = new Map<string, number>()
+      const groupOf = new Map(useCanvasStore.getState().layers.map((l) => [l.id, l.groupId ?? '']))
 
       // For large batches (e.g. structured setlists), animate smoothly without risking stuck opacity
       const isLargeBatch = idsSnapshot.length > 18
 
-      idsSnapshot.forEach((id, idx) => {
+      fresh.forEach((id, idx) => {
         const node = stage.findOne(`#layer-${id}`)
         if (!node || !node.getLayer()) return
 
         const targetY = node.y()
         if (isLargeBatch) {
+          // One song after another, in the order they were laid
+          const group = groupOf.get(id) ?? ''
+          if (group && !groups.has(group)) groups.set(group, groups.size)
           node.opacity(0.05)
-          node.y(targetY - 8)
-          node.to({
-            y: targetY,
-            opacity: 1,
-            duration: 0.24,
-            easing: Konva.Easings.EaseOut,
-          })
+          node.y(targetY - 14)
+          const t = setTimeout(() => {
+            if (!node.getLayer()) return
+            node.to({ y: targetY, opacity: 1, duration: 0.32, easing: Konva.Easings.EaseOut })
+          }, Math.min((groups.get(group) ?? 0) * 110, 900))
+          animTimeoutsRef.current.push(t)
           return
         }
 
@@ -254,7 +270,7 @@ export default function CanvasBoard({ isDarkSurface, presentation }: CanvasBoard
       })
 
       stage.batchDraw()
-      clearRecentlyAdded(idsSnapshot)
+      clearRecentlyAdded(fresh)
     })
   }, [recentlyAddedIds, clearRecentlyAdded])
 

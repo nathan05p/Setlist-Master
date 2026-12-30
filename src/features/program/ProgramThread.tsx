@@ -33,6 +33,7 @@ import { moveRow, redoLast, removeRow, undoLast } from './programActions'
 import { KeyFact, SongRow } from './SongRow'
 import { headerTexts, threadTexts as t } from './texts'
 import { ThreadNode } from './ThreadNode'
+import { ToBoard } from './ToBoard'
 
 type Entry = { title: string } & (
   | { item: SongItem; song: LibrarySong; order: number }
@@ -45,7 +46,7 @@ const MODIFIERS = [onlyUpAndDown]
 const POINTER = { activationConstraint: { distance: 4 } }
 const KEYBOARD = { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: 'auto' as const }
 const DROP = { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
-const ADD = 'inline-flex h-12 items-center gap-2 rounded-full px-5 text-[15px] font-bold transition-colors'
+const ADD = 'inline-flex h-12 items-center gap-2 rounded-full px-4 text-[15px] font-bold transition-colors sm:px-5'
 const QUIET = 'border border-[#C9C6BC] bg-[#FAF9F6] hover:border-[#354659]'
 const DARK = 'bg-[#1F1F1D] text-[#FAF9F6] hover:bg-[#354659]'
 
@@ -310,7 +311,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
       </div>
 
       <div className="shrink-0 border-t border-[#DFDDD5] pb-[max(12px,env(safe-area-inset-bottom))] pt-3">
-        <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-2.5 px-4 sm:px-6">
+        <div className="mx-auto flex max-w-[880px] flex-wrap items-center gap-2 px-3 sm:gap-2.5 sm:px-6">
           <button ref={addRef} type="button" onClick={() => setAdding('song')} className={`${ADD} ${hasSongs ? QUIET : DARK}`}>
             <Plus aria-hidden="true" className="h-4 w-4" />
             {t.addSong}
@@ -324,6 +325,7 @@ export function ProgramThread({ programId, openId, onOpen }: ProgramThreadProps)
               {headerTexts.liveNeedsSong}
             </p>
           )}
+          <ToBoard program={program} />
         </div>
       </div>
 

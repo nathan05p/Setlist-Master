@@ -18,7 +18,7 @@ const ACCOUNT = {
  */
 /** From the entrance of a program to one of its two views */
 export const enter = (page: Page, view: 'Fir' | 'Tablă') =>
-  page.getByRole('navigation', { name: 'Vederea programului' }).getByRole('link', { name: new RegExp(`^${view}`) }).click()
+  page.getByRole('navigation', { name: 'Vederea programului' }).locator(`a[href*="view=${view === 'Fir' ? 'fir' : 'tabla'}"]`).click()
 
 export async function openAs(page: Page, storage: Record<string, unknown>, path: string) {
   const entries = Object.entries({

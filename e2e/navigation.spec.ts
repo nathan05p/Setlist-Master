@@ -152,11 +152,10 @@ test('a song opens the program it belongs to', async ({ page }) => {
   await expect(page).toHaveURL('/program?id=sl2&view=intrare')
 })
 
-test('a program is entered by choosing Fir or Tablă, and Back returns to the choice', async ({ page }) => {
+test('a program is entered by Fir or Tablă, and Back returns to the choice', async ({ page }) => {
   await openAs(page, OLD_USER, '/program?id=sl1&view=intrare')
   const ways = page.getByRole('navigation', { name: 'Vederea programului' })
-  await expect(ways.getByRole('link')).toHaveCount(2)
-  await ways.getByRole('link', { name: /^Tablă/ }).click()
+  await ways.getByRole('link', { name: 'Le așez eu' }).click()
   await expect(page).toHaveURL('/program?id=sl1&view=tabla')
   await expect(page.locator('canvas').first()).toBeVisible()
   // Between the two views there is no step back, only out of them
@@ -164,7 +163,7 @@ test('a program is entered by choosing Fir or Tablă, and Back returns to the ch
   await expect(page).toHaveURL('/program?id=sl1&view=fir')
   await page.goBack()
   await expect(page).toHaveURL('/program?id=sl1&view=intrare')
-  await expect(ways.getByRole('link', { name: /^Fir.*aici ai rămas/ })).toBeVisible()
+  await expect(ways.getByRole('link', { name: /^Fir/ })).toBeVisible()
   await page.setViewportSize({ width: 360, height: 700 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
 })

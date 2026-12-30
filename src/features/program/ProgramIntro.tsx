@@ -4,15 +4,18 @@ import Link from 'next/link'
 import { ArrowRight, Check, ListMusic, Metronome, PanelTop, Plus } from 'lucide-react'
 import type { Program } from '@/domain/model'
 import { minutesOf } from '@/domain/duration'
-import { daysUntil, isDate, missingIn, songsForProgram, toLocalDate } from '@/domain/program'
+import { daysUntil, isDate, missingIn, toLocalDate } from '@/domain/program'
 import { BoardPreview } from '@/features/preview/BoardPreview'
 import { SheetPreview } from '@/features/preview/SheetPreview'
 import { programHref, songHref, TOOLS_HREF } from '@/features/shell/routes'
 import { awayFrom, counted } from '@/lib/romanian'
 import { cn } from '@/lib/utils'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { ArrangePreview } from './ArrangePreview'
+import { BoardStepControls } from './BoardStepControls'
 import { ProgramClick } from './ProgramClick'
-import { headerTexts, introTexts as t, threadTexts } from './texts'
+import { headerTexts, introTexts as t, stepTexts, threadTexts } from './texts'
+import { useBoardStep, type BoardStage } from './useBoardStep'
 
 const CARD = 'flex min-h-[116px] flex-col rounded-[20px] border border-[#DFDDD5] bg-[#FDFCFA] p-4 sm:p-5'
 const CARD_TITLE = 'text-[14px] font-bold text-[#5C5A54]'
@@ -21,11 +24,21 @@ const CARD_LINK =
 const MOST_KEYS = 8
 const MOST_MISSING = 2
 
-/** Where a program is entered: its two ways of working side by side, and under them what it still needs. */
+const HEADINGS: Record<BoardStage, [title: string, hint: string]> = {
+  empty: [stepTexts.emptyTitle, stepTexts.emptyHint],
+  new: [stepTexts.newTitle, stepTexts.newHint],
+  partial: [stepTexts.partialTitle, stepTexts.partialHint],
+  placed: [t.title, t.hint],
+}
+
+/** Where a program is entered: first Fir, then the board with its songs laid, and under them what it still needs. */
 export function ProgramIntro({ program }: { program: Program }) {
   const songs = useLibraryStore((s) => s.songs)
   const { id, metronome } = program
-  const rows = songsForProgram(program, songs)
+  const step = useBoardStep(program)
+  const { rows, stage } = step
+  const [title, hint] = HEADINGS[stage]
+  const isLast = (view: Program['lastView']) => stage === 'placed' && !!program.lastOpenedAt && program.lastView === view
   const missing = missingIn(program, songs)
   const seconds = program.items.reduce((sum, i) => sum + (i.kind === 'moment' ? (i.durationSec ?? 0) : 0), 0)
   const days = isDate(program.date) ? daysUntil(program.date, toLocalDate(new Date())) : null
@@ -35,17 +48,18 @@ export function ProgramIntro({ program }: { program: Program }) {
       <div className="mx-auto flex min-h-full max-w-[1160px] flex-col justify-center gap-5 px-4 py-6 sm:gap-6 sm:px-8 sm:py-8">
         <div className="rise text-center">
           {days !== null && days >= 0 && <p className="mb-1 text-[15px] font-bold text-[#7A622A]">{awayFrom(days)}</p>}
-          <h2 className="text-balance text-[clamp(1.5rem,3vw,2.25rem)] font-extrabold leading-tight tracking-[-0.035em]">{t.title}</h2>
-          <p className="mt-1.5 text-[15px] text-[#5C5A54]">{t.hint}</p>
+          <h2 className="text-balance text-[clamp(1.5rem,3vw,2.25rem)] font-extrabold leading-tight tracking-[-0.035em]">{title}</h2>
+          <p className="mt-1.5 text-[15px] text-[#5C5A54]">{hint}</p>
         </div>
 
-        <nav aria-label={headerTexts.views} className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+        <nav aria-label={headerTexts.views} className="relative grid gap-4 [--way:clamp(370px,calc(100dvh-430px),470px)] lg:grid-cols-2 lg:gap-5">
           <Way
             href={programHref(id, 'fir')}
             icon={ListMusic}
             title={headerTexts.thread}
             hint={t.threadHint}
-            isLast={!!program.lastOpenedAt && program.lastView === 'fir'}
+            badge={stage === 'empty' ? stepTexts.firstStep : isLast('fir') ? t.last : stepTexts.inThread(rows.length)}
+            isDone={rows.length > 0 && !isLast('fir')}
           >
             <SheetPreview
               program={program}
@@ -53,20 +67,52 @@ export function ProgramIntro({ program }: { program: Program }) {
               className="absolute left-1/2 top-7 aspect-[210/297] w-[min(66%,330px)] -translate-x-1/2 rounded-[8px] shadow-[0_26px_50px_-26px_rgba(26,26,24,0.65)] transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 motion-reduce:transition-none"
             />
           </Way>
-          <Way
-            isDark
-            href={programHref(id, 'tabla')}
-            icon={PanelTop}
-            title={headerTexts.board}
-            hint={t.boardHint}
-            isLast={!!program.lastOpenedAt && program.lastView === 'tabla'}
+          <div
+            className="rise relative isolate flex min-h-[430px] flex-col overflow-hidden rounded-[26px] bg-[#262624] text-[#FAF9F6] sm:h-[var(--way)] sm:min-h-0"
+            style={{ animationDelay: '90ms' }}
           >
-            <BoardPreview
-              program={program}
-              songs={songs}
-              className="absolute inset-x-6 top-7 h-[78%] rounded-[14px] shadow-[0_26px_50px_-22px_rgba(0,0,0,0.9)] transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-2 motion-reduce:transition-none"
-            />
-          </Way>
+            <div className="relative mx-5 mt-5 min-h-0 flex-1 overflow-hidden rounded-[14px] sm:mx-6 sm:mt-6">
+              {stage === 'empty' ? (
+                <BoardPreview program={program} songs={songs} className="h-full" />
+              ) : stage === 'placed' && !step.isTurned ? (
+                <BoardPreview program={program} songs={songs} span={1300} className="h-full" />
+              ) : (
+                <ArrangePreview rows={rows} direction={step.direction} />
+              )}
+            </div>
+            <div className="p-5 pt-4 sm:p-6 sm:pt-4">
+              <WayTitle
+                isDark
+                icon={PanelTop}
+                title={headerTexts.board}
+                hint={
+                  stage === 'empty'
+                    ? stepTexts.boardWaits
+                    : stage === 'placed' && !step.isTurned
+                      ? t.boardHint
+                      : step.direction === 'vertical'
+                        ? stepTexts.verticalHint
+                        : stepTexts.horizontalHint
+                }
+                badge={
+                  stage === 'placed'
+                    ? isLast('tabla') && t.last
+                    : stage === 'partial'
+                      ? stepTexts.newSongs(step.missingCount)
+                      : stepTexts.nextStep
+                }
+              />
+              <div className="mt-4">
+                <BoardStepControls programId={id} step={step} />
+              </div>
+            </div>
+          </div>
+          <span
+            aria-hidden="true"
+            className="absolute left-1/2 top-1/2 z-10 hidden h-12 w-12 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border-4 border-[#F5F4F0] bg-[#8E7334] text-[#FAF9F6] lg:flex"
+          >
+            <ArrowRight className="h-5 w-5" />
+          </span>
         </nav>
 
         <div className="rise grid gap-3 sm:grid-cols-3 sm:gap-5" style={{ animationDelay: '140ms' }}>
@@ -146,52 +192,58 @@ export function ProgramIntro({ program }: { program: Program }) {
   )
 }
 
-interface WayProps {
-  href: string
+interface WayTitleProps {
   icon: React.ComponentType<{ className?: string }>
   title: string
   hint: string
+  badge: React.ReactNode
+  isDone?: boolean
   isDark?: boolean
-  /** It was used the last time the program was open */
-  isLast: boolean
+}
+
+function WayTitle({ icon: Icon, title, hint, badge, isDone = false, isDark = false }: WayTitleProps) {
+  return (
+    <span className="block min-w-0">
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Icon aria-hidden="true" className={cn('h-6 w-6', isDark ? 'text-[#D9CCA8]' : 'text-[#7A622A]')} />
+        <span className="text-[26px] font-extrabold leading-none tracking-[-0.03em]">{title}</span>
+        {badge && (
+          <span
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-bold',
+              isDark ? 'bg-white/10 text-[#D9CCA8]' : 'bg-[#FDFCFA] text-[#4A4944]'
+            )}
+          >
+            {isDone && <Check aria-hidden="true" className="h-3.5 w-3.5 text-[#556654]" />}
+            {badge}
+          </span>
+        )}
+      </span>
+      <span className={cn('mt-2 block text-[15px] leading-snug', isDark ? 'text-[#C8C5BA]' : 'text-[#4A4944]')}>{hint}</span>
+    </span>
+  )
+}
+
+interface WayProps extends WayTitleProps {
+  href: string
   children: React.ReactNode
 }
 
-function Way({ href, icon: Icon, title, hint, isDark = false, isLast, children }: WayProps) {
+function Way({ href, children, ...title }: WayProps) {
   return (
     <Link
       href={href}
-      className={cn(
-        'rise group relative isolate flex h-[230px] flex-col justify-end overflow-hidden rounded-[26px] outline-offset-4 transition-shadow duration-300 hover:shadow-[0_34px_60px_-36px_rgba(26,26,24,0.75)] sm:h-[clamp(270px,calc(100dvh-440px),440px)]',
-        isDark ? 'bg-[#262624] text-[#FAF9F6]' : 'border border-[#DFDDD5] bg-[#E6E2D8]'
-      )}
-      style={{ animationDelay: isDark ? '90ms' : '40ms' }}
+      className="rise group relative isolate flex h-[230px] flex-col justify-end overflow-hidden rounded-[26px] border border-[#DFDDD5] bg-[#E6E2D8] outline-offset-4 transition-shadow duration-300 hover:shadow-[0_34px_60px_-36px_rgba(26,26,24,0.75)] sm:h-[var(--way)]"
+      style={{ animationDelay: '40ms' }}
     >
       <div aria-hidden="true" className="absolute inset-0 -z-10">
         {children}
       </div>
-      <span
-        className={cn(
-          'flex items-end justify-between gap-4 bg-gradient-to-t from-[62%] to-transparent p-5 pt-16 sm:p-6 sm:pt-20',
-          isDark ? 'from-[#262624]' : 'from-[#E6E2D8]'
-        )}
-      >
-        <span className="min-w-0">
-          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <Icon aria-hidden="true" className={cn('h-6 w-6', isDark ? 'text-[#D9CCA8]' : 'text-[#7A622A]')} />
-            <span className="text-[26px] font-extrabold leading-none tracking-[-0.03em]">{title}</span>
-            {isLast && (
-              <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-bold', isDark ? 'bg-white/10 text-[#D9CCA8]' : 'bg-[#FDFCFA] text-[#5C5A54]')}>{t.last}</span>
-            )}
-          </span>
-          <span className={cn('mt-2 block text-[15px] leading-snug', isDark ? 'text-[#C8C5BA]' : 'text-[#4A4944]')}>{hint}</span>
-        </span>
+      <span className="flex items-end justify-between gap-4 bg-gradient-to-t from-[#E6E2D8] from-[62%] to-transparent p-5 pt-16 sm:p-6 sm:pt-20">
+        <WayTitle {...title} />
         <span
           aria-hidden="true"
-          className={cn(
-            'flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none',
-            isDark ? 'bg-[#FAF9F6] text-[#1F1F1D]' : 'bg-[#1F1F1D] text-[#FAF9F6]'
-          )}
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#1F1F1D] text-[#FAF9F6] transition-transform duration-300 group-hover:translate-x-1 motion-reduce:transition-none"
         >
           <ArrowRight className="h-5 w-5" />
         </span>

@@ -1,3 +1,5 @@
+import { counted } from '@/lib/romanian'
+
 const quoted = (title: string) => `„${title}”`
 
 export const programTexts = {
@@ -31,6 +33,43 @@ export const headerTexts = {
   copyOf: (title: string) => `${title} (copie)`,
   duplicated: (title: string) =>
     `Ai acum ${quoted(title)}, fără dată. Notele „doar duminica asta” au rămas la original.`,
+}
+
+/** The way from Fir to Tablă */
+export const stepTexts = {
+  emptyTitle: 'Începe cu Firul',
+  emptyHint: 'Pune piesele în ordine. Apoi Tabla le primește gata așezate.',
+  newTitle: 'Cum vrei programul pe tablă?',
+  newHint: 'Piesele din Fir se așază singure, în ordine. Pe tablă le poți muta oricând.',
+  partialTitle: 'Ai piese noi în Fir',
+  partialHint: 'Nu sunt încă pe tablă. Le poți adăuga dintr-o apăsare.',
+
+  firstStep: 'primul pas',
+  nextStep: 'urmează',
+  inThread: (count: number) => `${counted(count, 'piesă', 'piese')} în ordine`,
+  newSongs: (count: number) => counted(count, 'piesă nouă', 'piese noi'),
+  boardWaits: 'Se deschide cu piesele puse în Fir',
+
+  direction: 'Așezarea pe tablă',
+  vertical: 'Vertical',
+  verticalHint: 'Una sub alta, ca pe foaie. Bun pe telefon și tabletă.',
+  horizontal: 'Orizontal',
+  horizontalHint: 'Una lângă alta. Bun pe un ecran lat.',
+
+  place: 'Așază pe tablă',
+  byHand: 'Le așez eu',
+  add: 'Adaugă pe tablă',
+  turn: 'Rearanjează',
+  asItIs: 'Doar deschide',
+  reorder: 'Ordinea din Fir',
+  openBoard: 'Deschide Tabla',
+  openEmpty: 'Deschide tabla goală',
+  toBoard: 'Pune pe tablă',
+  toBoardShort: 'Pe tablă',
+
+  arranged: 'Piesele sunt pe tablă, în ordinea din Fir.',
+  added: 'Piesele noi sunt pe tablă.',
+  undo: 'Anulează',
 }
 
 export const introTexts = {
