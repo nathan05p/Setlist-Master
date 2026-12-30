@@ -3,6 +3,7 @@ import { LIBRARY_KEY, PROGRAMS_KEY } from '@/lib/storageKeys'
 import { useBoardSetlistStore } from '@/store/useBoardSetlistStore'
 import { useCanvasStore } from '@/store/useCanvasStore'
 import { useLibraryStore } from '@/store/useLibraryStore'
+import { useMapStore } from '@/store/useMapStore'
 import { migrationOf, type Writes } from './migrateOldData'
 import { listIn, readCanvas, readSaved, UnreadableDataError } from './oldData'
 import { onRestoreElsewhere } from './restoreSignal'
@@ -17,7 +18,7 @@ const FAILED =
 const PROGRAMS = 'programele'
 const SONGS = 'piesele'
 
-const STORES = [useProgramStore, usePrefsStore, useLibraryStore, useBoardSetlistStore, useCanvasStore]
+const STORES = [useProgramStore, usePrefsStore, useLibraryStore, useBoardSetlistStore, useCanvasStore, useMapStore]
 
 const isMigrated = () => localStorage.getItem(PROGRAMS_KEY) !== null
 

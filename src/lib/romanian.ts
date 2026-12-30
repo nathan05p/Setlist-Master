@@ -26,4 +26,9 @@ const far = format({ weekday: 'long', day: 'numeric', month: 'long', year: 'nume
 export const dayName = (date: string, today: string): string =>
   (Math.abs(daysUntil(date, today)) > 180 ? far : near).format(new Date(`${date}T00:00:00Z`))
 
+const monthOf = format({ month: 'long', year: 'numeric' })
+
+/** "ianuarie 2027", for a month written AAAA-LL */
+export const monthName = (month: string): string => monthOf.format(new Date(`${month}-01T00:00:00Z`))
+
 export const capitalized = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)

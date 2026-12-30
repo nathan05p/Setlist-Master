@@ -45,6 +45,7 @@ const SPARE_PARTS: Record<LeftOut, string> = {
   lists: 'așezarea listelor pe table',
   prefs: 'notația acordurilor și afișarea din Live',
   click: 'clickurile salvate',
+  map: 'așezarea hărții',
 }
 
 /** Also on the screen shown when the data cannot be opened */
